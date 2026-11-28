@@ -1,0 +1,38 @@
+.ssoContainer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0 0 1.25rem 0;
+  box-sizing: border-box;
+}
+
+.ssoContainer .ssoPayloadButton {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  margin: 0;
+}
+
+.ssoDivider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  margin: 1.125rem 0 0.5rem 0;
+}
+
+.ssoDivider::before,
+.ssoDivider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--theme-elevation-150, rgba(255, 255, 255, 0.12));
+}
+
+.ssoDivider span {
+  padding: 0 0.75rem;
+  color: var(--theme-elevation-450, var(--theme-elevation-400, rgba(255, 255, 255, 0.45)));
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}

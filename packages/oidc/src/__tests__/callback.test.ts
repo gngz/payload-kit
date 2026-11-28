@@ -1,0 +1,606 @@
+// @vitest-environment node
+import type { PayloadRequest } from "payload";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { COOKIE_NONCE_NAME, COOKIE_STATE_NAME, COOKIE_VERIFIER_NAME } from "../constants";
+import { createCallbackHandler } from "../endpoints/callback";
+import { signState } from "../lib/crypto";
+import type * as TokenModule from "../lib/token";
+import { OidcTokenError, resolveUserClaims } from "../lib/token";
+
+vi.mock("../lib/discovery", () => ({
+  getOidcDiscovery: vi.fn().mockResolvedValue({
+    issuer: "https://auth.example.com",
+    authorization_endpoint: "https://auth.example.com/oauth/authorize",
+    token_endpoint: "https://auth.example.com/oauth/token",
+    userinfo_endpoint: "https://auth.example.com/oauth/userinfo",
+    jwks_uri: "https://auth.example.com/.well-known/jwks.json",
+  }),
+  normalizeIssuerUrl: (url: string) => url.replace(/\/+$/, ""),
+  isMatchingIssuer: (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, ""),
+}));
+
+vi.mock("../lib/token", async (importOriginal) => {
+  const actual = await importOriginal<typeof TokenModule>();
+  return {
+    ...actual,
+    exchangeCodeForTokens: vi.fn().mockResolvedValue({
+      id_token: "mock-id-token",
+      access_token: "mock-access-token",
+    }),
+    resolveUserClaims: vi.fn().mockResolvedValue({
+      sub: "test-user-sub-123",
+      email: "user@example.com",
+      email_verified: true,
+      iss: "https://auth.example.com",
+      aud: "test-client-id",
+      name: "Test User",
+    }),
+  };
+});
+
+function createAuthCollectionsMock(hooks?: { beforeLogin?: unknown[]; afterLogin?: unknown[] }) {
+  return {
+    users: {
+      config: {
+        slug: "users",
+        auth: {
+          tokenExpiration: 7200,
+          useSessions: true,
+          cookies: {
+            secure: false,
+            sameSite: "Lax",
+          },
+        },
+        hooks,
+        fields: [],
+      },
+    },
+  };
+}
+
+describe("OIDC createCallbackHandler", () => {
+  // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret
+  const secret = "test-secret-12345678901234567890";
+  const defaultOptions = {
+    issuer: "https://auth.example.com",
+    clientId: "test-client-id",
+    clientSecret: "test-client-secret",
+    autoCreateUser: true,
+    roleMapping: {
+      claim: "groups",
+      userField: "role",
+      map: {
+        admins: "admin",
+      },
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should redirect with sso_missing_code_or_state if parameters are missing", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const mockRequest = {
+      url: "http://localhost:3000/api/sso/callback",
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers(),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_missing_code_or_state");
+  });
+
+  it("should sanitize arbitrary IdP error codes to sso_provider_error", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const mockRequest = {
+      url: "http://localhost:3000/api/sso/callback?error=arbitrary_spoofed_message",
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers(),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(
+      "http://localhost:3000/admin/login?error=sso_provider_error",
+    );
+  });
+
+  it("should redirect with sso_invalid_state if state cookie does not match or is tampered", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=mock-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=different-state; ${COOKIE_VERIFIER_NAME}=verifier-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_invalid_state");
+  });
+
+  it("should redirect with sso_invalid_nonce if nonce cookie is missing", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_invalid_nonce");
+  });
+
+  it("should successfully authenticate existing user, execute hooks, create session sid, and set payload-token cookie", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+    const beforeLoginHook = vi.fn().mockImplementation(async ({ user }) => user);
+    const afterLoginHook = vi.fn().mockImplementation(async ({ user }) => user);
+
+    const mockUser = {
+      id: "user-id-456",
+      email: "user@example.com",
+      role: "admin",
+      sessions: [],
+    };
+
+    const updateOneMock = vi.fn().mockResolvedValue(undefined as never);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: {
+          serverURL: "http://localhost:3000",
+          cookiePrefix: "payload",
+        },
+        collections: createAuthCollectionsMock({
+          beforeLogin: [beforeLoginHook],
+          afterLogin: [afterLoginHook],
+        }),
+        db: {
+          updateOne: updateOneMock,
+        },
+        find: vi.fn().mockResolvedValue({ docs: [mockUser] }),
+        update: vi.fn().mockResolvedValue(mockUser),
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/admin");
+    expect(beforeLoginHook).toHaveBeenCalledTimes(1);
+    expect(afterLoginHook).toHaveBeenCalledTimes(1);
+
+    expect(mockRequest.payload.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          oidcSub: "test-user-sub-123",
+          authProvider: "oidc",
+          _verified: true,
+        }),
+      }),
+    );
+    expect(updateOneMock).toHaveBeenCalledTimes(1);
+    const sessionCallArguments = updateOneMock.mock.calls[0][0];
+    expect(sessionCallArguments.data.sessions).toHaveLength(1);
+    expect(sessionCallArguments.data.sessions[0].id).toBeDefined();
+
+    const cookieHeaders = response.headers.getSetCookie();
+    const tokenCookie = cookieHeaders.find((cookie) => cookie.startsWith("payload-token="));
+    expect(tokenCookie).toBeDefined();
+    expect(tokenCookie).toContain("Path=/");
+    expect(resolveUserClaims).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedNonce: "nonce-123",
+        jwksUri: "https://auth.example.com/.well-known/jwks.json",
+      }),
+    );
+  });
+
+  it("should forward typed OidcTokenError codes such as sso_token_expired", async () => {
+    vi.mocked(resolveUserClaims).mockRejectedValueOnce(
+      new OidcTokenError("sso_token_expired", "OIDC ID token has expired."),
+    );
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_token_expired");
+  });
+
+  it("should reject login with sso_domain_not_allowed when email domain is outside allowlist", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "user-domain",
+      email: "user@untrusted.org",
+      email_verified: true,
+    });
+
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      allowedEmailDomains: ["threestudio.pt"],
+    });
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_domain_not_allowed");
+  });
+
+  it("should refuse account takeover with sso_unverified_email if linking existing local account without verified email", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "attacker-sub",
+      email: "admin@example.com",
+      email_verified: false,
+      iss: "https://auth.example.com",
+      aud: "test-client-id",
+    });
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_unverified_email");
+  });
+
+  it("should reject linking by email with sso_subject_mismatch if local user already has a different oidcSub", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "new-sub-999",
+      email: "user@example.com",
+      email_verified: true,
+    });
+
+    const findMock = vi
+      .fn()
+      .mockResolvedValueOnce({ docs: [] }) // No match by sub
+      .mockResolvedValueOnce({
+        docs: [{ id: "user-1", email: "user@example.com", oidcSub: "original-sub-111" }],
+      });
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        find: findMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_subject_mismatch");
+  });
+
+  it("should reject new user when autoCreateUser is false", async () => {
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      autoCreateUser: false,
+    });
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_user_not_authorized");
+  });
+
+  it("should fail closed (reject new user) when no role maps and no defaultRole is set", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "new-user-unmapped",
+      email: "newuser@example.com",
+      email_verified: true,
+      groups: ["unknown-group"],
+    });
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+    const createMock = vi.fn();
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        create: createMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_user_not_authorized");
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("should provision new user when autoCreateUser is true and role resolves from group mapping", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "new-admin-sub",
+      email: "newadmin@example.com",
+      email_verified: true,
+      name: "New Admin",
+      groups: ["admins"],
+    });
+
+    const createdUser = {
+      id: "new-user-1",
+      email: "newadmin@example.com",
+      role: "admin",
+      sessions: [],
+    };
+    const createMock = vi.fn().mockResolvedValue(createdUser);
+    const updateOneMock = vi.fn().mockResolvedValue(undefined as never);
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections: createAuthCollectionsMock(),
+        db: { updateOne: updateOneMock },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        create: createMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/admin");
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: "newadmin@example.com",
+          oidcSub: "new-admin-sub",
+          authProvider: "oidc",
+          role: "admin",
+          _verified: true,
+        }),
+      }),
+    );
+  });
+
+  it("should reject locked local accounts with sso_account_locked", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "locked-sub-1",
+      email: "locked@example.com",
+      email_verified: true,
+      groups: ["admins"],
+    });
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+    const updateMock = vi.fn();
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        find: vi.fn().mockResolvedValueOnce({
+          docs: [
+            {
+              id: "locked-user-1",
+              email: "locked@example.com",
+              oidcSub: "locked-sub-1",
+              role: "admin",
+              lockUntil: new Date(Date.now() + 60_000).toISOString(),
+            },
+          ],
+        }),
+        update: updateMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_account_locked");
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("should generate distinct collision-free synthetic emails when email claim is absent", async () => {
+    const createMock = vi
+      .fn()
+      .mockImplementation(async (arguments_: { data: { email: string } }) => ({
+        id: "new-user-x",
+        email: arguments_.data.email,
+        role: "admin",
+        sessions: [],
+      }));
+    const updateOneMock = vi.fn().mockResolvedValue(undefined as never);
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    for (const sub of ["user+one", "user/one"]) {
+      vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+        sub,
+        groups: ["admins"],
+      });
+
+      const mockRequest = {
+        url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+        payload: {
+          config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+          collections: createAuthCollectionsMock(),
+          db: { updateOne: updateOneMock },
+          find: vi.fn().mockResolvedValue({ docs: [] }),
+          create: createMock,
+          logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+          secret,
+        },
+        headers: new Headers({
+          cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+        }),
+      } as unknown as PayloadRequest;
+
+      const response = await handler(mockRequest);
+      expect(response.status).toBe(302);
+      expect(response.headers.get("Location")).toBe("/admin");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    }
+
+    const firstEmail = createMock.mock.calls[0]?.[0]?.data?.email as string;
+    const secondEmail = createMock.mock.calls[1]?.[0]?.data?.email as string;
+    expect(firstEmail).toMatch(/^user_one-[0-9a-f]{8}@sso\.local$/);
+    expect(secondEmail).toMatch(/^user_one-[0-9a-f]{8}@sso\.local$/);
+    expect(firstEmail).not.toBe(secondEmail);
+  });
+
+  it("should run beforeLogin hooks before creating a session and reset loginAttempts for existing users", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "existing-sub-1",
+      email: "admin@example.com",
+      email_verified: true,
+      groups: ["admins"],
+    });
+
+    const existingUser = {
+      id: "user-1",
+      email: "admin@example.com",
+      oidcSub: "existing-sub-1",
+      role: "admin",
+      loginAttempts: 3,
+      sessions: [],
+    };
+    const updateMock = vi.fn().mockResolvedValue(existingUser);
+    const updateOneMock = vi.fn();
+
+    const beforeLoginReject = vi.fn().mockRejectedValue(new Error("Blocked by beforeLogin"));
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections: createAuthCollectionsMock({ beforeLogin: [beforeLoginReject] }),
+        db: { updateOne: updateOneMock },
+        find: vi.fn().mockResolvedValue({ docs: [existingUser] }),
+        update: updateMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_callback_failed");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(beforeLoginReject).toHaveBeenCalledTimes(1);
+    expect(updateOneMock).not.toHaveBeenCalled();
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          loginAttempts: 0,
+        }),
+      }),
+    );
+  });
+});

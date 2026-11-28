@@ -1,0 +1,123 @@
+import type { CollectionConfig, PayloadRequest } from "payload";
+import { generatePayloadCookie, getFieldsToSign, jwtSign } from "payload";
+import { addSessionToUser } from "payload/shared";
+
+import { clearTemporarySsoCookies } from "../lib/http";
+import { isSafeReturnToUrl } from "../lib/url";
+import type { UserDocument } from "./callback-user-sync";
+
+/**
+Creates a native Payload session, executes auth lifecycle hooks, and issues the auth cookie.
+
+@param parameters - Session creation parameters.
+@returns Redirect HTTP response with the Payload authentication cookie attached.
+*/
+export async function createPayloadSessionResponse(parameters: {
+  request: PayloadRequest;
+  userCollectionSlug: string;
+  initialUser: UserDocument;
+  returnTo: string;
+}): Promise<Response> {
+  const { request, userCollectionSlug, initialUser, returnTo } = parameters;
+  let user = initialUser;
+
+  const collectionsRecord = request.payload.collections as Record<
+    string,
+    { config: CollectionConfig }
+  >;
+  const collectionConfig = collectionsRecord[userCollectionSlug]?.config;
+  if (!collectionConfig || !collectionConfig.auth) {
+    throw new Error(`Collection '${userCollectionSlug}' is not configured as an auth collection.`);
+  }
+
+  const collectionAuthConfig =
+    typeof collectionConfig.auth === "object" ? collectionConfig.auth : {};
+  const tokenExpiration = collectionAuthConfig.tokenExpiration || 7200;
+
+  if (collectionConfig.hooks?.beforeLogin?.length) {
+    for (const hook of collectionConfig.hooks.beforeLogin) {
+      const hookedUser = await hook({
+        collection: collectionConfig as never,
+        context: request.context,
+        req: request,
+        user: user as never,
+      });
+      if (hookedUser) {
+        user = hookedUser as unknown as UserDocument;
+      }
+    }
+  }
+
+  let sid: string | undefined;
+  const isUseSessions = collectionAuthConfig.useSessions !== false;
+
+  if (isUseSessions) {
+    const sessionResult = await addSessionToUser({
+      collectionConfig: collectionConfig as never,
+      payload: request.payload,
+      req: request,
+      user: user as never,
+    });
+    sid = sessionResult.sid;
+  }
+
+  request.payload.logger.debug?.({
+    msg: "OIDC payload session prepared",
+    userId: user.id,
+    collection: userCollectionSlug,
+    useSessions: isUseSessions,
+    hasSid: Boolean(sid),
+  });
+
+  const fieldsToSign = getFieldsToSign({
+    collectionConfig,
+    email: user.email,
+    sid,
+    user: user as unknown as PayloadRequest["user"],
+  });
+
+  const { token } = await jwtSign({
+    fieldsToSign,
+    secret: request.payload.secret,
+    tokenExpiration,
+  });
+
+  request.user = user as unknown as PayloadRequest["user"];
+
+  if (collectionConfig.hooks?.afterLogin?.length) {
+    for (const hook of collectionConfig.hooks.afterLogin) {
+      const hookedUser = await hook({
+        collection: collectionConfig as never,
+        context: request.context,
+        req: request,
+        token,
+        user: user as never,
+      });
+      if (hookedUser) {
+        user = hookedUser as unknown as UserDocument;
+      }
+    }
+  }
+
+  const authCookie = generatePayloadCookie({
+    collectionAuthConfig: collectionAuthConfig as unknown as Parameters<
+      typeof generatePayloadCookie
+    >[0]["collectionAuthConfig"],
+    cookiePrefix: request.payload.config.cookiePrefix || "payload",
+    token,
+  });
+
+  const safeReturnTo = isSafeReturnToUrl(returnTo) ? returnTo : "/admin";
+
+  const headers = new Headers();
+  headers.set("Location", safeReturnTo);
+  headers.set("Cache-Control", "no-store");
+  headers.set("Pragma", "no-cache");
+  headers.append("Set-Cookie", authCookie);
+  clearTemporarySsoCookies(headers);
+
+  return new Response(undefined, {
+    status: 302,
+    headers,
+  });
+}

@@ -1,0 +1,220 @@
+import type { Payload } from "payload";
+
+import {
+  COOKIE_NONCE_NAME,
+  COOKIE_RETURN_TO_NAME,
+  COOKIE_STATE_NAME,
+  COOKIE_VERIFIER_NAME,
+  DEFAULT_CALLBACK_PATH,
+  DEFAULT_FETCH_TIMEOUT_MS,
+  KNOWN_SSO_ERROR_CODES,
+} from "../constants";
+import type { SanitizedOidcPluginOptions } from "../types";
+import { serializeCookie } from "./crypto";
+import { sanitizeReturnToUrl } from "./url";
+
+const TEMPORARY_SSO_COOKIES = [
+  COOKIE_STATE_NAME,
+  COOKIE_VERIFIER_NAME,
+  COOKIE_NONCE_NAME,
+  COOKIE_RETURN_TO_NAME,
+] as const;
+
+/**
+Resolves the normalized base server URL from Payload configuration.
+
+@param payload - Active Payload instance.
+@returns Base URL without trailing slashes.
+*/
+export function resolveServerUrl(payload: Payload): string {
+  return (payload.config.serverURL || "http://localhost:3000").replace(/\/+$/, "");
+}
+
+/**
+Resolves the OIDC callback redirect URI from options or server configuration.
+
+@param options - Configured OIDC plugin options.
+@param serverUrl - Normalized server base URL.
+@returns Absolute OIDC callback redirect URI.
+*/
+export function resolveRedirectUri(
+  options: Pick<SanitizedOidcPluginOptions, "redirectUri">,
+  serverUrl: string,
+): string {
+  return options.redirectUri || `${serverUrl}${DEFAULT_CALLBACK_PATH}`;
+}
+
+/**
+Extracts and validates an optional relative post-login destination from a request URL.
+
+@param rawUrl - Incoming request URL string.
+@param serverUrl - Normalized server base URL.
+@returns Sanitized internal return path, defaulting to `'/admin'`.
+*/
+export function resolveSafeReturnTo(rawUrl: string | undefined, serverUrl: string): string {
+  const parsedRequestUrl = new URL(rawUrl || "/api/sso/authorize", serverUrl);
+  return sanitizeReturnToUrl(parsedRequestUrl.searchParams.get("returnTo"));
+}
+
+/**
+Appends temporary OIDC flow cookies with standard HttpOnly/SameSite=Lax hardening.
+
+@param headers - Response headers object to mutate.
+@param entries - Pairs of `[cookieName, cookieValue]`.
+@param maxAgeSeconds - Cookie lifetime in seconds.
+*/
+export function appendTemporarySsoCookies(
+  headers: Headers,
+  entries: ReadonlyArray<readonly [string, string]>,
+  maxAgeSeconds: number,
+): void {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  for (const [name, value] of entries) {
+    headers.append(
+      "Set-Cookie",
+      serializeCookie(name, value, {
+        maxAge: maxAgeSeconds,
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: "Lax",
+      }),
+    );
+  }
+}
+
+/**
+Clears all temporary OIDC flow cookies on callback completion or failure.
+
+@param headers - Response headers object to mutate.
+*/
+export function clearTemporarySsoCookies(headers: Headers): void {
+  for (const cookieName of TEMPORARY_SSO_COOKIES) {
+    headers.append("Set-Cookie", serializeCookie(cookieName, "", { maxAge: 0 }));
+  }
+}
+
+/**
+Sanitizes an OIDC error code against the known allowlist to prevent error spoofing on the login UI.
+
+@param errorCode - Raw error code.
+@returns Known safe error code or `'sso_provider_error'`.
+*/
+export function sanitizeSsoErrorCode(errorCode: string): string {
+  return KNOWN_SSO_ERROR_CODES.has(errorCode) ? errorCode : "sso_provider_error";
+}
+
+/**
+Builds a 302 redirect response to the Admin login screen with an error code.
+
+@param serverUrl - Normalized server base URL.
+@param errorCode - Error code identifier.
+@param shouldClearCookies - Whether to clear temporary OIDC cookies (defaults to true).
+@returns HTTP 302 Response.
+*/
+export function buildErrorRedirectResponse(
+  serverUrl: string,
+  errorCode: string,
+  shouldClearCookies = true,
+): Response {
+  const safeErrorCode = sanitizeSsoErrorCode(errorCode);
+  const target = new URL(`/admin/login?error=${encodeURIComponent(safeErrorCode)}`, serverUrl);
+  const headers = new Headers();
+  headers.set("Location", target.href);
+  headers.set("Cache-Control", "no-store");
+  headers.set("Pragma", "no-cache");
+
+  if (shouldClearCookies) {
+    clearTemporarySsoCookies(headers);
+  }
+
+  return new Response(undefined, { status: 302, headers });
+}
+
+/**
+Type guard verifying a parsed JSON value is a non-null plain object (not an array or primitive).
+
+@param value - Unknown parsed value.
+@returns True if `value` is a record object.
+*/
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+Executes an outbound HTTP request with a bounded timeout and normalized error message.
+
+@param url - Target endpoint URL.
+@param init - Fetch initialization options.
+@param errorContext - Contextual action prefix used on network failures.
+@returns HTTP Response object.
+*/
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  errorContext: string,
+): Promise<Response> {
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(DEFAULT_FETCH_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new Error(
+      `${errorContext} at '${url}': ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
+/**
+Parses a Fetch Response body as a non-null JSON object.
+
+@param response - Successful HTTP Response.
+@param url - Endpoint URL for contextual error reporting.
+@param endpointLabel - Human-readable endpoint label (e.g. `'OIDC discovery'`, `'Token endpoint'`).
+@returns Parsed JSON object record.
+*/
+export async function parseJsonObjectResponse(
+  response: Response,
+  url: string,
+  endpointLabel: string,
+): Promise<Record<string, unknown>> {
+  let parsed: unknown;
+  try {
+    parsed = await response.json();
+  } catch {
+    throw new Error(`Invalid JSON received from ${endpointLabel} at '${url}'.`);
+  }
+
+  if (!isPlainObject(parsed)) {
+    throw new Error(`${endpointLabel} at '${url}' returned a non-object JSON payload.`);
+  }
+
+  return parsed;
+}
+
+/**
+Best-effort extraction of an OAuth2 `error_description` or `error` field from an error response.
+Falls back cleanly to `HTTP <status>` when the body is non-JSON (e.g., proxy 502 HTML).
+
+@param response - Non-OK HTTP Response.
+@returns Safe human-readable error description.
+*/
+export async function readOAuthErrorDescription(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (isPlainObject(body)) {
+      if (typeof body.error_description === "string" && body.error_description) {
+        return body.error_description;
+      }
+      if (typeof body.error === "string" && body.error) {
+        return body.error;
+      }
+    }
+  } catch {
+    // Ignore non-JSON error bodies and keep HTTP status fallback
+  }
+
+  return `HTTP ${response.status}`;
+}
