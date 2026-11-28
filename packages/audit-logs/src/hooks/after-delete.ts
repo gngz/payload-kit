@@ -1,0 +1,76 @@
+import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
+
+import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
+import { extractRequestMetadata } from "../utils/metadata";
+import { sanitizeData } from "../utils/sanitize";
+
+/**
+Creates an `afterDelete` hook for a collection to automatically generate deletion audit logs.
+
+@param collectionSlug - The slug of the target collection.
+@param collectionOptions - Per-collection auditing options.
+@param pluginOptions - Global plugin options.
+@returns A {@link CollectionAfterDeleteHook} function.
+*/
+export function createAuditAfterDeleteHook(
+  collectionSlug: string,
+  options: {
+    collectionOptions?: AuditCollectionOptions;
+    pluginOptions?: AuditPluginOptions;
+  } = {},
+): CollectionAfterDeleteHook {
+  const { collectionOptions = {}, pluginOptions = {} } = options;
+  const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
+  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
+
+  const mergedExcludeFields = [
+    ...(pluginOptions.globalExcludeFields || []),
+    ...(collectionOptions.excludeFields || []),
+  ];
+
+  return async ({ doc, id, req, context }) => {
+    // Prevent recursive auditing loops or self-auditing
+    if (collectionSlug === auditCollectionSlug || context?.skipAudit) {
+      return doc;
+    }
+
+    try {
+      const user = req.user;
+      const userEmail =
+        typeof user === "object" && user !== null
+          ? ((user as { email?: string }).email ?? (user as { name?: string }).name ?? user.id)
+          : "System";
+
+      const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
+      const snapshot = sanitizeData(doc, mergedExcludeFields);
+      const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
+
+      await req.payload.create({
+        collection: auditCollectionSlug as CollectionSlug,
+        overrideAccess: true,
+        req,
+        context: {
+          ...context,
+          skipAudit: true,
+        },
+        data: {
+          action: "delete",
+          collectionName: collectionSlug,
+          documentId: String(id),
+          summary,
+          user: user?.id ?? undefined,
+          userEmail,
+          snapshot: snapshot as Record<string, unknown> | undefined,
+          metadata,
+        },
+      });
+    } catch (error) {
+      req.payload.logger?.error?.(
+        { err: error },
+        `[AuditPlugin] Failed to record delete audit log for ${collectionSlug}: ${(error as Error).message}`,
+      );
+    }
+
+    return doc;
+  };
+}

@@ -1,0 +1,68 @@
+import type { CollectionConfig, CollectionSlug } from "payload";
+
+import type { AuditPluginOptions } from "../types";
+import { extractRequestMetadata } from "../utils/metadata";
+
+/**
+Type definition for the collection `afterLogin` lifecycle hook.
+*/
+export type AuditAfterLoginHook = NonNullable<
+  NonNullable<CollectionConfig["hooks"]>["afterLogin"]
+>[number];
+
+/**
+Creates an `afterLogin` hook for the auth collection to track successful logins.
+
+@param usersCollectionSlug - The slug of the users collection.
+@param pluginOptions - Global plugin options.
+@returns An {@link AuditAfterLoginHook} function.
+*/
+export function createAuditAfterLoginHook(
+  usersCollectionSlug: string,
+  pluginOptions: AuditPluginOptions = {},
+): AuditAfterLoginHook {
+  const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
+  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
+
+  return async ({ user, req, context }) => {
+    if (context?.skipAudit) {
+      return user;
+    }
+
+    try {
+      const userRecord = user as unknown as { id?: string | number; email?: string; name?: string };
+      const userEmail =
+        userRecord.email ?? userRecord.name ?? String(userRecord.id ?? "Unknown User");
+      const userId = userRecord.id ? String(userRecord.id) : undefined;
+
+      const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
+      const summary = `User ${userEmail} logged in successfully`;
+
+      await req.payload.create({
+        collection: auditCollectionSlug as CollectionSlug,
+        overrideAccess: true,
+        req,
+        context: {
+          ...context,
+          skipAudit: true,
+        },
+        data: {
+          action: "login",
+          collectionName: usersCollectionSlug,
+          documentId: userId ?? "unknown",
+          summary,
+          user: userId,
+          userEmail,
+          metadata,
+        },
+      });
+    } catch (error) {
+      req.payload.logger?.error?.(
+        { err: error },
+        `[AuditPlugin] Failed to record login audit log: ${(error as Error).message}`,
+      );
+    }
+
+    return user;
+  };
+}

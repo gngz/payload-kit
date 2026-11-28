@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import { calculateDiff } from "../src/utils/diff";
+
+describe("calculateDiff", () => {
+  it("should return an empty diff when both documents are identical", () => {
+    const previous = { name: "Spool 1", weightTotal: 1000 };
+    const current = { name: "Spool 1", weightTotal: 1000 };
+
+    const diff = calculateDiff(previous, current);
+    expect(diff).toEqual({});
+  });
+
+  it("should detect modified fields with before and after states", () => {
+    const previous = { status: "active", weightTotal: 1000 };
+    const current = { status: "inactive", weightTotal: 850 };
+
+    const diff = calculateDiff(previous, current);
+
+    expect(diff).toEqual({
+      status: { before: "active", after: "inactive" },
+      weightTotal: { before: 1000, after: 850 },
+    });
+  });
+
+  it("should ignore internal fields (id, _id, __v, createdAt, updatedAt)", () => {
+    const previous = {
+      id: "abc",
+      _id: "mongo-id",
+      __v: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      status: "pending",
+    };
+    const current = {
+      id: "abc",
+      _id: "mongo-id",
+      __v: 2,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      status: "completed",
+    };
+
+    const diff = calculateDiff(previous, current);
+
+    expect(diff).toEqual({
+      status: { before: "pending", after: "completed" },
+    });
+    expect(diff.updatedAt).toBeUndefined();
+    expect(diff.__v).toBeUndefined();
+  });
+
+  it("should ignore sensitive fields by default", () => {
+    const previous = { email: "admin@example.com", password: "old-password" };
+    const current = { email: "admin@example.com", password: "new-password" };
+
+    const diff = calculateDiff(previous, current);
+
+    expect(diff).toEqual({});
+  });
+
+  it("should respect custom excludeFields", () => {
+    const previous = { title: "Spool", internalNotes: "Note 1" };
+    const current = { title: "Spool Updated", internalNotes: "Note 2" };
+
+    const diff = calculateDiff(previous, current, { excludeFields: ["internalNotes"] });
+
+    expect(diff).toEqual({
+      title: { before: "Spool", after: "Spool Updated" },
+    });
+  });
+
+  it("should respect includeFields allowlist", () => {
+    const previous = { title: "Spool A", color: "Red", price: 20 };
+    const current = { title: "Spool B", color: "Blue", price: 25 };
+
+    const diff = calculateDiff(previous, current, { includeFields: ["price"] });
+
+    expect(diff).toEqual({
+      price: { before: 20, after: 25 },
+    });
+    expect(diff.title).toBeUndefined();
+    expect(diff.color).toBeUndefined();
+  });
+
+  it("should correctly handle Date equality", () => {
+    const d1 = new Date("2026-01-01T10:00:00.000Z");
+    const d2 = new Date("2026-01-01T10:00:00.000Z");
+    const d3 = new Date("2026-01-01T12:00:00.000Z");
+
+    expect(calculateDiff({ scheduledAt: d1 }, { scheduledAt: d2 })).toEqual({});
+    expect(calculateDiff({ scheduledAt: d1 }, { scheduledAt: d3 })).toEqual({
+      scheduledAt: {
+        before: "2026-01-01T10:00:00.000Z",
+        after: "2026-01-01T12:00:00.000Z",
+      },
+    });
+  });
+});
