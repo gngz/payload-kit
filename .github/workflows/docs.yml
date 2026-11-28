@@ -1,13 +1,12 @@
 name: Deploy Website
 
 on:
-  # Temporarily manual-only until Cloudflare Pages project and secrets are configured.
-  # push:
-  #   branches: [main]
-  #   paths:
-  #     - "apps/website/**"
-  #     - "pnpm-lock.yaml"
-  #     - ".github/workflows/docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/website/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/docs.yml"
   workflow_dispatch:
 
 permissions:
