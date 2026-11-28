@@ -32,12 +32,7 @@ export function PackageCatalog({
   const baseId = useId();
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
-  const pluginsByCategory = new Map<string, CatalogPlugin[]>();
-  for (const plugin of plugins) {
-    const list = pluginsByCategory.get(plugin.categoryId) ?? [];
-    list.push(plugin);
-    pluginsByCategory.set(plugin.categoryId, list);
-  }
+  const pluginsByCategory = Map.groupBy(plugins, (plugin) => plugin.categoryId);
 
   const tabs = [
     {

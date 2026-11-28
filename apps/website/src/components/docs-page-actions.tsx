@@ -27,8 +27,8 @@ export function DocsPageActions({
   const { copiedKey, copy } = useCopyFeedback<"md" | "pkg">();
   const isPt = locale === "pt";
 
-  const copiedMd = copiedKey === "md";
-  const copiedPkg = copiedKey === "pkg";
+  const isCopiedMd = copiedKey === "md";
+  const isCopiedPackage = copiedKey === "pkg";
 
   return (
     <div className="pk-docs-actions not-prose">
@@ -41,24 +41,32 @@ export function DocsPageActions({
           className="pk-docs-action-btn font-mono"
           title={isPt ? `Copiar comando de instalação (${pm})` : `Copy install command (${pm})`}
         >
-          {copiedPkg ? (
+          {isCopiedPackage ? (
             <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
           ) : (
             <Package className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
           )}
-          <span>{copiedPkg ? (isPt ? "Comando copiado" : "Install copied") : packageName}</span>
+          <span>
+            {isCopiedPackage ? (isPt ? "Comando copiado" : "Install copied") : packageName}
+          </span>
         </button>
       )}
 
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         <button type="button" onClick={() => copy(markdown, "md")} className="pk-docs-action-btn">
-          {copiedMd ? (
+          {isCopiedMd ? (
             <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
           ) : (
             <Copy className="size-3.5" aria-hidden="true" />
           )}
           <span>
-            {copiedMd ? (isPt ? "Copiado" : "Copied") : isPt ? "Copiar Markdown" : "Copy Markdown"}
+            {isCopiedMd
+              ? isPt
+                ? "Copiado"
+                : "Copied"
+              : isPt
+                ? "Copiar Markdown"
+                : "Copy Markdown"}
           </span>
         </button>
 

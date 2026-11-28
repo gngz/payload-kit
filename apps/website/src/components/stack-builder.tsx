@@ -205,9 +205,11 @@ function WorkbenchSidebar({
           </div>
         ) : (
           filteredGroups.map(({ category, items: groupItems }) => {
-            const allCategoryItems = items.filter((i) => i.categoryId === category.id);
-            const selectedInCat = allCategoryItems.filter((i) => selectedSet.has(i.id)).length;
-            const allSelected = selectedInCat === allCategoryItems.length;
+            const allCategoryItems = items.filter((index) => index.categoryId === category.id);
+            const selectedInCat = allCategoryItems.filter((index) =>
+              selectedSet.has(index.id),
+            ).length;
+            const isAllSelected = selectedInCat === allCategoryItems.length;
             const canClear = selectedCount > selectedInCat;
 
             return (
@@ -231,10 +233,10 @@ function WorkbenchSidebar({
                     <button
                       type="button"
                       className="pk-text-action"
-                      disabled={allSelected && !canClear}
+                      disabled={isAllSelected && !canClear}
                       onClick={() => onToggleCategory(category.id)}
                     >
-                      {allSelected ? (isPt ? "Limpar" : "Clear") : isPt ? "Todos" : "All"}
+                      {isAllSelected ? (isPt ? "Limpar" : "Clear") : isPt ? "Todos" : "All"}
                     </button>
                   )}
                 </div>
@@ -486,27 +488,30 @@ export function StackBuilder({
     })
     .filter((group) => group.items.length > 0);
 
-  const installCommand = formatInstallCommand(manager, activeItems.map((i) => i.pkg).join(" "));
+  const installCommand = formatInstallCommand(
+    manager,
+    activeItems.map((index) => index.pkg).join(" "),
+  );
   const importMapCommand = formatExecCommands(manager, ["payload generate:importmap"]);
   const rawConfig = [
     ...(hasPtEu ? ['import { en } from "@payloadcms/translations/languages/en";'] : []),
     'import { buildConfig } from "payload";',
-    ...activeItems.map((i) => i.importRaw),
+    ...activeItems.map((index) => index.importRaw),
     "",
     "export default buildConfig({",
     ...(hasPtEu ? ["  i18n: { supportedLanguages: { en } },"] : []),
     "  plugins: [",
-    ...activeItems.map((i) => i.configRaw),
+    ...activeItems.map((index) => index.configRaw),
     "  ],",
     "});",
   ].join("\n");
 
   function togglePlugin(id: PluginId) {
-    setSelected((prev) => {
-      if (prev.includes(id)) {
-        return prev.length > 1 ? prev.filter((item) => item !== id) : prev;
+    setSelected((previous) => {
+      if (previous.includes(id)) {
+        return previous.length > 1 ? previous.filter((item) => item !== id) : previous;
       }
-      return [...prev, id];
+      return [...previous, id];
     });
   }
 
@@ -521,7 +526,7 @@ export function StackBuilder({
       const remaining = selected.filter((id) => !categoryIdSet.has(id));
       if (remaining.length > 0) setSelected(remaining);
     } else {
-      setSelected((prev) => Array.from(new Set([...prev, ...categoryPluginIds])));
+      setSelected((previous) => [...new Set([...previous, ...categoryPluginIds])]);
     }
   }
 

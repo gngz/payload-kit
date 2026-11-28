@@ -19,8 +19,10 @@ export const PACKAGE_MANAGERS: readonly {
 const STORAGE_KEY = "payload-kit:pkg-manager";
 const SYNC_EVENT = "payload-kit:pkg-manager-change";
 
+const VALID_MANAGERS = new Set<string>(["pnpm", "npm", "yarn", "bun"]);
+
 function isValidPm(value: string | null): value is PackageManagerId {
-  return value === "pnpm" || value === "npm" || value === "yarn" || value === "bun";
+  return value !== null && VALID_MANAGERS.has(value);
 }
 
 export function getPackageManager(id: PackageManagerId) {
@@ -34,7 +36,7 @@ export function formatInstallCommand(pm: PackageManagerId, packages: string): st
 
 export function formatExecCommands(pm: PackageManagerId, commands: readonly string[]): string {
   const { exec } = getPackageManager(pm);
-  return commands.map((cmd) => `${exec} ${cmd}`.trim()).join("\n");
+  return commands.map((command) => `${exec} ${command}`.trim()).join("\n");
 }
 
 export function useSyncedPackageManager(): [PackageManagerId, (pm: PackageManagerId) => void] {
@@ -42,7 +44,7 @@ export function useSyncedPackageManager(): [PackageManagerId, (pm: PackageManage
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const saved = globalThis.localStorage.getItem(STORAGE_KEY);
       if (isValidPm(saved)) setPmState(saved);
     } catch {
       // ignore storage access errors
@@ -59,22 +61,22 @@ export function useSyncedPackageManager(): [PackageManagerId, (pm: PackageManage
       }
     };
 
-    window.addEventListener(SYNC_EVENT, onSync);
-    window.addEventListener("storage", onStorage);
+    globalThis.addEventListener(SYNC_EVENT, onSync);
+    globalThis.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener(SYNC_EVENT, onSync);
-      window.removeEventListener("storage", onStorage);
+      globalThis.removeEventListener(SYNC_EVENT, onSync);
+      globalThis.removeEventListener("storage", onStorage);
     };
   }, []);
 
   const setPm = useCallback((next: PackageManagerId) => {
     setPmState(next);
     try {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      globalThis.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // ignore storage access errors
     }
-    window.dispatchEvent(new CustomEvent<PackageManagerId>(SYNC_EVENT, { detail: next }));
+    globalThis.dispatchEvent(new CustomEvent<PackageManagerId>(SYNC_EVENT, { detail: next }));
   }, []);
 
   return [pm, setPm];
@@ -82,11 +84,11 @@ export function useSyncedPackageManager(): [PackageManagerId, (pm: PackageManage
 
 export function useCopyFeedback<T extends string = "default">(delayMs = 1800) {
   const [copiedKey, setCopiedKey] = useState<T | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerReference = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerReference.current) clearTimeout(timerReference.current);
     };
   }, []);
 
@@ -94,11 +96,11 @@ export function useCopyFeedback<T extends string = "default">(delayMs = 1800) {
     async (text: string, key: T = "default" as T) => {
       try {
         await navigator.clipboard.writeText(text);
-        if (timerRef.current) clearTimeout(timerRef.current);
+        if (timerReference.current) clearTimeout(timerReference.current);
         setCopiedKey(key);
-        timerRef.current = setTimeout(() => {
+        timerReference.current = setTimeout(() => {
           setCopiedKey(null);
-          timerRef.current = null;
+          timerReference.current = null;
         }, delayMs);
       } catch {
         // Clipboard API unavailable or permission denied

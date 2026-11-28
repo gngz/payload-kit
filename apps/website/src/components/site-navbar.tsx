@@ -47,13 +47,16 @@ function LanguageDropdown({
   label: string;
 }) {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerReference = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
 
     function onPointerDown(event: PointerEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerReference.current &&
+        !containerReference.current.contains(event.target as Node)
+      ) {
         setOpen(false);
       }
     }
@@ -71,7 +74,7 @@ function LanguageDropdown({
   }, [open]);
 
   return (
-    <div ref={containerRef} className="pk-lang-menu">
+    <div ref={containerReference} className="pk-lang-menu">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -91,25 +94,25 @@ function LanguageDropdown({
       {open && (
         <div role="menu" aria-label={label} className="pk-lang-popover">
           {locales.map((item) => {
-            const active = item.locale === locale;
+            const isActive = item.locale === locale;
             return (
               <button
                 key={item.locale}
                 type="button"
                 role="menuitemradio"
-                aria-checked={active}
+                aria-checked={isActive}
                 onClick={() => {
                   setOpen(false);
-                  if (!active) onChange(item.locale);
+                  if (!isActive) onChange(item.locale);
                 }}
                 className="pk-lang-option"
-                data-active={active ? "true" : "false"}
+                data-active={isActive ? "true" : "false"}
               >
                 <span className="flex items-center gap-2">
                   <span className="pk-lang-code">{item.locale.toUpperCase()}</span>
                   <span>{item.name}</span>
                 </span>
-                {active && (
+                {isActive && (
                   <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
                 )}
               </button>
@@ -181,7 +184,7 @@ function MobileNavDrawer({
   onLocaleChange?: (next: string) => void;
   onClose: () => void;
 }) {
-  const showLocaleBar = Boolean(locales && locales.length > 1 && onLocaleChange);
+  const isShowLocaleBar = Boolean(onLocaleChange && locales && locales.length > 1);
 
   return (
     <div className="pk-navbar-mobile md:hidden">
@@ -202,7 +205,7 @@ function MobileNavDrawer({
         ))}
       </nav>
 
-      {showLocaleBar && locales && onLocaleChange && (
+      {isShowLocaleBar && locales && onLocaleChange && (
         <div className="flex items-center justify-between pt-3 mt-3 border-t border-[var(--color-rule)]">
           <LanguageDropdown
             locale={locale}

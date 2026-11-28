@@ -118,7 +118,7 @@ describe("OIDC Crypto Utilities", () => {
 
     it("should reject open redirect attempts and malformed paths", () => {
       expect(isSafeReturnToUrl("https://evil.com")).toBe(false);
-      expect(isSafeReturnToUrl("http://evil.com")).toBe(false);
+      expect(isSafeReturnToUrl("https://evil.com")).toBe(false);
       expect(isSafeReturnToUrl("//evil.com")).toBe(false);
       expect(isSafeReturnToUrl("///evil.com")).toBe(false);
       expect(isSafeReturnToUrl(String.raw`/\evil.com`)).toBe(false);

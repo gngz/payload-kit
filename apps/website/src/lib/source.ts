@@ -20,7 +20,7 @@ export const source = loader({
   i18n,
   source: docs.toFumadocsSource(),
   icon(name) {
-    if (!name || !(name in ICONS)) return;
+    if (!name || !Object.hasOwn(ICONS, name)) return;
     return createElement(ICONS[name as keyof typeof ICONS]);
   },
 });

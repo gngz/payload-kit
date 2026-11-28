@@ -124,7 +124,7 @@ export function OidcLoginButton(properties: OidcLoginButtonProperties): ReactEle
     showDivider = true,
     dividerText,
     providerIcon = "lock",
-    className,
+    className = "",
     style,
   } = properties;
 
@@ -143,7 +143,7 @@ export function OidcLoginButton(properties: OidcLoginButtonProperties): ReactEle
   const Icon = PROVIDER_ICONS[providerIcon] ?? PROVIDER_ICONS.lock;
 
   return (
-    <div className={`${styles.ssoContainer} ${className || ""}`.trim()} style={style}>
+    <div className={`${styles.ssoContainer} ${className}`.trim()} style={style}>
       <Suspense>
         <SsoErrorBanner locale={locale} />
       </Suspense>

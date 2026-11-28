@@ -19,8 +19,10 @@ async function readRawMarkdown(relativePath: string): Promise<string> {
   }
 }
 
-export default async function Page(props: { params: Promise<{ lang: string; slug?: string[] }> }) {
-  const { lang, slug } = await props.params;
+export default async function Page(properties: {
+  params: Promise<{ lang: string; slug?: string[] }>;
+}) {
+  const { lang, slug } = await properties.params;
   const page = source.getPage(slug, lang);
   if (!page) notFound();
 
@@ -52,10 +54,10 @@ export async function generateStaticParams() {
   return source.generateParams("slug", "lang");
 }
 
-export async function generateMetadata(props: {
+export async function generateMetadata(properties: {
   params: Promise<{ lang: string; slug?: string[] }>;
 }): Promise<Metadata> {
-  const { lang, slug } = await props.params;
+  const { lang, slug } = await properties.params;
   const page = source.getPage(slug, lang);
   if (!page) notFound();
 

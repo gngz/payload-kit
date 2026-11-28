@@ -25,10 +25,9 @@ export default defineConfig([
         resolveId: {
           order: "pre",
           handler(source) {
-            if (source.endsWith(".module.css")) {
-              return { id: "./styles.module.css", external: true };
-            }
-            return null;
+            return source.endsWith(".module.css")
+              ? { id: "./styles.module.css", external: true }
+              : null;
           },
         },
       },
@@ -56,13 +55,10 @@ export default defineConfig([
         resolveId: {
           order: "pre",
           handler(source, importer) {
-            if (
-              importer?.endsWith("server.tsx") &&
+            return importer?.endsWith("server.tsx") &&
               (source === "./index" || source.endsWith("/login-button/index"))
-            ) {
-              return { id: "./client.js", external: true };
-            }
-            return null;
+              ? { id: "./client.js", external: true }
+              : null;
           },
         },
       },

@@ -146,9 +146,9 @@ const CATEGORY_MAP = new Map(CATEGORIES.map((category) => [category.id, category
 const PLUGIN_MAP = new Map(PLUGIN_SPECS.map((plugin) => [plugin.id, plugin]));
 
 export function getPluginDocsMeta(pluginId: string | undefined, locale: string) {
-  if (!pluginId) return undefined;
+  if (!pluginId) return;
   const plugin = PLUGIN_MAP.get(pluginId as PluginId);
-  if (!plugin) return undefined;
+  if (!plugin) return;
   const category = CATEGORY_MAP.get(plugin.categoryId);
   return {
     pkg: plugin.pkg,
