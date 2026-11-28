@@ -13,14 +13,14 @@ A production-ready kit of modular plugins for [Payload CMS v3](https://payloadcm
 | [`@payload-kit/rbac`](./packages/rbac)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/rbac)](https://www.npmjs.com/package/@payload-kit/rbac)                       | Role-Based Access Control (RBAC) and capability engine with typed guards & combinators          |
 | [`@payload-kit/oidc`](./packages/oidc)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/oidc)](https://www.npmjs.com/package/@payload-kit/oidc)                       | Universal OpenID Connect (OIDC) & SSO authentication with PKCE, JWKS verification, and Admin UI |
 | [`@payload-kit/password-policy`](./packages/password-policy) | [![npm](https://img.shields.io/npm/v/@payload-kit/password-policy)](https://www.npmjs.com/package/@payload-kit/password-policy) | Configurable password strength and policy enforcement for auth collections                      |
-| [`@payload-kit/language-pt-eu`](./packages/language-pt-eu)   | [![npm](https://img.shields.io/npm/v/@payload-kit/language-pt-eu)](https://www.npmjs.com/package/@payload-kit/language-pt-eu)   | European Portuguese (`pt-PT` / `pt-EU`) Admin UI language pack                                  |
+| [`@payload-kit/language-pt-pt`](./packages/language-pt-pt)   | [![npm](https://img.shields.io/npm/v/@payload-kit/language-pt-pt)](https://www.npmjs.com/package/@payload-kit/language-pt-pt)   | European Portuguese (`pt-PT`) Admin UI language pack                                            |
 
 ## Installation
 
 Install only the plugins you need:
 
 ```bash
-pnpm add @payload-kit/audit-logs @payload-kit/rbac @payload-kit/oidc @payload-kit/password-policy @payload-kit/language-pt-eu
+pnpm add @payload-kit/audit-logs @payload-kit/rbac @payload-kit/oidc @payload-kit/password-policy @payload-kit/language-pt-pt
 ```
 
 ## Development

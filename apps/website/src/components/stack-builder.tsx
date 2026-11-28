@@ -42,7 +42,7 @@ const ICONS: Record<PluginId, typeof KeyRound> = {
   rbac: ShieldCheck,
   "audit-logs": ScrollText,
   "password-policy": Lock,
-  "language-pt-eu": Globe,
+  "language-pt-pt": Globe,
 };
 
 export interface StackCategory {
@@ -84,14 +84,14 @@ function CopyButtonLabel({
 function WorkbenchToolbar({
   isPt,
   selectedCount,
-  hasPtEu,
+  hasPtPt,
   manager,
   onSelectPreset,
   onSelectManager,
 }: {
   isPt: boolean;
   selectedCount: number;
-  hasPtEu: boolean;
+  hasPtPt: boolean;
   manager: PackageManagerId;
   onSelectPreset: (ids: PluginId[]) => void;
   onSelectManager: (pm: PackageManagerId) => void;
@@ -103,7 +103,7 @@ function WorkbenchToolbar({
         <button
           type="button"
           className="pk-chip"
-          aria-pressed={selectedCount === 4 && !hasPtEu}
+          aria-pressed={selectedCount === 4 && !hasPtPt}
           onClick={() => onSelectPreset(["oidc", "rbac", "audit-logs", "password-policy"])}
         >
           {isPt ? "Stack de segurança" : "Security stack"}
@@ -113,7 +113,7 @@ function WorkbenchToolbar({
           className="pk-chip"
           aria-pressed={selectedCount === 5}
           onClick={() =>
-            onSelectPreset(["oidc", "rbac", "audit-logs", "password-policy", "language-pt-eu"])
+            onSelectPreset(["oidc", "rbac", "audit-logs", "password-policy", "language-pt-pt"])
           }
         >
           {isPt ? "Kit completo" : "Full kit"}
@@ -311,7 +311,7 @@ function WorkbenchEditor({
   isPt,
   activeItems,
   hasOidc,
-  hasPtEu,
+  hasPtPt,
   installCommand,
   importMapCommand,
   rawConfig,
@@ -326,7 +326,7 @@ function WorkbenchEditor({
   isPt: boolean;
   activeItems: StackPluginItem[];
   hasOidc: boolean;
-  hasPtEu: boolean;
+  hasPtPt: boolean;
   installCommand: string;
   importMapCommand: string;
   rawConfig: string;
@@ -402,7 +402,7 @@ function WorkbenchEditor({
       </div>
 
       <div className="pk-shiki-stack pk-wb-code-scroll">
-        {hasPtEu && <div className="pk-shiki-line">{i18nBlockHighlighted}</div>}
+        {hasPtPt && <div className="pk-shiki-line">{i18nBlockHighlighted}</div>}
         <div className="pk-shiki-line">{baseImportHighlighted}</div>
         {activeItems.map((item) => (
           <div key={`imp-${item.id}`} className="pk-shiki-line">
@@ -411,7 +411,7 @@ function WorkbenchEditor({
         ))}
         <div className="h-4" aria-hidden="true" />
         <div className="pk-shiki-line">
-          {hasPtEu ? configOpenI18nHighlighted : configOpenHighlighted}
+          {hasPtPt ? configOpenI18nHighlighted : configOpenHighlighted}
         </div>
         {activeItems.map((item) => (
           <div key={`cfg-${item.id}`} className="pk-shiki-line">
@@ -470,7 +470,7 @@ export function StackBuilder({
   const selectedSet = new Set(selected);
   const activeItems = items.filter((item) => selectedSet.has(item.id));
   const hasOidc = selectedSet.has("oidc");
-  const hasPtEu = selectedSet.has("language-pt-eu");
+  const hasPtPt = selectedSet.has("language-pt-pt");
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredGroups = categories
@@ -494,12 +494,12 @@ export function StackBuilder({
   );
   const importMapCommand = formatExecCommands(manager, ["payload generate:importmap"]);
   const rawConfig = [
-    ...(hasPtEu ? ['import { en } from "@payloadcms/translations/languages/en";'] : []),
+    ...(hasPtPt ? ['import { en } from "@payloadcms/translations/languages/en";'] : []),
     'import { buildConfig } from "payload";',
     ...activeItems.map((index) => index.importRaw),
     "",
     "export default buildConfig({",
-    ...(hasPtEu ? ["  i18n: { supportedLanguages: { en } },"] : []),
+    ...(hasPtPt ? ["  i18n: { supportedLanguages: { en } },"] : []),
     "  plugins: [",
     ...activeItems.map((index) => index.configRaw),
     "  ],",
@@ -535,7 +535,7 @@ export function StackBuilder({
       <WorkbenchToolbar
         isPt={isPt}
         selectedCount={selected.length}
-        hasPtEu={hasPtEu}
+        hasPtPt={hasPtPt}
         manager={manager}
         onSelectPreset={setSelected}
         onSelectManager={setManager}
@@ -558,7 +558,7 @@ export function StackBuilder({
           isPt={isPt}
           activeItems={activeItems}
           hasOidc={hasOidc}
-          hasPtEu={hasPtEu}
+          hasPtPt={hasPtPt}
           installCommand={installCommand}
           importMapCommand={importMapCommand}
           rawConfig={rawConfig}

@@ -24,7 +24,7 @@ export const CATEGORIES: readonly CategoryDefinition[] = [
   },
 ];
 
-export type PluginId = "oidc" | "rbac" | "audit-logs" | "password-policy" | "language-pt-eu";
+export type PluginId = "oidc" | "rbac" | "audit-logs" | "password-policy" | "language-pt-pt";
 
 export interface PluginSpec {
   id: PluginId;
@@ -126,19 +126,19 @@ export const PLUGIN_SPECS: readonly PluginSpec[] = [
     }),`,
   },
   {
-    id: "language-pt-eu",
+    id: "language-pt-pt",
     categoryId: "localization",
-    labelEn: "PT-EU",
-    labelPt: "PT-EU",
-    pkg: "@payload-kit/language-pt-eu",
+    labelEn: "PT-PT",
+    labelPt: "PT-PT",
+    pkg: "@payload-kit/language-pt-pt",
     exportsList: ". /translations",
     summaryEn:
       "European Portuguese (pt-PT) Admin UI translations replacing Brazilian Portuguese defaults, with deep override support.",
     summaryPt:
       "Traduções em português europeu (pt-PT) para o painel Admin do Payload, substituindo o português do Brasil com suporte para overrides parciais.",
-    slug: "plugins/language-pt-eu",
-    importRaw: 'import { languagePtEuPlugin } from "@payload-kit/language-pt-eu";',
-    configRaw: `    languagePtEuPlugin({ languageKey: "pt" }),`,
+    slug: "plugins/language-pt-pt",
+    importRaw: 'import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";',
+    configRaw: `    languagePtPtPlugin({ languageKey: "pt" }),`,
   },
 ];
 

@@ -1,5 +1,5 @@
 {
-  "title": "Portuguese (PT-EU)",
+  "title": "Português Europeu (PT-PT)",
   "icon": "Globe",
   "defaultOpen": false,
   "pages": ["index", "overrides"]

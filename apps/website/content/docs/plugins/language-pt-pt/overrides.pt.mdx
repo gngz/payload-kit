@@ -5,7 +5,7 @@ description: Diferenças terminológicas entre PT-BR e PT-PT, overrides parciais
 
 ## Glossário PT-BR vs PT-PT
 
-| Contexto         | PT-BR (Original)   | PT-PT (`@payload-kit/language-pt-eu`) |
+| Contexto         | PT-BR (Original)   | PT-PT (`@payload-kit/language-pt-pt`) |
 | ---------------- | ------------------ | ------------------------------------- |
 | Identidade       | Usuário / Usuários | Utilizador / Utilizadores             |
 | Segurança        | Senha              | Palavra-passe                         |
@@ -20,7 +20,7 @@ description: Diferenças terminológicas entre PT-BR e PT-PT, overrides parciais
 Personaliza chaves específicas sem perder o resto do dicionário PT-PT:
 
 ```ts title="payload.config.ts"
-languagePtEuPlugin({
+languagePtPtPlugin({
   languageKey: "pt",
   overrides: {
     general: {
@@ -33,5 +33,5 @@ languagePtEuPlugin({
 ## Importação manual do dicionário
 
 ```ts title="payload.config.ts"
-import { ptPT } from "@payload-kit/language-pt-eu/translations";
+import { ptPT } from "@payload-kit/language-pt-pt/translations";
 ```

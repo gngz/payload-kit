@@ -1,1 +1,5 @@
 / /en 302
+/en/docs/plugins/language-pt-eu /en/docs/plugins/language-pt-pt 301
+/en/docs/plugins/language-pt-eu/* /en/docs/plugins/language-pt-pt/:splat 301
+/pt/docs/plugins/language-pt-eu /pt/docs/plugins/language-pt-pt 301
+/pt/docs/plugins/language-pt-eu/* /pt/docs/plugins/language-pt-pt/:splat 301

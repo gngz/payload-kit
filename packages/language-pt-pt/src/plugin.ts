@@ -2,7 +2,7 @@ import type { Language } from "@payloadcms/translations";
 import type { Config, Plugin } from "payload";
 
 import { ptPT } from "./translations";
-import type { LanguagePtEuPluginOptions } from "./types";
+import type { LanguagePtPtPluginOptions } from "./types";
 
 /**
 Recursively merges translation objects together, giving precedence to source values.
@@ -43,7 +43,7 @@ function deepMerge<T extends Record<string, unknown>>(
 }
 
 /**
-Payload CMS European Portuguese (`pt-PT` / `pt-EU`) Language Plugin.
+Payload CMS European Portuguese (`pt-PT`) Language Plugin.
 
 @remarks
 Injects European Portuguese language support into the Payload CMS configuration.
@@ -54,19 +54,19 @@ terminology, orthographic conventions, and natural phrasing.
 Can also be configured with a custom key (such as `"pt-PT"`), disabled conditionally,
 or customized with deep overrides.
 
-@param options - Optional configuration options (see {@link LanguagePtEuPluginOptions}).
+@param options - Optional configuration options (see {@link LanguagePtPtPluginOptions}).
 @returns A Payload {@link Plugin} function that transforms the incoming Payload configuration.
 
 @example
 Basic usage in `payload.config.ts`:
 ```typescript
 import { buildConfig } from 'payload';
-import { languagePtEuPlugin } from './plugins/payload-plugin-language-pt-eu/src';
+import { languagePtPtPlugin } from '@payload-kit/language-pt-pt';
 
 export default buildConfig({
   // ...
   plugins: [
-    languagePtEuPlugin(),
+    languagePtPtPlugin(),
   ],
 });
 ```
@@ -76,7 +76,7 @@ Coexisting with default PT-BR under key `'pt-PT'`:
 ```typescript
 export default buildConfig({
   plugins: [
-    languagePtEuPlugin({
+    languagePtPtPlugin({
       languageKey: 'pt-PT',
     }),
   ],
@@ -88,7 +88,7 @@ Customizing specific terms with `overrides`:
 ```typescript
 export default buildConfig({
   plugins: [
-    languagePtEuPlugin({
+    languagePtPtPlugin({
       overrides: {
         general: {
           dashboard: 'Área do Administrador',
@@ -99,11 +99,11 @@ export default buildConfig({
 });
 ```
 
-@see {@link LanguagePtEuPluginOptions} for all available configuration options.
+@see {@link LanguagePtPtPluginOptions} for all available configuration options.
 @public
 */
-export const languagePtEuPlugin =
-  (options: LanguagePtEuPluginOptions = {}): Plugin =>
+export const languagePtPtPlugin =
+  (options: LanguagePtPtPluginOptions = {}): Plugin =>
   (incomingConfig: Config): Config => {
     const { enabled = true, languageKey = "pt", overrides } = options;
 
@@ -133,17 +133,17 @@ export const languagePtEuPlugin =
   };
 
 /**
-Backward compatibility alias for {@link languagePtEuPlugin}.
+Backward compatibility alias for {@link languagePtPtPlugin}.
 
-@deprecated Prefer using {@link languagePtEuPlugin}.
+@deprecated Prefer using {@link languagePtPtPlugin}.
 @public
 */
-export const payloadPluginPtPt = languagePtEuPlugin;
+export const payloadPluginPtPt = languagePtPtPlugin;
 
 /**
-Short alias for {@link languagePtEuPlugin}.
+Short alias for {@link languagePtPtPlugin}.
 
-@deprecated Prefer using {@link languagePtEuPlugin}.
+@deprecated Prefer using {@link languagePtPtPlugin}.
 @public
 */
-export const ptPtPlugin = languagePtEuPlugin;
+export const ptPtPlugin = languagePtPtPlugin;

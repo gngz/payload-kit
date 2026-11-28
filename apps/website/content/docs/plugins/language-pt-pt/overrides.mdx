@@ -1,11 +1,11 @@
 ---
 title: Glossary and overrides
-description: PT-BR vs PT-EU terminology differences, partial overrides, and manual translation imports.
+description: PT-BR vs PT-PT terminology differences, partial overrides, and manual translation imports.
 ---
 
-## PT-BR vs PT-EU glossary
+## PT-BR vs PT-PT glossary
 
-| Context         | Default PT-BR      | PT-EU (`@payload-kit/language-pt-eu`) |
+| Context         | Default PT-BR      | PT-PT (`@payload-kit/language-pt-pt`) |
 | --------------- | ------------------ | ------------------------------------- |
 | Identity        | Usuário / Usuários | Utilizador / Utilizadores             |
 | Security        | Senha              | Palavra-passe                         |
@@ -20,7 +20,7 @@ description: PT-BR vs PT-EU terminology differences, partial overrides, and manu
 Override specific keys without losing the rest of the PT-PT dictionary:
 
 ```ts title="payload.config.ts"
-languagePtEuPlugin({
+languagePtPtPlugin({
   languageKey: "pt",
   overrides: {
     general: {
@@ -33,5 +33,5 @@ languagePtEuPlugin({
 ## Manual translation import
 
 ```ts title="payload.config.ts"
-import { ptPT } from "@payload-kit/language-pt-eu/translations";
+import { ptPT } from "@payload-kit/language-pt-pt/translations";
 ```

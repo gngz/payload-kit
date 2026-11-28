@@ -3,21 +3,21 @@ title: Overview and setup
 description: European Portuguese (pt-PT) Admin UI language pack for Payload CMS v3.
 ---
 
-`@payload-kit/language-pt-eu` replaces or complements Payload's default Brazilian Portuguese (`pt`) language pack with European Portuguese (`pt-PT`) translations.
+`@payload-kit/language-pt-pt` replaces or complements Payload's default Brazilian Portuguese (`pt`) language pack with European Portuguese (`pt-PT`) translations.
 
 ## Installation
 
-<PackageInstall packages="@payload-kit/language-pt-eu" />
+<PackageInstall packages="@payload-kit/language-pt-pt" />
 
 ## Basic configuration
 
 ```ts title="payload.config.ts"
 import { en } from "@payloadcms/translations/languages/en";
 import { buildConfig } from "payload";
-import { languagePtEuPlugin } from "@payload-kit/language-pt-eu";
+import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";
 
 export default buildConfig({
-  plugins: [languagePtEuPlugin()],
+  plugins: [languagePtPtPlugin()],
   i18n: {
     supportedLanguages: { en }, // `pt` is injected automatically
   },

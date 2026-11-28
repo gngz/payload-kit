@@ -19,11 +19,11 @@ export type DeepPartial<T> = {
 };
 
 /**
-Configuration options for the {@link languagePtEuPlugin} Payload CMS plugin.
+Configuration options for the {@link languagePtPtPlugin} Payload CMS plugin.
 
 @public
 */
-export interface LanguagePtEuPluginOptions {
+export interface LanguagePtPtPluginOptions {
   /**
   Whether the European Portuguese plugin is active.
   
@@ -49,10 +49,10 @@ export interface LanguagePtEuPluginOptions {
   @example
   ```ts
   // Replace default Portuguese with European Portuguese:
-  languagePtEuPlugin({ languageKey: 'pt' })
+  languagePtPtPlugin({ languageKey: 'pt' })
   
   // Or offer it specifically as pt-PT:
-  languagePtEuPlugin({ languageKey: 'pt-PT' })
+  languagePtPtPlugin({ languageKey: 'pt-PT' })
   ```
   */
   languageKey?: "pt" | "pt-PT" | string;
@@ -67,7 +67,7 @@ export interface LanguagePtEuPluginOptions {
   
   @example
   ```ts
-  languagePtEuPlugin({
+  languagePtPtPlugin({
     overrides: {
       general: {
         dashboard: 'Painel Central',
@@ -83,9 +83,9 @@ export interface LanguagePtEuPluginOptions {
 }
 
 /**
-Backward compatibility alias for {@link LanguagePtEuPluginOptions}.
+Backward compatibility alias for {@link LanguagePtPtPluginOptions}.
 
-@deprecated Prefer using {@link LanguagePtEuPluginOptions}.
+@deprecated Prefer using {@link LanguagePtPtPluginOptions}.
 @public
 */
-export type PtPtPluginOptions = LanguagePtEuPluginOptions;
+export type PtPtPluginOptions = LanguagePtPtPluginOptions;

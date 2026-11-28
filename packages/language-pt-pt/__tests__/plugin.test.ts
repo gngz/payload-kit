@@ -1,10 +1,10 @@
 import type { Config } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { languagePtEuPlugin, payloadPluginPtPt, ptPtPlugin } from "../src/plugin";
+import { languagePtPtPlugin, payloadPluginPtPt, ptPtPlugin } from "../src/plugin";
 import { ptPT } from "../src/translations/pt-pt";
 
-describe("payload-plugin-language-pt-eu", () => {
+describe("@payload-kit/language-pt-pt", () => {
   describe("Translations dictionary (ptPT)", () => {
     it("should define European Portuguese terminology for general actions", () => {
       expect(ptPT.translations.general.delete).toBe("Eliminar");
@@ -49,7 +49,7 @@ describe("payload-plugin-language-pt-eu", () => {
         collections: [],
       } as unknown as Config;
 
-      const plugin = languagePtEuPlugin();
+      const plugin = languagePtPtPlugin();
       const updatedConfig = await plugin(initialConfig);
 
       expect(updatedConfig.i18n?.supportedLanguages).toBeDefined();
@@ -61,7 +61,7 @@ describe("payload-plugin-language-pt-eu", () => {
         collections: [],
       } as unknown as Config;
 
-      const plugin = languagePtEuPlugin({ languageKey: "pt-PT" });
+      const plugin = languagePtPtPlugin({ languageKey: "pt-PT" });
       const updatedConfig = await plugin(initialConfig);
 
       const languages = updatedConfig.i18n?.supportedLanguages as
@@ -74,7 +74,7 @@ describe("payload-plugin-language-pt-eu", () => {
         collections: [],
       } as unknown as Config;
 
-      const plugin = languagePtEuPlugin({ enabled: false });
+      const plugin = languagePtPtPlugin({ enabled: false });
       const updatedConfig = await plugin(initialConfig);
 
       expect(updatedConfig.i18n?.supportedLanguages).toBeUndefined();
@@ -85,7 +85,7 @@ describe("payload-plugin-language-pt-eu", () => {
         collections: [],
       } as unknown as Config;
 
-      const plugin = languagePtEuPlugin({
+      const plugin = languagePtPtPlugin({
         overrides: {
           general: {
             dashboard: "Painel Principal",
@@ -101,8 +101,8 @@ describe("payload-plugin-language-pt-eu", () => {
     });
 
     it("should export aliases for backwards compatibility", () => {
-      expect(payloadPluginPtPt).toBe(languagePtEuPlugin);
-      expect(ptPtPlugin).toBe(languagePtEuPlugin);
+      expect(payloadPluginPtPt).toBe(languagePtPtPlugin);
+      expect(ptPtPlugin).toBe(languagePtPtPlugin);
     });
   });
 });

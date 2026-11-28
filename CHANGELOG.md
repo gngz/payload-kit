@@ -15,7 +15,7 @@ Initial public release of **payload-kit** — modular, type-safe ESM plugins for
 
 ### Localization
 
-- **`@payload-kit/language-pt-eu`**: European Portuguese (`pt-PT`) Admin UI translations replacing Brazilian Portuguese defaults, with partial override support and a standalone `/translations` export.
+- **`@payload-kit/language-pt-pt`**: European Portuguese (`pt-PT`) Admin UI translations replacing Brazilian Portuguese defaults, with partial override support and a standalone `/translations` export.
 
 ### Documentation & Tooling
 

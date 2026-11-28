@@ -10,7 +10,7 @@
     "plugins/audit-logs",
     "plugins/password-policy",
     "---Localização---",
-    "plugins/language-pt-eu",
+    "plugins/language-pt-pt",
     "---Guias---",
     "guides/security-stack"
   ]

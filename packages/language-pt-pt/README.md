@@ -1,10 +1,10 @@
-# @payload-kit/language-pt-eu
+# @payload-kit/language-pt-pt
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Payload CMS](https://img.shields.io/badge/Payload%20CMS-v3-black.svg)](https://payloadcms.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org)
 
-Plugin de localização e tradução em **Português Europeu (pt-PT / pt-EU)** para o **Payload CMS v3**.
+Plugin de localização e tradução em **Português Europeu (pt-PT)** para o **Payload CMS v3**.
 
 Substitui ou complementa o pacote de idiomas português original do Payload CMS (baseado no português do Brasil) por terminologia idiomática, gramática correta e convenções técnicas de Portugal.
 
@@ -40,18 +40,22 @@ Substitui ou complementa o pacote de idiomas português original do Payload CMS 
 
 ## 🚀 Instalação e Utilização
 
-### Utilização Local no Projeto
+```bash
+pnpm add @payload-kit/language-pt-pt
+```
+
+### Utilização no Projeto
 
 No ficheiro `payload.config.ts`:
 
 ```typescript
 import { buildConfig } from "payload";
-import { languagePtEuPlugin } from "./plugins/payload-plugin-language-pt-eu/src";
+import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";
 import { en } from "@payloadcms/translations/languages/en";
 
 export default buildConfig({
   // ...
-  plugins: [languagePtEuPlugin()],
+  plugins: [languagePtPtPlugin()],
   i18n: {
     supportedLanguages: { en }, // 'pt' é injetado automaticamente pelo plugin
   },
@@ -64,7 +68,7 @@ Caso prefira configurar as linguagens manualmente sem recorrer à função de pl
 
 ```typescript
 import { buildConfig } from "payload";
-import { ptPT } from "./plugins/payload-plugin-language-pt-eu/src";
+import { ptPT } from "@payload-kit/language-pt-pt/translations";
 import { en } from "@payloadcms/translations/languages/en";
 
 export default buildConfig({
@@ -79,7 +83,7 @@ export default buildConfig({
 
 ---
 
-## ⚙️ Opções do Plugin (`LanguagePtEuPluginOptions`)
+## ⚙️ Opções do Plugin (`LanguagePtPtPluginOptions`)
 
 | Opção         | Tipo                                    | Predefinição | Descrição                                                                                                             |
 | :------------ | :-------------------------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------- |
@@ -90,11 +94,11 @@ export default buildConfig({
 ### Exemplo Avançado com Opções
 
 ```typescript
-import { languagePtEuPlugin } from "./plugins/payload-plugin-language-pt-eu/src";
+import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";
 
 export default buildConfig({
   plugins: [
-    languagePtEuPlugin({
+    languagePtPtPlugin({
       enabled: process.env.NODE_ENV !== "test",
       languageKey: "pt", // Substitui o 'pt' padrão
       overrides: {
@@ -116,11 +120,11 @@ export default buildConfig({
 
 ### Funções
 
-- **`languagePtEuPlugin(options?: LanguagePtEuPluginOptions): Plugin`**
+- **`languagePtPtPlugin(options?: LanguagePtPtPluginOptions): Plugin`**
   - Cria e retorna uma função de plugin do Payload CMS que injeta a língua portuguesa europeia no objeto `i18n.supportedLanguages`.
-- **`payloadPluginPtPt(options?: LanguagePtEuPluginOptions): Plugin`**
+- **`payloadPluginPtPt(options?: LanguagePtPtPluginOptions): Plugin`**
   - Alias mantido por retrocompatibilidade com versões anteriores.
-- **`ptPtPlugin(options?: LanguagePtEuPluginOptions): Plugin`**
+- **`ptPtPlugin(options?: LanguagePtPtPluginOptions): Plugin`**
   - Alias curto mantido por conveniência.
 
 ### Variáveis & Objetos
@@ -130,39 +134,9 @@ export default buildConfig({
 
 ### Tipos Exportados
 
-- **`LanguagePtEuPluginOptions`**: Interface com os parâmetros de configuração do plugin.
-- **`PtPtPluginOptions`**: Alias para `LanguagePtEuPluginOptions`.
+- **`LanguagePtPtPluginOptions`**: Interface com os parâmetros de configuração do plugin.
+- **`PtPtPluginOptions`**: Alias para `LanguagePtPtPluginOptions`.
 - **`DeepPartial<T>`**: Utilitário recursivo que torna todas as propriedades de um tipo opcionais.
-
----
-
-## 📦 Como Exportar para Repositório Standalone
-
-Este plugin foi desenvolvido de modo autónomo, possuindo o seu próprio `package.json`, testes e documentação.
-
-### Opção 1: Git Subtree (Recomendado para manter o histórico de commits)
-
-```bash
-# 1. Separar a pasta do plugin num branch isolado
-git subtree split -P src/cms/plugins/payload-plugin-language-pt-eu -b plugin-language-pt-eu
-
-# 2. Adicionar o remote do novo repositório GitHub
-git remote add origin-plugin git@github.com:threestudio/payload-plugin-language-pt-eu.git
-
-# 3. Enviar o histórico para o novo repositório
-git push -u origin-plugin plugin-language-pt-eu:main
-```
-
-### Opção 2: Nova pasta independente
-
-```bash
-cd src/cms/plugins/payload-plugin-language-pt-eu
-git init
-git add .
-git commit -m "feat: initial commit of @payload-kit/language-pt-eu"
-git remote add origin git@github.com:threestudio/payload-plugin-language-pt-eu.git
-git push -u origin main
-```
 
 ---
 
