@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { DocsPageActions } from "@/components/docs-page-actions";
+import { SiteFooter } from "@/components/site-footer";
 import { getPluginDocsMeta } from "@/lib/plugins";
 import { source } from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
@@ -36,19 +37,20 @@ export default async function Page(properties: {
     <DocsPage
       toc={page.data.toc}
       full={page.data.full}
+      breadcrumb={{ includeSeparator: true }}
       tableOfContent={{ style: "clerk" }}
       tableOfContentPopover={{ enabled: false }}
+      footer={{ children: <SiteFooter locale={lang} variant="docs" /> }}
     >
-      <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription className="mb-4">{page.data.description}</DocsDescription>
+      <DocsTitle className="pk-docs-title">{page.data.title}</DocsTitle>
+      <DocsDescription className="pk-docs-description">{page.data.description}</DocsDescription>
       <DocsPageActions
         locale={lang}
         markdown={markdown}
         githubUrl={githubUrl}
         packageName={meta?.pkg}
-        categoryLabel={meta?.categoryLabel}
       />
-      <DocsBody>
+      <DocsBody className="pk-docs-prose">
         <MDX components={getMDXComponents()} />
       </DocsBody>
     </DocsPage>

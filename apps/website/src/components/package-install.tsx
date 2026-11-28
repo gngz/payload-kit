@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { Check, Copy, Terminal } from "lucide-react";
 
 import {
@@ -94,17 +95,34 @@ function buildCommand(pm: PackageManagerId, properties: PackageInstallProps): st
   return formatInstallCommand(pm, properties.packages ?? "");
 }
 
+const INSTALL_COPY = {
+  en: {
+    pmLabel: "Package manager",
+    copyAria: "Copy command",
+    copy: "Copy",
+    copied: "Copied",
+  },
+  pt: {
+    pmLabel: "Gestor de pacotes",
+    copyAria: "Copiar comando",
+    copy: "Copiar",
+    copied: "Copiado",
+  },
+} as const;
+
 export function PackageInstall(properties: PackageInstallProps) {
+  const { locale = "en" } = useI18n();
   const [pm, setPm] = useSyncedPackageManager();
   const { copiedKey, copy } = useCopyFeedback();
 
   const output = buildCommand(pm, properties);
   const isCopied = copiedKey === "default";
+  const text = locale === "pt" ? INSTALL_COPY.pt : INSTALL_COPY.en;
 
   return (
     <div className="pk-pkg-install not-prose my-5">
       <div className="pk-pkg-install-bar">
-        <div role="tablist" aria-label="Package manager" className="pk-pkg-tabs">
+        <div role="tablist" aria-label={text.pmLabel} className="pk-pkg-tabs">
           {PACKAGE_MANAGERS.map((item) => {
             const isActive = pm === item.id;
             return (
@@ -127,17 +145,17 @@ export function PackageInstall(properties: PackageInstallProps) {
           type="button"
           onClick={() => copy(output)}
           className="pk-btn-code shrink-0"
-          aria-label="Copy command"
+          aria-label={text.copyAria}
         >
           {isCopied ? (
             <>
               <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
-              <span className="hidden sm:inline">Copied</span>
+              <span className="hidden sm:inline">{text.copied}</span>
             </>
           ) : (
             <>
               <Copy className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Copy</span>
+              <span className="hidden sm:inline">{text.copy}</span>
             </>
           )}
         </button>

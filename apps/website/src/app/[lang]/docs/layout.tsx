@@ -1,7 +1,7 @@
 import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import type { ReactNode } from "react";
 
-import { DocsNavbar } from "@/components/site-navbar";
+import { DocsMobileDrawerFooter, DocsNavbar } from "@/components/site-navbar";
 import { baseOptions } from "@/lib/layout.shared";
 import { source } from "@/lib/source";
 
@@ -20,6 +20,7 @@ export default async function Layout({
       tree={source.getPageTree(lang)}
       {...options}
       nav={{ ...options.nav, mode: "top" }}
+      sidebar={{ footer: <DocsMobileDrawerFooter /> }}
       slots={{ header: DocsNavbar }}
     >
       {children}
