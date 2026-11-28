@@ -1,0 +1,59 @@
+{
+  "name": "@payload-kit/language-pt-eu",
+  "version": "0.1.0",
+  "description": "European Portuguese (pt-PT / pt-EU) language plugin for Payload CMS v3",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./translations": {
+      "types": "./dist/translations/index.d.ts",
+      "import": "./dist/translations/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gngz/payload-kit.git",
+    "directory": "packages/language-pt-eu"
+  },
+  "homepage": "https://github.com/gngz/payload-kit/tree/main/packages/language-pt-eu#readme",
+  "bugs": {
+    "url": "https://github.com/gngz/payload-kit/issues"
+  },
+  "keywords": [
+    "payload",
+    "payloadcms",
+    "payload-plugin",
+    "plugin",
+    "i18n",
+    "language",
+    "translations",
+    "portuguese",
+    "portugal",
+    "pt-PT",
+    "pt-EU"
+  ],
+  "author": "gngz",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@payloadcms/translations": "^3.0.0",
+    "payload": "^3.0.0"
+  }
+}
