@@ -120,6 +120,15 @@ describe("OIDC Discovery", () => {
       await expect(getOidcDiscovery("not-a-valid-url")).rejects.toThrow("Invalid OIDC issuer URL");
     });
 
+    it("should reject unsupported URL protocols even outside production", async () => {
+      await expect(getOidcDiscovery("file:///etc/passwd")).rejects.toThrow(
+        "Unsupported OIDC 'issuer' URL protocol",
+      );
+      await expect(getOidcDiscovery("ftp://id.example.com")).rejects.toThrow(
+        "Unsupported OIDC 'issuer' URL protocol",
+      );
+    });
+
     it("should accept uppercase HTTPS scheme in production", async () => {
       vi.stubEnv("NODE_ENV", "production");
 

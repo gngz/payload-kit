@@ -86,6 +86,8 @@ describe("OIDC Crypto Utilities", () => {
       expect(isValidState("", secret)).toBe(false);
       expect(isValidState("no-dot-here", secret)).toBe(false);
       expect(isValidState("too.many.dots.here", secret)).toBe(false);
+      expect(isValidState(`state.${"z".repeat(64)}`, secret)).toBe(false);
+      expect(isValidState("state.deadbeef", secret)).toBe(false);
     });
   });
 

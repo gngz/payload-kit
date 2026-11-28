@@ -26,7 +26,9 @@ export function normalizeIssuerUrl(issuerUrl: string): string {
   const trimmed = issuerUrl.trim().replace(/\/+$/, "");
   try {
     const parsed = new URL(trimmed);
-    return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "")
+      : trimmed;
   } catch {
     return trimmed;
   }
@@ -70,6 +72,12 @@ function assertValidEndpointUrl(label: string, rawUrl: string): void {
     throw new Error(`${prefix} '${rawUrl}'.`);
   }
 
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(
+      `Unsupported OIDC '${label}' URL protocol '${parsed.protocol}' in '${rawUrl}'.`,
+    );
+  }
+
   if (process.env.NODE_ENV === "production" && parsed.protocol !== "https:") {
     throw new Error(
       `Insecure OIDC '${label}' URL '${rawUrl}'. OIDC specifications require HTTPS in production environments.`,
@@ -80,7 +88,7 @@ function assertValidEndpointUrl(label: string, rawUrl: string): void {
 /**
 Fetches and caches the OpenID Connect discovery document from `/.well-known/openid-configuration`.
 
-@param issuerUrl - The base URL of the OIDC provider (e.g. `https://id.threestudio.pt`).
+@param issuerUrl - The base URL of the OIDC provider (e.g. `https://id.example.com`).
 @param shouldForceRefresh - Whether to bypass cache and fetch fresh configuration.
 @returns Parsed OIDC discovery document.
 @throws Error if the document cannot be fetched, fails validation, or is missing mandatory endpoints.

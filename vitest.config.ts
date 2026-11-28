@@ -8,6 +8,11 @@ export default defineConfig({
     globals: true,
     include: ["packages/**/__tests__/**/*.test.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**"],
+    typecheck: {
+      enabled: true,
+      tsconfig: "./tsconfig.json",
+      include: ["packages/**/__tests__/**/*.test-d.{ts,tsx}"],
+    },
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],

@@ -37,7 +37,7 @@ Register them in `payload.config.ts`:
 
 ```ts
 import { buildConfig } from "payload";
-import { auditLogsPlugin } from "@payload-kit/audit-logs";
+import { auditPlugin } from "@payload-kit/audit-logs";
 import { passwordPolicyPlugin } from "@payload-kit/password-policy";
 import { rbacPlugin } from "@payload-kit/rbac";
 
@@ -49,11 +49,11 @@ export default buildConfig({
         editor: { capabilities: ["posts:read", "posts:write"] },
       },
     }),
-    auditLogsPlugin(),
+    auditPlugin(),
     passwordPolicyPlugin({
       minLength: 12,
       requireUppercase: true,
-      requireNumbers: true,
+      requireNumber: true,
     }),
   ],
 });
