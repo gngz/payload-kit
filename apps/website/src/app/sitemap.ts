@@ -5,7 +5,7 @@ import { source } from "@/lib/source";
 
 export const dynamic = "force-static";
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://payload-kit.js.org").replace(
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://payload-kit.pages.dev").replace(
   /\/$/,
   "",
 );
