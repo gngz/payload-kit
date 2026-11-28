@@ -33,7 +33,12 @@ export default async function Page(properties: {
   const githubUrl = `https://github.com/gngz/payload-kit/blob/main/apps/website/content/docs/${page.path}`;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full} tableOfContent={{ style: "clerk" }}>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      tableOfContent={{ style: "clerk" }}
+      tableOfContentPopover={{ enabled: false }}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-4">{page.data.description}</DocsDescription>
       <DocsPageActions

@@ -2,19 +2,14 @@
 
 import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
-import { useHomeLayout } from "fumadocs-ui/layouts/home";
 import { useNotebookLayout } from "fumadocs-ui/layouts/notebook";
-import { Check, ChevronDown, Globe, Menu, PanelLeft, Search, X } from "lucide-react";
+import { useTheme } from "fumadocs-ui/provider/base";
+import { Check, ChevronDown, Globe, Menu, Moon, PanelLeft, Search, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { PayloadKitLogo } from "@/components/brand-icons";
-
-type ThemeSwitchComponent = ComponentType<{
-  className?: string;
-  mode?: "light-dark" | "light-dark-system";
-}>;
 
 type NavLinkItem = {
   href: string;
@@ -26,6 +21,37 @@ type LocaleOption = {
   locale: string;
   name: string;
 };
+
+function noop() {}
+function subscribeNoop() {
+  return noop;
+}
+
+function ThemeToggle({ label, className = "" }: { label: string; className?: string }) {
+  const { setTheme, resolvedTheme } = useTheme();
+  const isMounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const isDark = isMounted && resolvedTheme === "dark";
+
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={label}
+      data-theme-toggle=""
+      className={`pk-nav-icon-btn ${className}`}
+    >
+      {isDark ? (
+        <Sun className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      ) : (
+        <Moon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      )}
+    </button>
+  );
+}
 
 function GithubMark() {
   return (
@@ -172,7 +198,7 @@ function MobileNavDrawer({
   locale,
   locales,
   navLinks,
-  ThemeSwitch,
+  themeLabel,
   onLocaleChange,
   onClose,
 }: {
@@ -180,7 +206,7 @@ function MobileNavDrawer({
   locale: string;
   locales?: LocaleOption[];
   navLinks: NavLinkItem[];
-  ThemeSwitch?: ThemeSwitchComponent;
+  themeLabel: string;
   onLocaleChange?: (next: string) => void;
   onClose: () => void;
 }) {
@@ -205,8 +231,8 @@ function MobileNavDrawer({
         ))}
       </nav>
 
-      {isShowLocaleBar && locales && onLocaleChange && (
-        <div className="flex items-center justify-between pt-3 mt-3 border-t border-[var(--color-rule)]">
+      <div className="flex items-center justify-between pt-3 mt-3 border-t border-[var(--color-rule)]">
+        {isShowLocaleBar && locales && onLocaleChange ? (
           <LanguageDropdown
             locale={locale}
             locales={locales}
@@ -216,9 +242,11 @@ function MobileNavDrawer({
             }}
             label={isPt ? "Escolher idioma" : "Choose language"}
           />
-          {ThemeSwitch && <ThemeSwitch mode="light-dark" />}
-        </div>
-      )}
+        ) : (
+          <span />
+        )}
+        <ThemeToggle label={themeLabel} />
+      </div>
     </div>
   );
 }
@@ -229,12 +257,14 @@ const NAV_COPY = {
     searchAria: "Search documentation",
     searchLabel: "Search...",
     langAria: "Choose language",
+    themeAria: "Toggle theme",
   },
   pt: {
     nav: "Navegação principal",
     searchAria: "Pesquisar documentação",
     searchLabel: "Pesquisar...",
     langAria: "Escolher idioma",
+    themeAria: "Alternar tema",
   },
 } as const;
 
@@ -261,12 +291,10 @@ function buildNavLinks(locale: string, pathname: string): NavLinkItem[] {
 
 function SiteNavbar({
   className = "",
-  ThemeSwitch,
   onToggleDocsSidebar,
   isDocs = false,
 }: {
   className?: string;
-  ThemeSwitch?: ThemeSwitchComponent;
   onToggleDocsSidebar?: () => void;
   isDocs?: boolean;
 }) {
@@ -280,7 +308,7 @@ function SiteNavbar({
   const navLinks = buildNavLinks(locale, pathname);
 
   return (
-    <header className={`pk-navbar ${className}`}>
+    <header className={`pk-navbar ${className}`.trim()}>
       <div className="pk-navbar-inner">
         <div className="flex items-center gap-6 min-w-0">
           <Link href={`/${locale}`} className="pk-navbar-brand">
@@ -312,7 +340,7 @@ function SiteNavbar({
               className="pk-nav-search"
               aria-label={copy.searchAria}
             >
-              <Search className="size-3.5 shrink-0" aria-hidden="true" />
+              <Search className="size-4 sm:size-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{copy.searchLabel}</span>
               <kbd className="pk-kbd hidden sm:inline-flex">⌘K</kbd>
             </button>
@@ -327,7 +355,7 @@ function SiteNavbar({
             />
           )}
 
-          {ThemeSwitch && <ThemeSwitch mode="light-dark" className="hidden sm:inline-flex" />}
+          <ThemeToggle label={copy.themeAria} className="hidden sm:inline-flex" />
 
           <a
             href="https://github.com/gngz/payload-kit"
@@ -344,7 +372,7 @@ function SiteNavbar({
             isPt={isPt}
             mobileMenuOpen={mobileMenuOpen}
             onToggleDocsSidebar={onToggleDocsSidebar}
-            onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)}
+            onToggleMobileMenu={() => setMobileMenuOpen((previous) => !previous)}
           />
         </div>
       </div>
@@ -355,7 +383,7 @@ function SiteNavbar({
           locale={locale}
           locales={locales}
           navLinks={navLinks}
-          ThemeSwitch={ThemeSwitch}
+          themeLabel={copy.themeAria}
           onLocaleChange={onLocaleChange}
           onClose={() => setMobileMenuOpen(false)}
         />
@@ -365,8 +393,7 @@ function SiteNavbar({
 }
 
 export function HomeNavbar() {
-  const { slots } = useHomeLayout();
-  return <SiteNavbar ThemeSwitch={slots.themeSwitch || undefined} />;
+  return <SiteNavbar />;
 }
 
 export function DocsNavbar() {
@@ -375,8 +402,7 @@ export function DocsNavbar() {
 
   return (
     <SiteNavbar
-      className="[grid-area:header] layout:[--fd-header-height:60px]"
-      ThemeSwitch={slots.themeSwitch || undefined}
+      className="[grid-area:header] layout:[--fd-header-height:61px]"
       isDocs
       onToggleDocsSidebar={sidebar ? () => sidebar.setOpen(!sidebar.open) : undefined}
     />

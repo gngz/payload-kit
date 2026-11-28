@@ -74,6 +74,57 @@
   padding-inline: var(--gutter);
 }
 
+/* Unify Fumadocs Home and Notebook layout containers with --container and --gutter */
+#nd-home-layout,
+#nd-notebook-layout {
+  --fd-layout-width: var(--container);
+}
+
+#nd-sidebar [data-radix-scroll-area-viewport] p:first-of-type {
+  margin-block-start: 0;
+}
+
+@media (min-width: 48rem) {
+  #nd-notebook-layout:has(> [data-sidebar-placeholder]) {
+    --fd-sidebar-width: 268px;
+  }
+
+  #nd-sidebar [data-radix-scroll-area-viewport] {
+    padding-block-start: var(--space-lg);
+    padding-inline-start: calc(var(--gutter) - var(--space-xs));
+    padding-inline-end: var(--space-md);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  #nd-page {
+    padding-inline: var(--gutter);
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  #nd-page {
+    padding-block-start: var(--space-lg);
+    padding-inline-end: var(--gutter);
+  }
+}
+
+@media (min-width: 80rem) {
+  #nd-notebook-layout:has(#nd-toc, #nd-toc-placeholder) {
+    --fd-toc-width: 252px;
+  }
+
+  #nd-sidebar [data-radix-scroll-area-viewport],
+  #nd-page,
+  #nd-toc {
+    padding-block-start: var(--space-xl);
+  }
+
+  #nd-toc {
+    padding-inline-end: var(--gutter);
+  }
+}
+
 .pk-display {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
@@ -554,6 +605,27 @@
   border-bottom: 1px solid var(--color-rule);
 }
 
+/* Extend navbar surface and bottom rule edge-to-edge when placed in Docs centered grid area */
+#nd-notebook-layout > .pk-navbar {
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+}
+
+#nd-notebook-layout > .pk-navbar::before {
+  content: "";
+  position: absolute;
+  inset-block: 0 -1px;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  z-index: -1;
+  background: color-mix(in oklab, var(--color-paper) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-rule);
+  pointer-events: none;
+}
+
 .pk-navbar-inner {
   display: flex;
   align-items: center;
@@ -576,7 +648,7 @@
 .pk-nav-link {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 var(--space-sm);
   border-radius: var(--pk-radius-sm);
   font-size: var(--text-sm);
@@ -601,9 +673,11 @@
 .pk-nav-search {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-sm);
+  min-width: 36px;
   min-height: 36px;
-  padding: 0 var(--space-sm);
+  padding: 0;
   border-radius: var(--pk-radius-sm);
   border: 1px solid var(--color-rule);
   background: var(--color-paper-2);
@@ -615,6 +689,12 @@
     border-color var(--dur-micro) var(--ease-out),
     color var(--dur-micro) var(--ease-out),
     background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (min-width: 40rem) {
+  .pk-nav-search {
+    padding: 0 var(--space-sm);
+  }
 }
 
 .pk-nav-search:hover {
@@ -711,9 +791,9 @@
     width: 36px;
     height: 36px;
     border-radius: var(--pk-radius-sm);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-muted);
+    border: 1px solid var(--color-rule);
+    background: var(--color-paper);
+    color: var(--color-ink-2);
     cursor: pointer;
     transition:
       color var(--dur-micro) var(--ease-out),
@@ -724,7 +804,7 @@
   .pk-nav-icon-btn:hover {
     color: var(--color-ink);
     background: var(--color-paper-2);
-    border-color: var(--color-rule);
+    border-color: var(--color-rule-2);
   }
 
   .pk-navbar-mobile {
