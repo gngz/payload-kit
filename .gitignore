@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.next
+out
+.source
+.hallmark
+.DS_Store
+*.tsbuildinfo
+.env
+.env.*
