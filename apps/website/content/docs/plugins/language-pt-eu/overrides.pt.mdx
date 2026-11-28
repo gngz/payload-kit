@@ -1,0 +1,37 @@
+---
+title: Glossário e overrides
+description: Diferenças terminológicas entre PT-BR e PT-PT, overrides parciais e importação manual do dicionário.
+---
+
+## Glossário PT-BR vs PT-PT
+
+| Contexto         | PT-BR (Original)   | PT-PT (`@payload-kit/language-pt-eu`) |
+| ---------------- | ------------------ | ------------------------------------- |
+| Identidade       | Usuário / Usuários | Utilizador / Utilizadores             |
+| Segurança        | Senha              | Palavra-passe                         |
+| Ficheiros        | Arquivo / Arquivos | Ficheiro / Ficheiros                  |
+| Ações principais | Salvar / Salvando  | Guardar / A guardar…                  |
+| Eliminação       | Excluir / Deletar  | Eliminar / A eliminar…                |
+| Sessão           | Fazer login / Sair | Iniciar sessão / Terminar sessão      |
+| Interface        | Aba / Tela         | Separador / Ecrã                      |
+
+## Overrides parciais
+
+Personaliza chaves específicas sem perder o resto do dicionário PT-PT:
+
+```ts title="payload.config.ts"
+languagePtEuPlugin({
+  languageKey: "pt",
+  overrides: {
+    general: {
+      dashboard: "Painel Principal",
+    },
+  },
+});
+```
+
+## Importação manual do dicionário
+
+```ts title="payload.config.ts"
+import { ptPT } from "@payload-kit/language-pt-eu/translations";
+```

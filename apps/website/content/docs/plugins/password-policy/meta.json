@@ -1,0 +1,6 @@
+{
+  "title": "Password Policy",
+  "icon": "Lock",
+  "defaultOpen": false,
+  "pages": ["index", "customization"]
+}

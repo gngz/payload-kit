@@ -1,0 +1,48 @@
+---
+title: Visão Geral e Perfis
+description: Controlo de acesso por perfis e resolução de capacidades tipada para Payload CMS v3.
+---
+
+O `@payload-kit/rbac` separa perfis de capacidades atómicas, com herança multinível, wildcards de domínio (`orders:*`, `*`) e sem consultas adicionais à base de dados.
+
+## Instalação
+
+<PackageInstall packages="@payload-kit/rbac" />
+
+## Definir perfis e capacidades
+
+```ts title="rbac.ts"
+import { rbacPlugin } from "@payload-kit/rbac";
+
+export const rbac = rbacPlugin({
+  roles: {
+    customer: {
+      label: "Cliente",
+      capabilities: ["orders:create", "orders:read-own"],
+    },
+    operator: {
+      label: "Operador",
+      capabilities: ["orders:read", "orders:update", "stock:manage"],
+      inherits: ["customer"],
+    },
+    admin: {
+      label: "Administrador",
+      capabilities: ["*"],
+    },
+  },
+  defaultRole: "customer",
+  superAdminRole: "admin",
+});
+```
+
+## Verificações programáticas
+
+Usa `hasCapability`, `hasAnyCapability` e `hasRole` em hooks, endpoints ou Server Components:
+
+```ts title="lib/permissions.ts"
+import { hasCapability, hasRole } from "@payload-kit/rbac";
+
+if (hasCapability(user, "orders:update") || hasRole(user, "admin")) {
+  // Autorizado
+}
+```

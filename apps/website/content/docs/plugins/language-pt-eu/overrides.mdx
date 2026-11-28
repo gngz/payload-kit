@@ -1,0 +1,37 @@
+---
+title: Glossary and overrides
+description: PT-BR vs PT-EU terminology differences, partial overrides, and manual translation imports.
+---
+
+## PT-BR vs PT-EU glossary
+
+| Context         | Default PT-BR      | PT-EU (`@payload-kit/language-pt-eu`) |
+| --------------- | ------------------ | ------------------------------------- |
+| Identity        | Usuário / Usuários | Utilizador / Utilizadores             |
+| Security        | Senha              | Palavra-passe                         |
+| Files           | Arquivo / Arquivos | Ficheiro / Ficheiros                  |
+| Primary actions | Salvar / Salvando  | Guardar / A guardar…                  |
+| Deletion        | Excluir / Deletar  | Eliminar / A eliminar…                |
+| Session         | Fazer login / Sair | Iniciar sessão / Terminar sessão      |
+| UI              | Aba / Tela         | Separador / Ecrã                      |
+
+## Partial overrides
+
+Override specific keys without losing the rest of the PT-PT dictionary:
+
+```ts title="payload.config.ts"
+languagePtEuPlugin({
+  languageKey: "pt",
+  overrides: {
+    general: {
+      dashboard: "Painel Principal",
+    },
+  },
+});
+```
+
+## Manual translation import
+
+```ts title="payload.config.ts"
+import { ptPT } from "@payload-kit/language-pt-eu/translations";
+```

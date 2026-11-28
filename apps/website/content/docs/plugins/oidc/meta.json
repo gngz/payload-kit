@@ -1,0 +1,6 @@
+{
+  "title": "OIDC & SSO",
+  "icon": "KeyRound",
+  "defaultOpen": false,
+  "pages": ["index", "admin-ui", "options"]
+}

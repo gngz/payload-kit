@@ -1,0 +1,30 @@
+---
+title: UI Admin e Subpaths
+description: Exports RSC e Client Component, import map e global sso-settings em tempo de execução.
+---
+
+O `@payload-kit/oidc` separa a interface Admin entre React Server Component (`/rsc`) e Client Component (`/client`), de acordo com a convenção do Payload CMS v3.
+
+## Subpath exports
+
+| Import                     | Ambiente         | Exports                                                                            |
+| -------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `@payload-kit/oidc`        | Servidor         | `oidcPlugin`, endpoints, utilitários criptográficos/discovery, `OIDC_LOGIN_BUTTON` |
+| `@payload-kit/oidc/rsc`    | Server Component | `OidcLoginButtonServer`                                                            |
+| `@payload-kit/oidc/client` | Client Component | `OidcLoginButton`, componentes de ícones                                           |
+
+## Injeção automática vs manual
+
+- `ui.injection: "beforeLogin"` ou `"afterLogin"` regista automaticamente `@payload-kit/oidc/rsc#OidcLoginButtonServer` no ecrã de início de sessão do Payload.
+- `ui.injection: "manual"` (predefinição) não altera `admin.components`, para poderes colocar `OIDC_LOGIN_BUTTON` manualmente.
+
+<Callout type="info" title="Regenerar o import map do Payload">
+  Sempre que ativares a injeção na UI Admin, executa `pnpm payload generate:importmap` para o
+  Payload mapear `@payload-kit/oidc/rsc` e `@payload-kit/oidc/client`.
+</Callout>
+
+## Global `sso-settings` em tempo de execução
+
+Com `enableAdminSettingsGlobal: true`, o plugin regista a global `sso-settings` no painel Admin. Os administradores podem usá-la para ativar ou desativar o SSO, controlar `autoCreateUser`, personalizar os textos do botão (`buttonLabelPt` / `buttonLabelEn`) e ajustar mapeamentos de grupos sem reiniciar o servidor.
+
+O `OidcLoginButtonServer` oculta-se quando `/sso/authorize` está inativo ou `sso-settings.enabled` é `false`.

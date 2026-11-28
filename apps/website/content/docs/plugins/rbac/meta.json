@@ -1,0 +1,6 @@
+{
+  "title": "RBAC & Capabilities",
+  "icon": "ShieldCheck",
+  "defaultOpen": false,
+  "pages": ["index", "guards"]
+}

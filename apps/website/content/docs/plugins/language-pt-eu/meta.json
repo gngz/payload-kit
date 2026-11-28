@@ -1,0 +1,6 @@
+{
+  "title": "Portuguese (PT-EU)",
+  "icon": "Globe",
+  "defaultOpen": false,
+  "pages": ["index", "overrides"]
+}

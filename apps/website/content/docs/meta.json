@@ -1,0 +1,17 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "---Getting Started---",
+    "index",
+    "installation",
+    "---Security & Access---",
+    "plugins/oidc",
+    "plugins/rbac",
+    "plugins/audit-logs",
+    "plugins/password-policy",
+    "---Localization---",
+    "plugins/language-pt-eu",
+    "---Guides---",
+    "guides/security-stack"
+  ]
+}

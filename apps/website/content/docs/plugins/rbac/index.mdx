@@ -1,0 +1,48 @@
+---
+title: Overview & Roles
+description: Type-safe Role-Based Access Control and capability resolution for Payload CMS v3.
+---
+
+`@payload-kit/rbac` decouples roles from atomic capabilities, supporting multi-level inheritance, domain wildcards (`orders:*`, `*`), and zero extra database queries.
+
+## Installation
+
+<PackageInstall packages="@payload-kit/rbac" />
+
+## Defining roles and capabilities
+
+```ts title="rbac.ts"
+import { rbacPlugin } from "@payload-kit/rbac";
+
+export const rbac = rbacPlugin({
+  roles: {
+    customer: {
+      label: "Customer",
+      capabilities: ["orders:create", "orders:read-own"],
+    },
+    operator: {
+      label: "Operator",
+      capabilities: ["orders:read", "orders:update", "stock:manage"],
+      inherits: ["customer"],
+    },
+    admin: {
+      label: "Administrator",
+      capabilities: ["*"],
+    },
+  },
+  defaultRole: "customer",
+  superAdminRole: "admin",
+});
+```
+
+## Programmatic checks
+
+Use `hasCapability`, `hasAnyCapability`, and `hasRole` inside hooks, endpoints, or Server Components:
+
+```ts title="lib/permissions.ts"
+import { hasCapability, hasRole } from "@payload-kit/rbac";
+
+if (hasCapability(user, "orders:update") || hasRole(user, "admin")) {
+  // Authorized
+}
+```

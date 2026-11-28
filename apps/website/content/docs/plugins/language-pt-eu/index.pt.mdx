@@ -1,0 +1,25 @@
+---
+title: Visão geral e configuração
+description: Pacote de idioma em Português Europeu (pt-PT) para o painel Admin do Payload CMS v3.
+---
+
+O `@payload-kit/language-pt-eu` substitui ou complementa o pacote de português nativo do Payload CMS (em português do Brasil) por traduções em Português Europeu (`pt-PT`).
+
+## Instalação
+
+<PackageInstall packages="@payload-kit/language-pt-eu" />
+
+## Configuração base
+
+```ts title="payload.config.ts"
+import { en } from "@payloadcms/translations/languages/en";
+import { buildConfig } from "payload";
+import { languagePtEuPlugin } from "@payload-kit/language-pt-eu";
+
+export default buildConfig({
+  plugins: [languagePtEuPlugin()],
+  i18n: {
+    supportedLanguages: { en }, // `pt` é injetado automaticamente
+  },
+});
+```

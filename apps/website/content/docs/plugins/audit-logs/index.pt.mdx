@@ -1,0 +1,48 @@
+---
+title: Visão geral e configuração
+description: Registo de auditoria imutável com diffs antes/depois e ocultação de segredos para Payload CMS v3.
+---
+
+O `@payload-kit/audit-logs` cria uma coleção imutável `audit-logs` e regista eventos de criação, atualização, eliminação, início de sessão e fim de sessão nas coleções e globais monitorizadas.
+
+## Instalação
+
+<PackageInstall packages="@payload-kit/audit-logs" />
+
+## Configuração base
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { auditPlugin } from "@payload-kit/audit-logs";
+
+export default buildConfig({
+  plugins: [
+    auditPlugin({
+      adminGroup: "Administração",
+      collections: {
+        orders: { trackDiff: true, trackSnapshot: true },
+        users: {
+          trackDiff: true,
+          excludeFields: ["password", "sessions"],
+        },
+      },
+      globals: {
+        "site-settings": { trackDiff: true, trackSnapshot: true },
+      },
+      trackAuth: true,
+      captureMetadata: true,
+    }),
+  ],
+});
+```
+
+## Resumo de opções
+
+| Opção             | Tipo                                                            | Predefinição   | Descrição                          |
+| ----------------- | --------------------------------------------------------------- | -------------- | ---------------------------------- |
+| `enabled`         | `boolean`                                                       | `true`         | Ativa ou desativa o plugin         |
+| `collectionSlug`  | `string`                                                        | `"audit-logs"` | Slug da coleção gerada             |
+| `collections`     | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas          | Coleções monitorizadas             |
+| `globals`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas          | Globais monitorizadas              |
+| `trackAuth`       | `boolean`                                                       | `true`         | Regista inícios e fins de sessão   |
+| `captureMetadata` | `boolean`                                                       | `true`         | Captura IP do cliente e User-Agent |

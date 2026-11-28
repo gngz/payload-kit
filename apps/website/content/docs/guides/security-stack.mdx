@@ -1,0 +1,89 @@
+---
+title: Security stack
+description: Combine OIDC SSO, RBAC, Audit Logs, and Password Policy in a single Payload CMS v3 config.
+---
+
+All four security `@payload-kit/*` plugins can be registered together in the same `payload.config.ts`.
+
+<Steps>
+
+<Step>
+
+### Install security packages
+
+<PackageInstall packages="@payload-kit/oidc @payload-kit/rbac @payload-kit/audit-logs @payload-kit/password-policy" />
+
+</Step>
+
+<Step>
+
+### Configure `payload.config.ts`
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { auditPlugin } from "@payload-kit/audit-logs";
+import { oidcPlugin } from "@payload-kit/oidc";
+import { passwordPolicyPlugin } from "@payload-kit/password-policy";
+import { rbacPlugin } from "@payload-kit/rbac";
+
+export default buildConfig({
+  plugins: [
+    passwordPolicyPlugin({
+      collections: ["users"],
+      minLength: 12,
+    }),
+    rbacPlugin({
+      roles: {
+        viewer: { label: "Viewer", capabilities: ["orders:read"] },
+        operator: {
+          label: "Operator",
+          capabilities: ["orders:update", "stock:manage"],
+          inherits: ["viewer"],
+        },
+        admin: { label: "Admin", capabilities: ["*"] },
+      },
+      defaultRole: "viewer",
+      superAdminRole: "admin",
+    }),
+    oidcPlugin({
+      enabled: Boolean(process.env.OIDC_ISSUER_URL && process.env.OIDC_CLIENT_ID),
+      issuer: process.env.OIDC_ISSUER_URL,
+      clientId: process.env.OIDC_CLIENT_ID,
+      clientSecret: process.env.OIDC_CLIENT_SECRET,
+      enableAdminSettingsGlobal: true,
+      ui: { injection: "beforeLogin", providerIcon: "shield" },
+      roleMapping: {
+        claim: "groups",
+        userField: "role",
+        map: {
+          admins: "admin",
+          operators: "operator",
+        },
+      },
+    }),
+    auditPlugin({
+      collections: {
+        orders: { trackDiff: true, trackSnapshot: true },
+        users: { trackDiff: true, excludeFields: ["password", "sessions"] },
+      },
+      trackAuth: true,
+      retention: {
+        days: 90,
+        job: { enabled: true, taskSlug: "pruneAuditLogs", cron: "0 3 * * *" },
+      },
+    }),
+  ],
+});
+```
+
+</Step>
+
+<Step>
+
+### Regenerate import map and types
+
+<PackageInstall mode="exec" commands={["payload generate:importmap", "payload generate:types"]} />
+
+</Step>
+
+</Steps>

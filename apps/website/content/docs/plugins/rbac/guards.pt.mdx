@@ -1,0 +1,53 @@
+---
+title: Guards e Combinadores
+description: Combinadores Row-Level Security ao nível de coleção e guards ao nível de campo.
+---
+
+## Combinadores de acesso em coleções
+
+`or(...)`, `and(...)` e `not(...)` combinam verificações booleanas de capacidades com filtros `Where` de Row-Level Security do Payload:
+
+```ts title="collections/orders.ts"
+import type { CollectionConfig } from "payload";
+import { and, nobody, or, requireAuth, requireCapability } from "@payload-kit/rbac";
+
+export const Orders: CollectionConfig = {
+  slug: "orders",
+  access: {
+    read: or(requireCapability("orders:read"), ({ req: { user } }) => ({
+      "customer.email": { equals: user?.email },
+    })),
+    create: and(requireAuth(), requireCapability("orders:create")),
+    update: requireCapability("orders:update"),
+    delete: nobody,
+  },
+  fields: [],
+};
+```
+
+## Guards ao nível de campo
+
+Protege campos sensíveis com `fieldRequireCapability`, `fieldRequireRole`, `fieldOr` e `fieldAnd`:
+
+```ts title="collections/users.ts"
+import { fieldRequireCapability } from "@payload-kit/rbac";
+
+{
+  name: "role",
+  type: "select",
+  access: {
+    update: fieldRequireCapability("users:manage-roles"),
+  },
+}
+```
+
+## Guards disponíveis
+
+| Guard                               | Âmbito           | Comportamento                                           |
+| ----------------------------------- | ---------------- | ------------------------------------------------------- |
+| `requireAuth()`                     | Coleção / Global | Permite qualquer utilizador autenticado                 |
+| `requireCapability(cap)`            | Coleção / Global | Verifica capacidade resolvida (com wildcards e herança) |
+| `requireRole(role)`                 | Coleção / Global | Verifica diretamente o perfil do utilizador             |
+| `anyone` / `nobody`                 | Coleção / Global | Regras declarativas de permissão total / bloqueio total |
+| `or(...)` / `and(...)` / `not(...)` | Coleção / Global | Combinadores lógicos compatíveis com RLS                |
+| `fieldRequireCapability(cap)`       | Campo            | Guard booleano para acesso a campos                     |

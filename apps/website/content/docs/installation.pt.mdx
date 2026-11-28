@@ -1,0 +1,43 @@
+---
+title: Instalação
+description: Requisitos, gestores de pacotes e regeneração do import map do Payload.
+---
+
+## Requisitos
+
+| Requisito          | Versão      | Notas                                                    |
+| ------------------ | ----------- | -------------------------------------------------------- |
+| Payload CMS        | `^3.0.0`    | Peer dependency em todos os pacotes                      |
+| Node.js            | `>= 20.0.0` | Runtime mínimo suportado                                 |
+| Next.js            | `>= 15.0.0` | Necessário apenas para a UI Admin do `@payload-kit/oidc` |
+| Formato de módulos | ESM         | `"type": "module"` no `package.json` ou um bundler       |
+
+## Passos de configuração
+
+<Steps>
+
+<Step>
+
+### Instalar pacotes
+
+Escolhe um gestor de pacotes. A escolha fica sincronizada entre a página inicial e a documentação.
+
+<PackageInstall packages="@payload-kit/oidc @payload-kit/rbac @payload-kit/audit-logs @payload-kit/password-policy @payload-kit/language-pt-eu" />
+
+</Step>
+
+<Step>
+
+### Regenerar o import map e os tipos do Payload
+
+<Callout type="info" title="Obrigatório para a UI Admin do @payload-kit/oidc">
+  Ao ativar `@payload-kit/oidc` com `ui.injection: "beforeLogin"` ou `"afterLogin"`, regenera o
+  import map do Payload para que o Next.js resolva `@payload-kit/oidc/rsc` e
+  `@payload-kit/oidc/client`.
+</Callout>
+
+<PackageInstall mode="exec" commands={["payload generate:importmap", "payload generate:types"]} />
+
+</Step>
+
+</Steps>

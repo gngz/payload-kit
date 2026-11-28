@@ -1,0 +1,38 @@
+---
+title: Visão Geral e Regras
+description: Política de palavras-passe offline, extensível e localizada para Payload CMS v3.
+---
+
+O `@payload-kit/password-policy` adiciona um hook `beforeValidate` às coleções `auth` do Payload para impor regras de palavras-passe offline.
+
+## Instalação
+
+<PackageInstall packages="@payload-kit/password-policy" />
+
+## Configuração base
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { passwordPolicyPlugin } from "@payload-kit/password-policy";
+
+export default buildConfig({
+  plugins: [
+    passwordPolicyPlugin({
+      collections: ["users"],
+      minLength: 12,
+      maxLength: 128,
+      rejectCommonPasswords: true,
+      rejectWeakPatterns: true,
+      rejectPersonalInfo: true,
+      defaultLocale: "pt",
+    }),
+  ],
+});
+```
+
+## Validações integradas
+
+- Comprimento e classes de caracteres: `minLength`, `maxLength`, minúsculas, maiúsculas, dígitos e caracteres especiais configuráveis.
+- Palavras-passe comuns e leetspeak: deteção offline de variantes como `P@ssw0rd123!`.
+- Padrões fracos: rejeita caracteres repetidos (`aaaa`), sequências (`1234`, `wxyz`), sequências de teclado QWERTY/AZERTY e blocos repetidos (`Ab1!Ab1!Ab1!`).
+- Dados pessoais: rejeita palavras-passe com o nome, nome de utilizador ou parte local do email, ignorando domínios partilhados.

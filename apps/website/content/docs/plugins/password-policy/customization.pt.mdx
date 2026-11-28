@@ -1,0 +1,34 @@
+---
+title: Regras Personalizadas e i18n
+description: Adicionar extraRules, substituir passwordRules e resolução personalizada de idioma.
+---
+
+## Acrescentar regras personalizadas
+
+Usa `extraRules` para adicionar validações específicas do projeto após as regras base:
+
+```ts title="payload.config.ts"
+passwordPolicyPlugin({
+  extraRules: [
+    {
+      id: "no-company-name",
+      check: (password) => !password.toLowerCase().includes("acme"),
+      messages: {
+        en: "Password cannot contain the company name.",
+        pt: "A palavra-passe não pode conter o nome da empresa.",
+      },
+    },
+  ],
+});
+```
+
+## Resolução personalizada de idioma
+
+Por omissão, o plugin lê `req.locale` e recorre a `defaultLocale` quando não está definido. Fornece `resolveLocale` se o idioma vier de cabeçalhos HTTP ou cookies:
+
+```ts title="payload.config.ts"
+passwordPolicyPlugin({
+  defaultLocale: "pt",
+  resolveLocale: (req) => (req?.headers?.get("accept-language")?.startsWith("en") ? "en" : "pt"),
+});
+```

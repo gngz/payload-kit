@@ -1,0 +1,60 @@
+---
+title: Visão Geral e Configuração
+description: OpenID Connect (OIDC) e Single Sign-On universal para Payload CMS v3.
+---
+
+O `@payload-kit/oidc` adiciona autenticação OpenID Connect SSO ao Payload CMS v3 e funciona com Authentik, Keycloak, Pocket ID, Okta, Auth0, Google Workspace e Azure AD.
+
+## Instalação
+
+<PackageInstall packages="@payload-kit/oidc" />
+
+## Variáveis de ambiente
+
+```dotenv title=".env"
+OIDC_ISSUER_URL=https://id.example.com
+OIDC_CLIENT_ID=payload-cms
+OIDC_CLIENT_SECRET=optional-client-secret
+OIDC_AUTO_CREATE_USER=false
+```
+
+## Registar o plugin
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { oidcPlugin } from "@payload-kit/oidc";
+
+export default buildConfig({
+  plugins: [
+    oidcPlugin({
+      enabled: Boolean(process.env.OIDC_ISSUER_URL && process.env.OIDC_CLIENT_ID),
+      issuer: process.env.OIDC_ISSUER_URL,
+      clientId: process.env.OIDC_CLIENT_ID,
+      clientSecret: process.env.OIDC_CLIENT_SECRET,
+      autoCreateUser: false,
+      enableAdminSettingsGlobal: true,
+      adminGroup: "Administração",
+      ui: {
+        injection: "beforeLogin",
+        buttonLabel: { pt: "Iniciar sessão com SSO", en: "Sign in with SSO" },
+        providerIcon: "fingerprint",
+      },
+      roleMapping: {
+        claim: "groups",
+        userField: "role",
+        map: {
+          admin: "admin",
+          admins: "admin",
+        },
+      },
+    }),
+  ],
+});
+```
+
+## Endpoints registados
+
+| Endpoint             | Método | Finalidade                                                                                |
+| -------------------- | ------ | ----------------------------------------------------------------------------------------- |
+| `/api/sso/authorize` | `GET`  | Gera PKCE `S256`, `state` assinado e `nonce` e redireciona para o IdP                     |
+| `/api/sso/callback`  | `GET`  | Verifica `state`/PKCE/JWKS `id_token`, sincroniza utilizador/perfil e cria sessão Payload |

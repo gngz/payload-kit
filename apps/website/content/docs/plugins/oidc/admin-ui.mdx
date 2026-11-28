@@ -1,0 +1,30 @@
+---
+title: Admin UI & Subpaths
+description: RSC and Client Component exports, import map setup, and runtime sso-settings global.
+---
+
+`@payload-kit/oidc` splits its Admin UI into React Server Component (`/rsc`) and Client Component (`/client`) entrypoints, matching Payload CMS v3 conventions.
+
+## Subpath exports
+
+| Import Path                | Environment      | Exports                                                                        |
+| -------------------------- | ---------------- | ------------------------------------------------------------------------------ |
+| `@payload-kit/oidc`        | Server           | `oidcPlugin`, endpoint handlers, crypto/discovery helpers, `OIDC_LOGIN_BUTTON` |
+| `@payload-kit/oidc/rsc`    | Server Component | `OidcLoginButtonServer`                                                        |
+| `@payload-kit/oidc/client` | Client Component | `OidcLoginButton`, icon components                                             |
+
+## Automatic vs manual injection
+
+- `ui.injection: "beforeLogin"` or `"afterLogin"` registers `@payload-kit/oidc/rsc#OidcLoginButtonServer` in Payload's login view automatically.
+- `ui.injection: "manual"` (default) leaves `admin.components` untouched so you can place `OIDC_LOGIN_BUTTON` yourself.
+
+<Callout type="info" title="Regenerate Payload import map">
+  Whenever you enable Admin UI injection, run `pnpm payload generate:importmap` so Payload maps
+  `@payload-kit/oidc/rsc` and `@payload-kit/oidc/client`.
+</Callout>
+
+## Runtime `sso-settings` global
+
+When `enableAdminSettingsGlobal: true`, the plugin registers an `sso-settings` global in the Admin panel. Admins can use it to toggle SSO, change `autoCreateUser`, edit localized button labels (`buttonLabelPt` / `buttonLabelEn`), and adjust group mappings at runtime.
+
+`OidcLoginButtonServer` hides itself when `/sso/authorize` is inactive or `sso-settings.enabled` is `false`.

@@ -1,0 +1,30 @@
+---
+title: Segurança e Opções
+description: Garantias de segurança e referência completa de OidcPluginOptions.
+---
+
+## Garantias de segurança
+
+- PKCE (`S256`), `state` assinado e `nonce` ficam guardados em cookies `HttpOnly`, `SameSite=Lax` de curta duração.
+- As assinaturas de `id_token` são validadas contra `jwks_uri` via `jose`, verificando `iss`, `aud`, `exp`, `nbf` (60s de margem), `nonce` e `userinfo.sub === id_token.sub`.
+- Associar uma identidade OIDC a uma conta local existente exige `claims.email_verified === true` para prevenir apropriação de conta (ATO).
+- O plugin nunca atribui `"admin"` por omissão; novos utilizadores sem mapeamento são rejeitados, salvo se `defaultRole` estiver configurado.
+- `returnTo` é validado como caminho relativo seguro para evitar redirecionamentos abertos, e as mensagens de erro limitam-se a `KNOWN_SSO_ERROR_CODES`.
+
+## Referência de opções (`OidcPluginOptions`)
+
+| Opção                       | Tipo                    | Predefinição                               | Descrição                                    |
+| --------------------------- | ----------------------- | ------------------------------------------ | -------------------------------------------- |
+| `enabled`                   | `boolean`               | `true`                                     | Ativa ou desativa globalmente o plugin       |
+| `issuer`                    | `string`                | Obrigatório                                | URL base do fornecedor OIDC                  |
+| `clientId`                  | `string`                | Obrigatório                                | Client ID registado no fornecedor            |
+| `clientSecret`              | `string`                | `undefined`                                | Segredo opcional para clientes confidenciais |
+| `scopes`                    | `string[]`              | `["openid", "profile", "email", "groups"]` | Scopes OAuth2/OIDC pedidos                   |
+| `redirectUri`               | `string`                | `${serverURL}/api/sso/callback`            | URL de callback registado no IdP             |
+| `userCollectionSlug`        | `string`                | `"users"`                                  | Slug da coleção de autenticação              |
+| `autoCreateUser`            | `boolean`               | `false`                                    | Cria automaticamente novos utilizadores SSO  |
+| `allowedEmailDomains`       | `string[]`              | `undefined`                                | Lista de domínios de email autorizados       |
+| `enableAdminSettingsGlobal` | `boolean`               | `false`                                    | Regista a global `sso-settings`              |
+| `adminGroup`                | `string`                | `"Administration"`                         | Grupo de navegação para `sso-settings`       |
+| `ui`                        | `OidcUiOptions`         | `{ injection: "manual" }`                  | Injeção do botão, rótulos, ícone e estilos   |
+| `roleMapping`               | `OidcRoleMappingConfig` | `undefined`                                | Claim, campo do utilizador, mapa ou resolver |

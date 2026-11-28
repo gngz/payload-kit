@@ -1,0 +1,6 @@
+{
+  "title": "Registos de Auditoria",
+  "icon": "ScrollText",
+  "defaultOpen": false,
+  "pages": ["index", "retention"]
+}

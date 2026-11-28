@@ -1,0 +1,45 @@
+---
+title: Introdução
+description: Plugins ESM modulares e tipados para Payload CMS v3.
+---
+
+O `payload-kit` reúne plugins ESM independentes para Payload CMS v3 e Next.js App Router. Cada pacote é publicado separadamente sob `@payload-kit/*`, para instalares apenas o que precisas ou o conjunto completo.
+
+## Segurança e acesso
+
+<Cards>
+  <Card
+    title="OIDC e SSO"
+    href="/pt/docs/plugins/oidc"
+    description="OpenID Connect Discovery, PKCE S256, verificação JWKS, mapeamento de perfis e UI de início de sessão."
+  />
+  <Card
+    title="RBAC e Capacidades"
+    href="/pt/docs/plugins/rbac"
+    description="Perfis separados de capacidades atómicas, herança, wildcards e combinadores Row-Level Security."
+  />
+  <Card
+    title="Registos de Auditoria"
+    href="/pt/docs/plugins/audit-logs"
+    description="Coleção só de leitura com diffs antes/depois, ocultação automática de segredos e limpeza agendada."
+  />
+  <Card
+    title="Política de Palavras-passe"
+    href="/pt/docs/plugins/password-policy"
+    description="Regras offline e localizadas contra palavras-passe comuns, sequências de teclado e dados pessoais."
+  />
+</Cards>
+
+## Localização
+
+<Cards>
+  <Card
+    title="Português Europeu (PT-EU)"
+    href="/pt/docs/plugins/language-pt-eu"
+    description="Traduções em português europeu (pt-PT) para o painel Admin com suporte para overrides parciais."
+  />
+</Cards>
+
+## Princípios de arquitetura
+
+Cada pacote é ESM puro e preparado para _tree-shaking_, sem depender do código da aplicação. As predefinições são _fail-closed_: regras de acesso restritas, ocultação automática de segredos, associação OIDC apenas com email verificado e validação offline de palavras-passe. Os componentes de interface (`@payload-kit/oidc`) seguem os subpaths `/rsc` e `/client` do Payload v3.

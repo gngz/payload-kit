@@ -1,0 +1,77 @@
+"use client";
+
+import { Check, Copy, ExternalLink, Package } from "lucide-react";
+
+import {
+  formatInstallCommand,
+  useCopyFeedback,
+  useSyncedPackageManager,
+} from "@/lib/package-manager";
+
+type DocsPageActionsProps = {
+  locale: string;
+  markdown: string;
+  githubUrl: string;
+  packageName?: string;
+  categoryLabel?: string;
+};
+
+export function DocsPageActions({
+  locale,
+  markdown,
+  githubUrl,
+  packageName,
+  categoryLabel,
+}: DocsPageActionsProps) {
+  const [pm] = useSyncedPackageManager();
+  const { copiedKey, copy } = useCopyFeedback<"md" | "pkg">();
+  const isPt = locale === "pt";
+
+  const copiedMd = copiedKey === "md";
+  const copiedPkg = copiedKey === "pkg";
+
+  return (
+    <div className="pk-docs-actions not-prose">
+      {categoryLabel && <span className="pk-docs-category">{categoryLabel}</span>}
+
+      {packageName && (
+        <button
+          type="button"
+          onClick={() => copy(formatInstallCommand(pm, packageName), "pkg")}
+          className="pk-docs-action-btn font-mono"
+          title={isPt ? `Copiar comando de instalação (${pm})` : `Copy install command (${pm})`}
+        >
+          {copiedPkg ? (
+            <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+          ) : (
+            <Package className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+          )}
+          <span>{copiedPkg ? (isPt ? "Comando copiado" : "Install copied") : packageName}</span>
+        </button>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <button type="button" onClick={() => copy(markdown, "md")} className="pk-docs-action-btn">
+          {copiedMd ? (
+            <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
+          ) : (
+            <Copy className="size-3.5" aria-hidden="true" />
+          )}
+          <span>
+            {copiedMd ? (isPt ? "Copiado" : "Copied") : isPt ? "Copiar Markdown" : "Copy Markdown"}
+          </span>
+        </button>
+
+        <a
+          href={githubUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="pk-docs-action-btn"
+        >
+          <ExternalLink className="size-3.5" aria-hidden="true" />
+          <span>{isPt ? "Editar no GitHub" : "Edit on GitHub"}</span>
+        </a>
+      </div>
+    </div>
+  );
+}

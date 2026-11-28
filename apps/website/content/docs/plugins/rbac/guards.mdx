@@ -1,0 +1,53 @@
+---
+title: Guards & Combinators
+description: Collection-level Row-Level Security combinators and field-level access guards.
+---
+
+## Collection access combinators
+
+`or(...)`, `and(...)`, and `not(...)` compose boolean capability checks with Payload CMS `Where` Row-Level Security filters:
+
+```ts title="collections/orders.ts"
+import type { CollectionConfig } from "payload";
+import { and, nobody, or, requireAuth, requireCapability } from "@payload-kit/rbac";
+
+export const Orders: CollectionConfig = {
+  slug: "orders",
+  access: {
+    read: or(requireCapability("orders:read"), ({ req: { user } }) => ({
+      "customer.email": { equals: user?.email },
+    })),
+    create: and(requireAuth(), requireCapability("orders:create")),
+    update: requireCapability("orders:update"),
+    delete: nobody,
+  },
+  fields: [],
+};
+```
+
+## Field-level guards
+
+Protect sensitive fields with `fieldRequireCapability`, `fieldRequireRole`, `fieldOr`, and `fieldAnd`:
+
+```ts title="collections/users.ts"
+import { fieldRequireCapability } from "@payload-kit/rbac";
+
+{
+  name: "role",
+  type: "select",
+  access: {
+    update: fieldRequireCapability("users:manage-roles"),
+  },
+}
+```
+
+## Available guards
+
+| Guard                               | Scope               | Behavior                                                  |
+| ----------------------------------- | ------------------- | --------------------------------------------------------- |
+| `requireAuth()`                     | Collection / Global | Allows any authenticated user                             |
+| `requireCapability(cap)`            | Collection / Global | Checks resolved capability (with wildcards & inheritance) |
+| `requireRole(role)`                 | Collection / Global | Checks user role directly                                 |
+| `anyone` / `nobody`                 | Collection / Global | Declarative allow-all / deny-all                          |
+| `or(...)` / `and(...)` / `not(...)` | Collection / Global | Logical combinators that work with RLS filters            |
+| `fieldRequireCapability(cap)`       | Field               | Boolean field access guard                                |

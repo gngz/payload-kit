@@ -1,0 +1,48 @@
+---
+title: Overview and setup
+description: Immutable audit trail with before/after diffs and secret redaction for Payload CMS v3.
+---
+
+`@payload-kit/audit-logs` adds an immutable `audit-logs` collection that records `create`, `update`, `delete`, `login`, and `logout` events across monitored collections and globals.
+
+## Installation
+
+<PackageInstall packages="@payload-kit/audit-logs" />
+
+## Basic configuration
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { auditPlugin } from "@payload-kit/audit-logs";
+
+export default buildConfig({
+  plugins: [
+    auditPlugin({
+      adminGroup: "Administration",
+      collections: {
+        orders: { trackDiff: true, trackSnapshot: true },
+        users: {
+          trackDiff: true,
+          excludeFields: ["password", "sessions"],
+        },
+      },
+      globals: {
+        "site-settings": { trackDiff: true, trackSnapshot: true },
+      },
+      trackAuth: true,
+      captureMetadata: true,
+    }),
+  ],
+});
+```
+
+## Options summary
+
+| Option            | Type                                                            | Default        | Description                       |
+| ----------------- | --------------------------------------------------------------- | -------------- | --------------------------------- |
+| `enabled`         | `boolean`                                                       | `true`         | Toggle plugin execution           |
+| `collectionSlug`  | `string`                                                        | `"audit-logs"` | Slug for the generated collection |
+| `collections`     | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all            | Monitored collections             |
+| `globals`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all            | Monitored globals                 |
+| `trackAuth`       | `boolean`                                                       | `true`         | Log logins and logouts            |
+| `captureMetadata` | `boolean`                                                       | `true`         | Capture client IP and User-Agent  |

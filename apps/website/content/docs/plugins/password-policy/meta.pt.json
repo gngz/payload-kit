@@ -1,0 +1,6 @@
+{
+  "title": "Política de Palavras-passe",
+  "icon": "Lock",
+  "defaultOpen": false,
+  "pages": ["index", "customization"]
+}

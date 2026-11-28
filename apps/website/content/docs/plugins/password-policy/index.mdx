@@ -1,0 +1,38 @@
+---
+title: Overview & Rules
+description: Offline, composable, localized password policy enforcement for Payload CMS v3.
+---
+
+`@payload-kit/password-policy` attaches a `beforeValidate` hook to Payload `auth` collections to enforce password rules offline.
+
+## Installation
+
+<PackageInstall packages="@payload-kit/password-policy" />
+
+## Basic configuration
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { passwordPolicyPlugin } from "@payload-kit/password-policy";
+
+export default buildConfig({
+  plugins: [
+    passwordPolicyPlugin({
+      collections: ["users"],
+      minLength: 12,
+      maxLength: 128,
+      rejectCommonPasswords: true,
+      rejectWeakPatterns: true,
+      rejectPersonalInfo: true,
+      defaultLocale: "en",
+    }),
+  ],
+});
+```
+
+## Built-in checks
+
+- Length and character classes: configurable `minLength`, `maxLength`, lowercase, uppercase, digits, and special characters.
+- Common passwords and leetspeak: offline matching catches variants such as `P@ssw0rd123!`.
+- Weak patterns: rejects repeated characters (`aaaa`), sequences (`1234`, `wxyz`), QWERTY/AZERTY keyboard runs, and repeated blocks (`Ab1!Ab1!Ab1!`).
+- Personal info: rejects passwords containing the user's name, username, or email local part while ignoring shared email domains.

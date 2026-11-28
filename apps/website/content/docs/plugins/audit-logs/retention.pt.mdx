@@ -1,0 +1,30 @@
+---
+title: Retenção e privacidade
+description: Ocultação de segredos, regras de imutabilidade e limpeza via Payload Jobs Queue.
+---
+
+## Ocultação automática de segredos
+
+Campos sensíveis (palavras-passe, hashes, salts, tokens de reposição e segredos TOTP) são removidos automaticamente de diffs e snapshots. Podes alargar esta lista globalmente com `globalExcludeFields` ou por coleção com `excludeFields`.
+
+## Registo imutável
+
+Por omissão, `audit-logs` bloqueia `create`, `update` e `delete` e permite apenas leitura a administradores. Os hooks propagam `req` para manter as transações da base de dados e definem `req.context.skipAudit` para evitar ciclos recursivos.
+
+## Limpeza agendada
+
+Configura `retention` para eliminar automaticamente registos antigos através da Jobs Queue nativa do Payload:
+
+```ts title="payload.config.ts"
+auditPlugin({
+  retention: {
+    days: 90,
+    maxRecords: 10000,
+    job: {
+      enabled: true,
+      taskSlug: "pruneAuditLogs",
+      cron: "0 3 * * *",
+    },
+  },
+});
+```

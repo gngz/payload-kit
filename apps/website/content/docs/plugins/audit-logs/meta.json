@@ -1,0 +1,6 @@
+{
+  "title": "Audit Logs",
+  "icon": "ScrollText",
+  "defaultOpen": false,
+  "pages": ["index", "retention"]
+}
