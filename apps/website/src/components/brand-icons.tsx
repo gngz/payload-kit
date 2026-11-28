@@ -111,7 +111,7 @@ export function TypeScriptIcon(properties: SVGProps<SVGSVGElement>) {
 export function PayloadIcon(properties: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...properties}>
-      <path d="M11.6 2.2L20.5 7.4v10.2l-8.9 5.2v-10L4 8.3l7.6-6.1zm-1.4 11.4v7.6L3.5 17.3v-7.6l6.7 3.9z" />
+      <path d="M11.068 2 20.8 7.77v10.89l-7.532 4.34V12.11L3.536 6.34 11.068 2Zm-1.08 11.73v7.93L3.2 17.64v-7.93l6.788 4.02Z" />
     </svg>
   );
 }

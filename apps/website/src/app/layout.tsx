@@ -26,27 +26,27 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://payload-kit.pages.
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "payload-kit — Modular plugins for Payload CMS v3",
+    default: "payload-kit — Essential plugins for Payload 3",
     template: "%s | payload-kit",
   },
   description:
-    "Independent, type-safe ESM plugins for Payload CMS v3: OIDC SSO, RBAC, Audit Logs, Password Policy, and European Portuguese localization.",
+    "Authentication, permissions, audit trails, and localization in standalone packages for production Payload 3 apps.",
   authors: [{ name: "Diogo Passos", url: "https://diogopassos.pt" }],
   creator: "Diogo Passos",
   referrer: "strict-origin-when-cross-origin",
   openGraph: {
     type: "website",
     siteName: "payload-kit",
-    title: "payload-kit — Modular plugins for Payload CMS v3",
+    title: "payload-kit — Essential plugins for Payload 3",
     description:
-      "Independent, type-safe ESM plugins for Payload CMS v3: OIDC SSO, RBAC, Audit Logs, Password Policy, and European Portuguese localization.",
+      "Authentication, permissions, audit trails, and localization in standalone packages for production Payload 3 apps.",
     url: siteUrl,
   },
   twitter: {
     card: "summary_large_image",
-    title: "payload-kit — Modular plugins for Payload CMS v3",
+    title: "payload-kit — Essential plugins for Payload 3",
     description:
-      "Independent, type-safe ESM plugins for Payload CMS v3: OIDC SSO, RBAC, Audit Logs, Password Policy, and European Portuguese localization.",
+      "Authentication, permissions, audit trails, and localization in standalone packages for production Payload 3 apps.",
   },
 };
 

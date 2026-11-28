@@ -69,16 +69,16 @@ function HomeFooter({ lang, isPt }: { lang: string; isPt: boolean }) {
   return (
     <footer style={{ background: "var(--color-paper)" }}>
       <div className="pk-container pt-12 pb-8">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="flex flex-col gap-3 lg:col-span-6">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-6">
             <div className="inline-flex items-center gap-2 font-semibold tracking-tight">
               <PayloadKitLogo className="size-7 shrink-0" />
               <span style={{ color: "var(--color-ink)" }}>payload-kit</span>
             </div>
-            <p className="max-w-xs text-sm" style={{ color: "var(--color-muted)" }}>
+            <p className="max-w-md text-sm" style={{ color: "var(--color-muted)" }}>
               {isPt
-                ? "Plugins ESM modulares e tipados para Payload CMS v3."
-                : "Modular, type-safe ESM plugins for Payload CMS v3."}
+                ? "Plugins essenciais para Payload 3 em produção."
+                : "Essential plugins for production Payload 3 apps."}
             </p>
           </div>
 
@@ -190,12 +190,10 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   return (
     <main className="flex flex-1 flex-col">
       <section style={{ borderBottom: "1px solid var(--color-rule)" }}>
-        <div className="pk-container py-16 sm:py-24">
-          <div className="flex max-w-3xl flex-col gap-6">
+        <div className="pk-container py-10 sm:py-20">
+          <div className="flex max-w-3xl flex-col gap-5 sm:gap-6">
             <h1 className="pk-display">
-              {isPt
-                ? "Plugins modulares para Payload CMS v3."
-                : "Modular plugins for Payload CMS v3."}
+              {isPt ? "Plugins essenciais para Payload 3." : "Essential plugins for Payload 3."}
             </h1>
 
             <p
@@ -203,8 +201,8 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
               style={{ color: "var(--color-ink-2)", lineHeight: 1.6 }}
             >
               {isPt
-                ? "Segurança, acesso, auditoria e português europeu em pacotes ESM independentes."
-                : "Security, access control, audit trails, and PT-EU in independent ESM packages."}
+                ? "Autenticação, permissões, auditoria e localização em pacotes independentes para projetos Payload 3 em produção."
+                : "Authentication, permissions, audit trails, and localization in standalone packages for production Payload 3 apps."}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -217,10 +215,16 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             </div>
 
             <div className="pk-tech-strip">
-              <span className="pk-tech-item">
-                <PayloadIcon className="size-4" style={{ color: "var(--color-ink)" }} />
-                <span>Payload CMS v3</span>
-              </span>
+              <a
+                href="https://payloadcms.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pk-tech-brand"
+              >
+                <PayloadIcon className="size-4 shrink-0" />
+                <span>Payload 3</span>
+              </a>
+              <span className="pk-tech-divider hidden sm:block" aria-hidden="true" />
               <span className="pk-tech-item">
                 <NextjsIcon className="size-4" style={{ color: "var(--color-ink)" }} />
                 <span>Next.js App Router</span>
@@ -232,7 +236,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             </div>
           </div>
 
-          <div className="mt-12">
+          <div className="mt-8 sm:mt-12">
             <StackBuilder
               categories={localizedCategories}
               items={highlighted.stackItems}
@@ -253,7 +257,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
           background: "var(--color-paper-2)",
         }}
       >
-        <div className="pk-container flex flex-col gap-8 py-20 sm:py-24">
+        <div className="pk-container flex flex-col gap-8 py-14 sm:py-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-xl">
               <h2 className="pk-section-title">

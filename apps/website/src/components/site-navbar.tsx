@@ -304,7 +304,7 @@ function SiteNavbar({
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {searchEnabled && (
             <button
               type="button"
@@ -333,7 +333,7 @@ function SiteNavbar({
             href="https://github.com/gngz/payload-kit"
             target="_blank"
             rel="noopener noreferrer"
-            className="pk-nav-icon-btn"
+            className="pk-nav-icon-btn hidden sm:inline-flex"
             aria-label="GitHub"
           >
             <GithubMark />
