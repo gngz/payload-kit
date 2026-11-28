@@ -159,4 +159,4 @@ pnpm lint
 
 ## 📄 Licença
 
-Distribuído sob licença [MIT](LICENSE). © [ThreeStudio](https://github.com/diogomartins).
+Distribuído sob licença [MIT](LICENSE). © [gngz](https://github.com/gngz).

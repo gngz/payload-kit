@@ -2,6 +2,7 @@ import type { CollectionConfig, CollectionSlug } from "payload";
 
 import { createPruneAuditLogsHandler } from "../endpoints/prune-endpoint";
 import type { AuditPluginOptions } from "../types";
+import { isDefaultAdminUser } from "../utils/access";
 
 /**
 Creates the Audit Logs CollectionConfig according to plugin options.
@@ -38,7 +39,7 @@ export function createAuditLogsCollection(options: AuditPluginOptions = {}): Col
       // Direct creation from REST/GraphQL is disallowed; records are created via internal hooks
       create: () => false,
       // Default: accessible to authenticated administrators
-      read: options.access?.read ?? (({ req: { user } }) => Boolean(user?.role === "admin")),
+      read: options.access?.read ?? (({ req: { user } }) => isDefaultAdminUser(user)),
       // Logs are strictly immutable
       update: () => false,
       // Default: append-only ledger, records cannot be deleted unless explicitly permitted

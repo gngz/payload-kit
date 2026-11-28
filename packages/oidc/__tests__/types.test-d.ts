@@ -29,6 +29,10 @@ describe("@payload-kit/oidc types", () => {
           Editors: "editor",
         },
       },
+      settingsAccess: {
+        read: ({ req }) => Boolean(req.user),
+        update: ({ req }) => Boolean(req.user),
+      },
     };
 
     expectTypeOf(oidcPlugin(options)).toEqualTypeOf<Plugin>();

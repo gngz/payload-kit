@@ -6,6 +6,9 @@ import { readSsoSettingsGlobal } from "../../lib/settings";
 
 import { OidcLoginButton, type OidcLoginButtonProperties } from "./index";
 
+/**
+Props accepted by the Server Component wrapper {@link OidcLoginButtonServer}.
+*/
 export interface OidcLoginButtonServerProperties extends OidcLoginButtonProperties {
   /**
   Payload instance injected automatically by Payload Admin RenderServerComponent.

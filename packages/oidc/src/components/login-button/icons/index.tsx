@@ -2,6 +2,9 @@ import { LockIcon as RawPayloadLockIcon } from "@payloadcms/ui/icons/Lock";
 import { PeopleIcon as RawPayloadUserIcon } from "@payloadcms/ui/icons/People";
 import type { ReactElement, ReactNode } from "react";
 
+/**
+Props shared by built-in SSO button icon components.
+*/
 export interface SsoIconProperties {
   className?: string;
   size?: number;

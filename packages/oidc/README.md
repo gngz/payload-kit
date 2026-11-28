@@ -25,9 +25,9 @@ Provides plug-and-play SSO authentication with any standard OIDC Identity Provid
 
 ### 1. Configure Environment Variables
 
-```env
-OIDC_ISSUER_URL=https://id.yourdomain.com
-OIDC_CLIENT_ID=threestudio-cms
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com
+OIDC_CLIENT_ID=payload-cms
 OIDC_CLIENT_SECRET=optional-client-secret-if-confidential
 OIDC_AUTO_CREATE_USER=false
 ```
@@ -36,7 +36,7 @@ OIDC_AUTO_CREATE_USER=false
 
 ```typescript
 import { buildConfig } from "payload";
-import { oidcPlugin } from "./plugins/payload-plugin-oidc/src";
+import { oidcPlugin } from "@payload-kit/oidc";
 
 export default buildConfig({
   // ...
@@ -86,6 +86,7 @@ export default buildConfig({
 | `allowedEmailDomains`       | `string[]`              | `undefined`                                | Optional allowlist of email domains.                                                                                                                                                         |
 | `enableAdminSettingsGlobal` | `boolean`               | `false`                                    | Registers and honors the `sso-settings` CMS Global at runtime.                                                                                                                               |
 | `adminGroup`                | `string`                | `'Administration'`                         | Admin navigation group for `sso-settings`.                                                                                                                                                   |
+| `settingsAccess`            | `{ read?, update? }`    | Admin role check                           | Optional access control overrides for reading and updating the `sso-settings` Global.                                                                                                        |
 | `ui`                        | `OidcUiOptions`         | `{ injection: 'manual' }`                  | Button injection mode (`manual`, `beforeLogin`, `afterLogin`), `buttonLabel`, `showDivider`, `dividerText`, `providerIcon` (`lock`, `user`, `key`, `shield`, `fingerprint`), `CustomButton`. |
 | `roleMapping`               | `OidcRoleMappingConfig` | `undefined`                                | Configures `claim`, `userField`, `defaultRole`, `map`, or custom `resolveUserRoles`.                                                                                                         |
 
@@ -122,4 +123,4 @@ pnpm test
 
 ## License
 
-MIT © ThreeStudio
+MIT © gngz

@@ -11,6 +11,9 @@ describe("@payload-kit/audit-logs types", () => {
         posts: true,
         users: { excludeFields: ["notes"] },
       },
+      access: {
+        prune: ({ req }) => Boolean(req.user),
+      },
       retention: { days: 90, maxRecords: 50_000 },
     });
 

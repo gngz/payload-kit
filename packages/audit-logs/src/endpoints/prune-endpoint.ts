@@ -2,6 +2,7 @@ import type { PayloadHandler } from "payload";
 import { z } from "zod";
 
 import type { AuditPluginOptions } from "../types";
+import { isDefaultAdminUser } from "../utils/access";
 import { pruneAuditLogs } from "../utils/prune";
 
 const pruneBodySchema = z.object({
@@ -21,7 +22,11 @@ export function createPruneAuditLogsHandler(
   options: AuditPluginOptions,
 ): PayloadHandler {
   return async (request) => {
-    if (request.user?.role !== "admin") {
+    const isAllowed = options.access?.prune
+      ? await options.access.prune({ req: request })
+      : isDefaultAdminUser(request.user);
+
+    if (!isAllowed) {
       return Response.json({ error: "Unauthorized" }, { status: 403 });
     }
 

@@ -1,11 +1,11 @@
-# payload-plugin-password-policy
+# @payload-kit/password-policy
 
 Self-contained Payload CMS plugin that enforces a composable, localized password policy on `auth` collections via `beforeValidate`.
 
 ## Usage
 
 ```ts
-import { passwordPolicyPlugin } from "./plugins/payload-plugin-password-policy/src";
+import { passwordPolicyPlugin } from "@payload-kit/password-policy";
 
 export const plugins = [
   passwordPolicyPlugin({

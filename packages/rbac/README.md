@@ -25,7 +25,7 @@ Decouples business roles from atomic permissions (capabilities), supports role i
 ### 1. Register the Plugin in `payload.config.ts`
 
 ```typescript
-import { rbacPlugin } from "./plugins/payload-plugin-rbac";
+import { rbacPlugin } from "@payload-kit/rbac";
 
 export const rbac = rbacPlugin({
   // 1. Define roles and their granted capabilities
@@ -235,4 +235,4 @@ const canExport = studioRbac.hasCapability(user, "models:export");
 
 ## License
 
-MIT © ThreeStudio
+MIT © gngz

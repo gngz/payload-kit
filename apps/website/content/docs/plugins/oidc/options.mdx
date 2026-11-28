@@ -26,5 +26,6 @@ description: Hardening guarantees and full OidcPluginOptions reference.
 | `allowedEmailDomains`       | `string[]`              | `undefined`                                | Allowlist of authorized email domains           |
 | `enableAdminSettingsGlobal` | `boolean`               | `false`                                    | Registers the `sso-settings` global             |
 | `adminGroup`                | `string`                | `"Administration"`                         | Sidebar group for `sso-settings`                |
+| `settingsAccess`            | `{ read?, update? }`    | Admin role check                           | Access control overrides for `sso-settings`     |
 | `ui`                        | `OidcUiOptions`         | `{ injection: "manual" }`                  | Login button injection, labels, icon, styles    |
 | `roleMapping`               | `OidcRoleMappingConfig` | `undefined`                                | Claim path, user field, map, or custom resolver |

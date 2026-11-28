@@ -20,8 +20,6 @@ Automatically creates an immutable `audit-logs` collection and records lifecycle
 
 ## Installation
 
-Within the ThreeStudio repository or as a standalone package:
-
 ```bash
 pnpm add @payload-kit/audit-logs
 ```
@@ -34,7 +32,7 @@ In your `payload.config.ts`:
 
 ```typescript
 import { buildConfig } from "payload";
-import { auditPlugin } from "./plugins/payload-plugin-audit-logs/src";
+import { auditPlugin } from "@payload-kit/audit-logs";
 
 export default buildConfig({
   // ...
@@ -72,7 +70,7 @@ export default buildConfig({
 | `trackAuth`           | `boolean`                                                       | `true`                     | Whether to log successful logins and logouts. |
 | `captureMetadata`     | `boolean`                                                       | `true`                     | Captures client IP and User-Agent headers.    |
 | `globalExcludeFields` | `string[]`                                                      | `[...]`                    | Additional fields to redact globally.         |
-| `access`              | `{ read?, delete? }`                                            | _(admin-only / immutable)_ | Access control rules.                         |
+| `access`              | `{ read?, delete?, prune? }`                                    | _(admin-only / immutable)_ | Access control rules (including `/prune`).    |
 | `retention`           | `AuditRetentionOptions`                                         | `undefined`                | Log retention policy & Payload Jobs Queue.    |
 
 ---
@@ -101,4 +99,4 @@ A dedicated `/api/audit-logs/prune` endpoint is also created for administrative 
 
 ## License
 
-MIT © ThreeStudio
+MIT © gngz

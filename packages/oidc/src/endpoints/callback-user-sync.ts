@@ -6,6 +6,9 @@ import type { ResolvedSsoRuntimeSettings } from "../lib/settings";
 import type { OidcUserClaims } from "../types";
 import { CallbackValidationError } from "./callback-validation";
 
+/**
+Minimal user document shape returned when syncing or provisioning an OIDC user.
+*/
 export type UserDocument = Record<string, unknown> & {
   id: string;
   email: string;
