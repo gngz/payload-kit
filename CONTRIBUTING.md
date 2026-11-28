@@ -1,13 +1,13 @@
 # Contributing to payload-kit
 
-Thank you for contributing to **payload-kit**!
+Thank you for contributing to payload-kit.
 
 ## Prerequisites
 
-- **Node.js** `>= 20` (managed via `mise.toml`)
-- **pnpm** `12.x`
+- Node.js `>= 22.22.2` (managed via `mise.toml`)
+- pnpm `12.x`
 
-## Local Setup
+## Local setup
 
 ```bash
 pnpm install
@@ -15,9 +15,9 @@ pnpm build
 pnpm test
 ```
 
-## Commit Convention
+## Commit convention
 
-All commits must follow [Conventional Commits](https://www.conventionalcommits.org/) and are validated by `commitlint` via Husky hooks:
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/) and are checked by `commitlint` via Husky hooks:
 
 ```text
 <type>(<scope>): <description>
@@ -29,19 +29,19 @@ Examples:
 - `fix(audit-logs): handle empty diff arrays`
 - `docs(rbac): clarify field combinator precedence`
 
-## Adding a Changeset (Automatic Changelog & Releases)
+## Changesets
 
-Any user-facing change (`feat`, `fix`, breaking change) must include a changeset so that `CHANGELOG.md` and npm versions are updated automatically on release:
+Include a changeset for any user-facing package change (`feat`, `fix`, or breaking change) so Changesets can update `CHANGELOG.md` and publish versions automatically:
 
 ```bash
 pnpm changeset
 ```
 
-Select the affected package(s), choose the semver bump (`patch`, `minor`, `major`), and write a concise summary. Commit the generated `.changeset/*.md` file with your PR.
+Select the affected packages, choose the semver bump (`patch`, `minor`, or `major`), write a short summary, and commit the generated `.changeset/*.md` file with your PR.
 
-## Verification Checklist
+## Verification checklist
 
-Before opening a pull request, ensure all checks pass:
+Run these checks before opening a pull request:
 
 ```bash
 pnpm format:check
@@ -50,4 +50,11 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm check:pkg
+```
+
+If you changed anything under `apps/website`, also run:
+
+```bash
+pnpm --filter @payload-kit/website typecheck
+pnpm docs:build
 ```

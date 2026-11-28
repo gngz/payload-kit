@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a bug in a @payload-kit/* plugin or the documentation site
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - "@payload-kit/audit-logs"
+        - "@payload-kit/language-pt-pt"
+        - "@payload-kit/oidc"
+        - "@payload-kit/password-policy"
+        - "@payload-kit/rbac"
+        - "apps/website"
+        - "Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Minimal config, steps, or repository link that reproduces the issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - Package version:
+        - Payload CMS version:
+        - Next.js version:
+        - Node.js version:
+    validations:
+      required: true

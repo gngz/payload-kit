@@ -31,6 +31,11 @@
       "semanticCommitScope": "deps"
     },
     {
+      "description": "Hold TypeScript below 7.x while typescript-eslint v8 requires <6.1.0",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7.0.0"
+    },
+    {
       "description": "Do not widen peerDependencies automatically",
       "matchDepTypes": ["peerDependencies"],
       "enabled": false

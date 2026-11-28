@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose a new feature, option, or plugin
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Scope
+      options:
+        - "@payload-kit/audit-logs"
+        - "@payload-kit/language-pt-pt"
+        - "@payload-kit/oidc"
+        - "@payload-kit/password-policy"
+        - "@payload-kit/rbac"
+        - "New plugin"
+        - "apps/website"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do that is difficult or unsupported today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behavior
+      description: Sketch the options, exports, or behavior you have in mind.
+    validations:
+      required: false

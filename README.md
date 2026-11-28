@@ -2,48 +2,93 @@
 
 [![CI](https://github.com/gngz/payload-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/gngz/payload-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Docs](https://img.shields.io/badge/Docs-payload--kit.pages.dev-0f172a)](https://payload-kit.pages.dev)
 
-A production-ready kit of modular plugins for [Payload CMS v3](https://payloadcms.com).
+Modular ESM plugins for [Payload CMS v3](https://payloadcms.com). Read the full documentation in English and European Portuguese at [payload-kit.pages.dev](https://payload-kit.pages.dev).
 
 ## Packages
 
-| Package                                                      | Version                                                                                                                         | Description                                                                                     |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`@payload-kit/audit-logs`](./packages/audit-logs)           | [![npm](https://img.shields.io/npm/v/@payload-kit/audit-logs)](https://www.npmjs.com/package/@payload-kit/audit-logs)           | Comprehensive audit trail and activity logging with diffs, snapshots, and scheduled pruning     |
-| [`@payload-kit/rbac`](./packages/rbac)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/rbac)](https://www.npmjs.com/package/@payload-kit/rbac)                       | Role-Based Access Control (RBAC) and capability engine with typed guards & combinators          |
-| [`@payload-kit/oidc`](./packages/oidc)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/oidc)](https://www.npmjs.com/package/@payload-kit/oidc)                       | Universal OpenID Connect (OIDC) & SSO authentication with PKCE, JWKS verification, and Admin UI |
-| [`@payload-kit/password-policy`](./packages/password-policy) | [![npm](https://img.shields.io/npm/v/@payload-kit/password-policy)](https://www.npmjs.com/package/@payload-kit/password-policy) | Configurable password strength and policy enforcement for auth collections                      |
-| [`@payload-kit/language-pt-pt`](./packages/language-pt-pt)   | [![npm](https://img.shields.io/npm/v/@payload-kit/language-pt-pt)](https://www.npmjs.com/package/@payload-kit/language-pt-pt)   | European Portuguese (`pt-PT`) Admin UI language pack                                            |
+| Package                                                      | Version                                                                                                                         | Description                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`@payload-kit/audit-logs`](./packages/audit-logs)           | [![npm](https://img.shields.io/npm/v/@payload-kit/audit-logs)](https://www.npmjs.com/package/@payload-kit/audit-logs)           | Audit trail and activity logging with field diffs, snapshots, and pruning tasks   |
+| [`@payload-kit/rbac`](./packages/rbac)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/rbac)](https://www.npmjs.com/package/@payload-kit/rbac)                       | Role-based access control and capability engine with typed guards and combinators |
+| [`@payload-kit/oidc`](./packages/oidc)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/oidc)](https://www.npmjs.com/package/@payload-kit/oidc)                       | OpenID Connect and SSO authentication with PKCE, JWKS verification, and Admin UI  |
+| [`@payload-kit/password-policy`](./packages/password-policy) | [![npm](https://img.shields.io/npm/v/@payload-kit/password-policy)](https://www.npmjs.com/package/@payload-kit/password-policy) | Configurable password rules and validation for auth collections                   |
+| [`@payload-kit/language-pt-pt`](./packages/language-pt-pt)   | [![npm](https://img.shields.io/npm/v/@payload-kit/language-pt-pt)](https://www.npmjs.com/package/@payload-kit/language-pt-pt)   | European Portuguese (`pt-PT`) translations for the Payload Admin UI               |
 
-## Installation
+## Compatibility
+
+| Target      | Supported versions  |
+| ----------- | ------------------- |
+| Payload CMS | `^3.0.0`            |
+| Next.js     | `>=15.0.0` (15, 16) |
+| React       | `^19.0.0`           |
+| Module      | ESM-only            |
+
+## Quick start
 
 Install only the plugins you need:
 
 ```bash
-pnpm add @payload-kit/audit-logs @payload-kit/rbac @payload-kit/oidc @payload-kit/password-policy @payload-kit/language-pt-pt
+pnpm add @payload-kit/rbac @payload-kit/audit-logs @payload-kit/password-policy
+```
+
+Register them in `payload.config.ts`:
+
+```ts
+import { buildConfig } from "payload";
+import { auditLogsPlugin } from "@payload-kit/audit-logs";
+import { passwordPolicyPlugin } from "@payload-kit/password-policy";
+import { rbacPlugin } from "@payload-kit/rbac";
+
+export default buildConfig({
+  plugins: [
+    rbacPlugin({
+      roles: {
+        admin: { capabilities: ["*"] },
+        editor: { capabilities: ["posts:read", "posts:write"] },
+      },
+    }),
+    auditLogsPlugin(),
+    passwordPolicyPlugin({
+      minLength: 12,
+      requireUppercase: true,
+      requireNumbers: true,
+    }),
+  ],
+});
 ```
 
 ## Development
 
+Requires Node.js `>= 22.22.2` and pnpm `12.x` (see [mise.toml](./mise.toml)):
+
 ```bash
 pnpm install
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
 pnpm build
 pnpm check:pkg
-pnpm test
-pnpm typecheck
-pnpm lint
-pnpm format:check
 ```
 
-## Releases & Changelog
+To run or build the bilingual documentation site under `apps/website`:
 
-This repository uses [Changesets](https://github.com/changesets/changesets) with `@changesets/changelog-github` for independent semantic versioning, automated `CHANGELOG.md` generation, and npm publishing:
+```bash
+pnpm docs:dev
+pnpm docs:build
+```
+
+## Releases and contributing
+
+This monorepo uses [Changesets](https://github.com/changesets/changesets) for independent versioning, changelog generation, and npm publishing with provenance:
 
 ```bash
 pnpm changeset
 ```
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
+See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
 
 ## License
 
