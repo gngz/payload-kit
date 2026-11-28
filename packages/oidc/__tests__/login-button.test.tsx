@@ -7,9 +7,9 @@ import type { Payload } from "payload";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { OidcLoginButton } from "../components/login-button";
-import { OidcLoginButtonServer } from "../components/login-button/server";
-import { ENDPOINT_AUTHORIZE_PATH, SSO_SETTINGS_GLOBAL_SLUG } from "../constants";
+import { OidcLoginButton } from "../src/components/login-button";
+import { OidcLoginButtonServer } from "../src/components/login-button/server";
+import { ENDPOINT_AUTHORIZE_PATH, SSO_SETTINGS_GLOBAL_SLUG } from "../src/constants";
 
 const { navigationMock, translationMock } = vi.hoisted(() => ({
   navigationMock: {

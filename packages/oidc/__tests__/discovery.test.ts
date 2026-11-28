@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clearDiscoveryCache, getOidcDiscovery, normalizeIssuerUrl } from "../lib/discovery";
+import { clearDiscoveryCache, getOidcDiscovery, normalizeIssuerUrl } from "../src/lib/discovery";
 
 describe("OIDC Discovery", () => {
   afterEach(() => {

@@ -10,7 +10,7 @@ import {
   OidcTokenError,
   resolveUserClaims,
   verifyIdToken,
-} from "../lib/token";
+} from "../src/lib/token";
 
 describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
   const issuer = "https://auth.example.com";

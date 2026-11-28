@@ -6,8 +6,8 @@ import {
   ENDPOINT_CALLBACK_PATH,
   OIDC_LOGIN_BUTTON,
   SSO_SETTINGS_GLOBAL_SLUG,
-} from "../constants";
-import { oidcPlugin } from "../plugin";
+} from "../src/constants";
+import { oidcPlugin } from "../src/plugin";
 
 describe("OIDC Plugin Factory", () => {
   const baseCollection: CollectionConfig = {

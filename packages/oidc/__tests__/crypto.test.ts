@@ -10,8 +10,8 @@ import {
   isValidState,
   serializeCookie,
   signState,
-} from "../lib/crypto";
-import { sanitizeReturnToUrl } from "../lib/url";
+} from "../src/lib/crypto";
+import { sanitizeReturnToUrl } from "../src/lib/url";
 
 describe("OIDC Crypto Utilities", () => {
   describe("base64UrlEncode", () => {

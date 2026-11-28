@@ -13,6 +13,12 @@ export default defineConfig({
       reporter: ["text", "lcov"],
       include: ["packages/*/src/**/*.{ts,tsx}"],
       exclude: ["**/__tests__/**", "**/*.d.ts"],
+      thresholds: {
+        statements: 85,
+        branches: 75,
+        functions: 85,
+        lines: 85,
+      },
     },
   },
 });
