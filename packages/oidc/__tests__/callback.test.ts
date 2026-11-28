@@ -263,7 +263,7 @@ describe("OIDC createCallbackHandler", () => {
 
     const handler = createCallbackHandler({
       ...defaultOptions,
-      allowedEmailDomains: ["threestudio.pt"],
+      allowedEmailDomains: ["example.com"],
     });
     const signedState = signState("state-123", secret);
 

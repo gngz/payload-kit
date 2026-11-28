@@ -24,7 +24,7 @@ describe("OIDC Crypto Utilities", () => {
     });
 
     it("should handle utf-8 string input correctly", () => {
-      const encoded = base64UrlEncode("ThreeStudio OIDC");
+      const encoded = base64UrlEncode("PayloadKit OIDC");
       expect(typeof encoded).toBe("string");
       expect(encoded.length).toBeGreaterThan(0);
     });

@@ -18,7 +18,7 @@ import { auditPlugin } from "../src/plugin";
 
 describe("payload-plugin-audit-logs", () => {
   const dummyCollection: CollectionConfig = {
-    slug: "print-orders",
+    slug: "orders",
     fields: [{ name: "orderNumber", type: "text" }],
   };
 
@@ -78,7 +78,7 @@ describe("payload-plugin-audit-logs", () => {
       const updatedConfig = await plugin(initialConfig);
 
       expect(updatedConfig.collections?.length).toBe(1);
-      expect(updatedConfig.collections?.[0].slug).toBe("print-orders");
+      expect(updatedConfig.collections?.[0].slug).toBe("orders");
     });
 
     it("should inject audit-logs collection and hooks into monitored collections and globals", async () => {
@@ -89,7 +89,7 @@ describe("payload-plugin-audit-logs", () => {
 
       const plugin = auditPlugin({
         collections: {
-          "print-orders": { trackDiff: true },
+          orders: { trackDiff: true },
         },
         globals: {
           "site-settings": { trackDiff: true },
@@ -99,12 +99,12 @@ describe("payload-plugin-audit-logs", () => {
 
       const updatedConfig = await plugin(initialConfig);
 
-      // Should have print-orders, users, and audit-logs
+      // Should have orders, users, and audit-logs
       expect(updatedConfig.collections?.length).toBe(3);
       const auditCol = updatedConfig.collections?.find((c) => c.slug === "audit-logs");
       expect(auditCol).toBeDefined();
 
-      const ordersCol = updatedConfig.collections?.find((c) => c.slug === "print-orders");
+      const ordersCol = updatedConfig.collections?.find((c) => c.slug === "orders");
       expect(ordersCol?.hooks?.afterChange?.length).toBe(1);
       expect(ordersCol?.hooks?.afterDelete?.length).toBe(1);
 
@@ -124,7 +124,7 @@ describe("payload-plugin-audit-logs", () => {
       const plugin = auditPlugin();
       const updatedConfig = await plugin(initialConfig);
 
-      const ordersCol = updatedConfig.collections?.find((c) => c.slug === "print-orders");
+      const ordersCol = updatedConfig.collections?.find((c) => c.slug === "orders");
       expect(ordersCol?.hooks?.afterChange?.length).toBe(1);
       expect(ordersCol?.hooks?.afterDelete?.length).toBe(1);
     });
@@ -141,7 +141,7 @@ describe("payload-plugin-audit-logs", () => {
         },
       } as unknown as PayloadRequest;
 
-      const hook = createAuditAfterChangeHook("print-orders", {
+      const hook = createAuditAfterChangeHook("orders", {
         collectionOptions: { trackDiff: true },
       });
 
@@ -164,7 +164,7 @@ describe("payload-plugin-audit-logs", () => {
       expect(payloadArgument.collection).toBe("audit-logs");
       expect(payloadArgument.overrideAccess).toBe(true);
       expect(payloadArgument.data.action).toBe("update");
-      expect(payloadArgument.data.collectionName).toBe("print-orders");
+      expect(payloadArgument.data.collectionName).toBe("orders");
       expect(payloadArgument.data.documentId).toBe("100");
       expect(payloadArgument.data.userEmail).toBe("admin@example.com");
       expect(payloadArgument.data.changes).toEqual({
@@ -179,7 +179,7 @@ describe("payload-plugin-audit-logs", () => {
         payload: { create: createMock },
       } as unknown as PayloadRequest;
 
-      const hook = createAuditAfterChangeHook("print-orders");
+      const hook = createAuditAfterChangeHook("orders");
 
       await hook({
         collection: dummyCollection as unknown as SanitizedCollectionConfig,
@@ -201,7 +201,7 @@ describe("payload-plugin-audit-logs", () => {
         payload: { create: createMock },
       } as unknown as PayloadRequest;
 
-      const hook = createAuditAfterDeleteHook("print-orders");
+      const hook = createAuditAfterDeleteHook("orders");
 
       await hook({
         collection: dummyCollection as unknown as SanitizedCollectionConfig,

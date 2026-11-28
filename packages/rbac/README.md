@@ -74,7 +74,7 @@ import {
 } from "@payload-kit/rbac";
 
 export const PrintOrders: CollectionConfig = {
-  slug: "print-orders",
+  slug: "orders",
   access: {
     // Read: Users with 'orders:read' see all orders; customers only see their own
     read: or(requireCapability("orders:read"), ({ req: { user } }) => ({
@@ -184,14 +184,14 @@ If you need a scoped RBAC engine (for example, in a multi-tenant setup or micro-
 ```typescript
 import { createRbac } from "@payload-kit/rbac";
 
-const studioRbac = createRbac({
+const appRbac = createRbac({
   roles: {
     viewer: { capabilities: ["models:view"] },
     designer: { capabilities: ["models:*"], inherits: ["viewer"] },
   },
 });
 
-const canExport = studioRbac.hasCapability(user, "models:export");
+const canExport = appRbac.hasCapability(user, "models:export");
 ```
 
 ---

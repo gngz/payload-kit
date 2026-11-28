@@ -40,9 +40,9 @@ export default buildConfig({
     auditPlugin({
       enabled: true,
       collections: {
-        "print-orders": { trackDiff: true, trackSnapshot: true },
-        "filament-stock": { trackDiff: true },
-        "print-files": { trackDiff: false },
+        orders: { trackDiff: true, trackSnapshot: true },
+        inventory: { trackDiff: true },
+        media: { trackDiff: false },
         users: {
           trackDiff: true,
           excludeFields: ["password", "totpSecret"],

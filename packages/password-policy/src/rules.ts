@@ -450,7 +450,7 @@ export function buildPasswordRules(options: PasswordPolicyOptions = {}): Passwor
 }
 
 /**
-Default studio password policy rules.
+Default password policy rules.
 */
 export const DEFAULT_PASSWORD_RULES: readonly PasswordRule[] = buildPasswordRules();
 

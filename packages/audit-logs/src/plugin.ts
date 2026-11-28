@@ -112,8 +112,8 @@ export default buildConfig({
   plugins: [
     auditPlugin({
       collections: {
-        'print-orders': { trackDiff: true },
-        'filament-stock': { trackDiff: true },
+        orders: { trackDiff: true },
+        inventory: { trackDiff: true },
       },
       globals: {
         'site-settings': { trackDiff: true },

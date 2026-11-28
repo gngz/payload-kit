@@ -164,8 +164,8 @@ export interface AuditPluginOptions {
   @example
   ```typescript
   collections: {
-    'print-orders': { trackDiff: true },
-    'filament-stock': { trackDiff: true },
+    orders: { trackDiff: true },
+    inventory: { trackDiff: true },
     'users': { excludeFields: ['password', 'totpSecret'] },
   }
   ```

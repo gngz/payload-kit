@@ -173,7 +173,7 @@ export interface OidcRoleMappingConfig<TRole = string> {
   defaultRole?: TRole;
 
   /**
-  Dictionary mapping external OIDC group names to internal studio roles.
+  Dictionary mapping external OIDC group names to internal application roles.
   Example: `{ 'sso-admins': 'admin', 'sso-operators': 'operator' }`.
   */
   map?: Record<string, TRole>;
