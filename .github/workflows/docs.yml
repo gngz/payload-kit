@@ -1,12 +1,13 @@
 name: Deploy Website
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/website/**"
-      - "pnpm-lock.yaml"
-      - ".github/workflows/docs.yml"
+  # Temporarily manual-only until GitHub Pages and domain are ready.
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "apps/website/**"
+  #     - "pnpm-lock.yaml"
+  #     - ".github/workflows/docs.yml"
   workflow_dispatch:
 
 permissions:
