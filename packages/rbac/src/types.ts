@@ -1,0 +1,201 @@
+import type { Access, AccessArgs, FieldAccess, FieldAccessArgs, TypeWithID, Where } from "payload";
+
+/**
+Wildcard capability tokens.
+- `'*'`: grants access to all capabilities.
+- `${string}:*`: grants access to all actions within a domain (e.g. `'orders:*'`).
+*/
+export type WildcardCapability = "*" | `${string}:*`;
+
+/**
+Definition of a single role including its granted capabilities, optional label,
+and parent roles from which it inherits capabilities.
+*/
+export interface RoleDefinition<
+  TCapability extends string = string,
+  TRole extends string = string,
+> {
+  /**
+  Human-readable label for admin UI or displays, supporting plain string or i18n dictionary.
+  */
+  readonly label?: string | Record<string, string>;
+
+  /**
+  Optional description explaining the responsibilities of this role.
+  */
+  readonly description?: string;
+
+  /**
+  Capabilities directly assigned to this role.
+  Supports specific capabilities, domain wildcards (`'orders:*'`), and full wildcard (`'*'`).
+  */
+  readonly capabilities: readonly (TCapability | WildcardCapability)[];
+
+  /**
+  Other roles whose capabilities are inherited by this role.
+  */
+  readonly inherits?: readonly NoInfer<TRole>[];
+}
+
+/**
+Dictionary mapping role identifiers to their definitions.
+*/
+export type RolesConfig<
+  TRole extends string = string,
+  TCapability extends string = string,
+> = Record<TRole, RoleDefinition<TCapability, NoInfer<TRole>>>;
+
+/**
+Generic representation of a user entity with potential role and capability assignments.
+*/
+export interface UserLike {
+  readonly id?: string | number;
+  readonly email?: string | null;
+  readonly role?: string | null;
+  readonly roles?: readonly (string | null | undefined)[] | null;
+  readonly capabilities?: readonly string[] | null;
+  readonly [key: string]: unknown;
+}
+
+/**
+Options used to customize the behavior of capability checks.
+*/
+export interface CapabilityCheckOptions<
+  TRole extends string = string,
+  TCapability extends string = string,
+> {
+  /**
+  Custom roles configuration. If omitted, the globally registered configuration is used.
+  */
+  readonly roles?: RolesConfig<TRole, TCapability>;
+
+  /**
+  Name of the role that automatically bypasses capability checks (grants all capabilities).
+  @default 'admin'
+  */
+  readonly superAdminRole?: TRole | null;
+
+  /**
+  Name of the role representing unauthenticated/anonymous visitors.
+  If provided and user is null/undefined, resolves capabilities from this role.
+  @default 'public'
+  */
+  readonly anonymousRole?: TRole | null;
+
+  /**
+  Name of the field on the user object storing their role(s).
+  @default 'role'
+  */
+  readonly rolesFieldName?: string;
+}
+
+/**
+Options used to customize the behavior of role checks.
+*/
+export interface RoleCheckOptions {
+  /**
+  Name of the field on the user object storing their role(s).
+  @default 'role'
+  */
+  readonly rolesFieldName?: string;
+
+  /**
+  Name of the role representing unauthenticated/anonymous visitors.
+  If provided and user is null/undefined, resolveUserRoles returns this role.
+  @default 'public'
+  */
+  readonly anonymousRole?: string | null;
+}
+
+/**
+Configuration options for the RBAC plugin.
+*/
+export interface RbacPluginOptions<
+  TRole extends string = string,
+  TCapability extends string = string,
+> {
+  /**
+  Map of roles and their capability sets.
+  */
+  readonly roles: RolesConfig<TRole, TCapability>;
+
+  /**
+  Optional exhaustive list of valid capabilities for verification or documentation.
+  */
+  readonly capabilities?: readonly TCapability[];
+
+  /**
+  Default role to assign to new users when not explicitly specified.
+  */
+  readonly defaultRole?: NoInfer<TRole>;
+
+  /**
+  Role that bypasses all capability checks (has wildcard access).
+  Set to `null` to disable super-admin bypass.
+  @default 'admin'
+  */
+  readonly superAdminRole?: NoInfer<TRole> | null;
+
+  /**
+  Role representing unauthenticated/anonymous public visitors.
+  When user is null/undefined, this role's capabilities are granted.
+  @default 'public'
+  */
+  readonly anonymousRole?: NoInfer<TRole> | null;
+
+  /**
+  Slug of the user collection to integrate with.
+  @default 'users'
+  */
+  readonly userCollectionSlug?: string;
+
+  /**
+  Name of the field in the user collection storing the role (or roles).
+  @default 'role'
+  */
+  readonly rolesFieldName?: string;
+
+  /**
+  Whether to automatically synchronize the user collection's role field options
+  with the roles configured in this plugin.
+  @default false
+  */
+  readonly syncUserRolesField?: boolean;
+}
+
+/**
+Typed Payload Access function type alias for convenient readability.
+*/
+export type RbacAccess<TData = unknown> = Access<TData>;
+
+/**
+Payload Access argument bundle for readability.
+*/
+export type RbacAccessArguments<TData = unknown> = AccessArgs<TData>;
+
+/**
+Typed Payload FieldAccess function type alias.
+*/
+export type RbacFieldAccess<
+  TData extends TypeWithID = TypeWithID,
+  TSiblingData = unknown,
+> = FieldAccess<TData, TSiblingData>;
+
+/**
+Payload FieldAccess argument bundle.
+*/
+export type RbacFieldAccessArguments<
+  TData extends TypeWithID = TypeWithID,
+  TSiblingData = unknown,
+> = FieldAccessArgs<TData, TSiblingData>;
+
+/**
+Payload Where query condition.
+*/
+export type RbacWhere = Where;
+
+/**
+Re-export Payload plugin and field types.
+*/
+
+export { type Config, type FieldAccess, type FieldAccessArgs, type TypeWithID } from "payload";

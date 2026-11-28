@@ -1,0 +1,53 @@
+{
+  "name": "@payload-kit/rbac",
+  "version": "0.1.0",
+  "description": "Role-Based Access Control (RBAC) and capability engine for Payload CMS v3",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gngz/payload-kit.git",
+    "directory": "packages/rbac"
+  },
+  "homepage": "https://github.com/gngz/payload-kit/tree/main/packages/rbac#readme",
+  "bugs": {
+    "url": "https://github.com/gngz/payload-kit/issues"
+  },
+  "keywords": [
+    "payload",
+    "payloadcms",
+    "payload-plugin",
+    "plugin",
+    "rbac",
+    "permissions",
+    "capabilities",
+    "roles",
+    "access-control",
+    "security"
+  ],
+  "author": "gngz",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "payload": "^3.0.0"
+  }
+}
