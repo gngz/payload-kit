@@ -3,7 +3,7 @@ import type { CollectionSlug, GlobalAfterChangeHook } from "payload";
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { calculateDiff } from "../utils/diff";
 import { extractRequestMetadata } from "../utils/metadata";
-import { sanitizeData } from "../utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
 
 /**
 Creates an `afterChange` hook for a Payload global configuration to track global setting modifications.
@@ -30,6 +30,7 @@ export function createAuditGlobalAfterChangeHook(
     ...(pluginOptions.globalExcludeFields || []),
     ...(globalOptions.excludeFields || []),
   ];
+  const snapshotExcludeFields = [...DEFAULT_SENSITIVE_FIELDS, ...mergedExcludeFields];
 
   return async ({ doc, previousDoc, req, context }) => {
     if (context?.skipAudit) {
@@ -60,7 +61,7 @@ export function createAuditGlobalAfterChangeHook(
         changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
       }`;
 
-      const snapshot = isTrackSnapshot ? sanitizeData(doc, mergedExcludeFields) : undefined;
+      const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
       const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
 
       await req.payload.create({

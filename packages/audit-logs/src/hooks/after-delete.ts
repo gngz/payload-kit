@@ -2,7 +2,7 @@ import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { extractRequestMetadata } from "../utils/metadata";
-import { sanitizeData } from "../utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
 
 /**
 Creates an `afterDelete` hook for a collection to automatically generate deletion audit logs.
@@ -21,12 +21,14 @@ export function createAuditAfterDeleteHook(
 ): CollectionAfterDeleteHook {
   const { collectionOptions = {}, pluginOptions = {} } = options;
   const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
+  const isTrackSnapshot = collectionOptions.trackSnapshot !== false;
   const isCaptureMetadata = pluginOptions.captureMetadata !== false;
 
   const mergedExcludeFields = [
     ...(pluginOptions.globalExcludeFields || []),
     ...(collectionOptions.excludeFields || []),
   ];
+  const snapshotExcludeFields = [...DEFAULT_SENSITIVE_FIELDS, ...mergedExcludeFields];
 
   return async ({ doc, id, req, context }) => {
     // Prevent recursive auditing loops or self-auditing
@@ -42,7 +44,7 @@ export function createAuditAfterDeleteHook(
           : "System";
 
       const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
-      const snapshot = sanitizeData(doc, mergedExcludeFields);
+      const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
       const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
 
       await req.payload.create({

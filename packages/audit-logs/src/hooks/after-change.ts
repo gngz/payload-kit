@@ -3,7 +3,7 @@ import type { CollectionAfterChangeHook, CollectionSlug } from "payload";
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { calculateDiff } from "../utils/diff";
 import { extractRequestMetadata } from "../utils/metadata";
-import { sanitizeData } from "../utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
 
 /**
 Creates an `afterChange` hook for a collection to automatically generate audit logs.
@@ -30,6 +30,7 @@ export function createAuditAfterChangeHook(
     ...(pluginOptions.globalExcludeFields || []),
     ...(collectionOptions.excludeFields || []),
   ];
+  const snapshotExcludeFields = [...DEFAULT_SENSITIVE_FIELDS, ...mergedExcludeFields];
 
   return async ({ doc, previousDoc, operation, req, context }) => {
     // Prevent recursive auditing loops or self-auditing
@@ -65,10 +66,9 @@ export function createAuditAfterChangeHook(
               changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
             }`;
 
-      const snapshot =
-        isTrackSnapshot || operation === "create"
-          ? sanitizeData(doc, mergedExcludeFields)
-          : undefined;
+      const shouldCaptureSnapshot =
+        isTrackSnapshot || (operation === "create" && collectionOptions.trackSnapshot !== false);
+      const snapshot = shouldCaptureSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
 
       const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
 

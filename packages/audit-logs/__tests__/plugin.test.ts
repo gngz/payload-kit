@@ -217,6 +217,107 @@ describe("payload-plugin-audit-logs", () => {
       expect(payloadArgument.data.documentId).toBe("100");
     });
 
+    it("should redact DEFAULT_SENSITIVE_FIELDS from create, update, delete, and global snapshots", async () => {
+      const createMock = vi.fn().mockResolvedValue({});
+      const mockRequest = {
+        user: { id: "admin-1", email: "admin@example.com" },
+        payload: { create: createMock },
+      } as unknown as PayloadRequest;
+
+      const sensitiveUser = {
+        id: "u-1",
+        email: "user@example.com",
+        password: "secret",
+        hash: "h1",
+        salt: "s1",
+        resetPasswordToken: "tok",
+        sessions: [{ id: "sess-1" }],
+        apiKey: "key-1",
+        totpSecret: "totp-1",
+        clientSecret: "csec-1",
+        customSecret: "custom-1",
+      };
+
+      const afterChange = createAuditAfterChangeHook("users", {
+        collectionOptions: { excludeFields: ["customSecret"] },
+      });
+      await afterChange({
+        collection: usersCollection as unknown as SanitizedCollectionConfig,
+        data: sensitiveUser,
+        doc: sensitiveUser,
+        previousDoc: {},
+        operation: "create",
+        req: mockRequest,
+        context: {},
+      });
+
+      const createSnapshot = createMock.mock.calls[0][0].data.snapshot as Record<string, unknown>;
+      expect(createSnapshot).toEqual({ id: "u-1", email: "user@example.com" });
+
+      const afterDelete = createAuditAfterDeleteHook("users", {
+        collectionOptions: { excludeFields: ["customSecret"] },
+      });
+      await afterDelete({
+        collection: usersCollection as unknown as SanitizedCollectionConfig,
+        doc: sensitiveUser,
+        id: "u-1",
+        req: mockRequest,
+        context: {},
+      });
+
+      const deleteSnapshot = createMock.mock.calls[1][0].data.snapshot as Record<string, unknown>;
+      expect(deleteSnapshot).toEqual({ id: "u-1", email: "user@example.com" });
+
+      const globalHook = createAuditGlobalAfterChangeHook("site-settings", {
+        globalOptions: { trackSnapshot: true, excludeFields: ["customSecret"] },
+      });
+      await globalHook({
+        global: dummyGlobal as unknown as SanitizedGlobalConfig,
+        data: { maintenanceMode: false, clientSecret: "csec-1", customSecret: "custom-1" },
+        doc: { maintenanceMode: false, clientSecret: "csec-1", customSecret: "custom-1" },
+        previousDoc: { maintenanceMode: true },
+        req: mockRequest,
+        context: {},
+      });
+
+      const globalSnapshot = createMock.mock.calls[2][0].data.snapshot as Record<string, unknown>;
+      expect(globalSnapshot).toEqual({ maintenanceMode: false });
+    });
+
+    it("should omit snapshots on create and delete when trackSnapshot is explicitly false", async () => {
+      const createMock = vi.fn().mockResolvedValue({});
+      const mockRequest = {
+        user: { id: "admin-1", email: "admin@example.com" },
+        payload: { create: createMock },
+      } as unknown as PayloadRequest;
+
+      const afterChange = createAuditAfterChangeHook("orders", {
+        collectionOptions: { trackSnapshot: false },
+      });
+      await afterChange({
+        collection: dummyCollection as unknown as SanitizedCollectionConfig,
+        data: { id: "100", title: "Order A" },
+        doc: { id: "100", title: "Order A" },
+        previousDoc: {},
+        operation: "create",
+        req: mockRequest,
+        context: {},
+      });
+      expect(createMock.mock.calls[0][0].data.snapshot).toBeUndefined();
+
+      const afterDelete = createAuditAfterDeleteHook("orders", {
+        collectionOptions: { trackSnapshot: false },
+      });
+      await afterDelete({
+        collection: dummyCollection as unknown as SanitizedCollectionConfig,
+        doc: { id: "100", title: "Order A" },
+        id: "100",
+        req: mockRequest,
+        context: {},
+      });
+      expect(createMock.mock.calls[1][0].data.snapshot).toBeUndefined();
+    });
+
     it("should record login audit log on afterLogin", async () => {
       const createMock = vi.fn().mockResolvedValue({});
       const mockRequest = {
