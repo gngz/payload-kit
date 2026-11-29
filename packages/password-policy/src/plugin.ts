@@ -1,12 +1,101 @@
-import { type Config, type Plugin, ValidationError } from "payload";
+import {
+  type Config,
+  type Field,
+  type PayloadRequest,
+  type Plugin,
+  type TextFieldSingleValidation,
+  ValidationError,
+} from "payload";
 
 import { buildPasswordRules } from "./rules";
 import type { PasswordLocale, PasswordPolicyPluginOptions } from "./types";
 import { createPasswordValidator } from "./validator";
 
+function resolveRequestLocale(
+  req: PayloadRequest | undefined,
+  defaultLocale: PasswordLocale,
+  resolveLocale?: PasswordPolicyPluginOptions["resolveLocale"],
+): PasswordLocale {
+  const customLocale = req ? resolveLocale?.(req) : undefined;
+  if (customLocale) return customLocale;
+
+  const rawLocale =
+    req?.i18n?.language ?? (typeof req?.locale === "string" ? req.locale : undefined);
+  const normalized = rawLocale?.trim().toLowerCase().split(/[-_]/, 1)[0];
+  return normalized || defaultLocale;
+}
+
+function attachPasswordFieldValidator(
+  fields: Field[],
+  validatePassword: TextFieldSingleValidation,
+): Field[] {
+  let hasPasswordField = false;
+
+  const updatedFields: Field[] = fields.map((field): Field => {
+    if ("name" in field && field.name === "password" && field.type === "text" && !field.hasMany) {
+      hasPasswordField = true;
+      const existingValidate = field.validate;
+      const combinedValidate: TextFieldSingleValidation = async (value, options) => {
+        const policyResult = validatePassword(value, options);
+        if (policyResult !== true) {
+          return policyResult;
+        }
+        if (existingValidate) {
+          return existingValidate(value, options);
+        }
+        return true;
+      };
+      return {
+        ...field,
+        validate: combinedValidate,
+      };
+    }
+    return field;
+  });
+
+  if (hasPasswordField) {
+    return updatedFields;
+  }
+
+  return [
+    ...updatedFields,
+    {
+      name: "password",
+      type: "text",
+      hasMany: false,
+      hidden: true,
+      virtual: true,
+      validate: validatePassword,
+    },
+  ];
+}
+
+function createPasswordFieldValidator(
+  validate: ReturnType<typeof createPasswordValidator>,
+  defaultLocale: PasswordLocale,
+  resolveLocale?: PasswordPolicyPluginOptions["resolveLocale"],
+): TextFieldSingleValidation {
+  return (value, fieldOptions) => {
+    if (typeof value !== "string" || value.length === 0) {
+      return true;
+    }
+    const req = fieldOptions?.req;
+    if (req?.context?.skipPasswordPolicy === true) {
+      return true;
+    }
+    const locale = resolveRequestLocale(req, defaultLocale, resolveLocale);
+    const mergedData = {
+      ...(fieldOptions?.data as Record<string, unknown> | undefined),
+      password: value,
+    };
+    return validate(value, { locale, context: { data: mergedData, req } });
+  };
+}
+
 /**
 Payload CMS plugin that enforces a composable, localized password policy
-on `auth` collections via a `beforeValidate` hook.
+on `auth` collections via both a `beforeValidate` hook and a `password` field
+validator (covering `create`, `update`, and `resetPassword`).
 
 @param options - Optional plugin configuration.
 @returns A Payload {@link Plugin}.
@@ -36,18 +125,36 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}):
           return collection;
         }
 
+        const validatePasswordField = createPasswordFieldValidator(
+          validate,
+          defaultLocale,
+          resolveLocale,
+        );
+
         return {
           ...collection,
+          fields: attachPasswordFieldValidator(collection.fields ?? [], validatePasswordField),
           hooks: {
             ...collection.hooks,
             beforeValidate: [
               ...(collection.hooks?.beforeValidate ?? []),
-              ({ data, req }) => {
+              ({ context, data, originalDoc, req }) => {
+                if (
+                  context?.skipPasswordPolicy === true ||
+                  req?.context?.skipPasswordPolicy === true
+                ) {
+                  return data;
+                }
                 if (typeof data?.password === "string" && data.password.length > 0) {
-                  const requestLocale = req?.locale?.split("-", 1)[0];
-                  const locale: PasswordLocale =
-                    resolveLocale?.(req) ?? (requestLocale === "en" ? "en" : defaultLocale);
-                  const result = validate(data.password, { locale, context: { data, req } });
+                  const locale = resolveRequestLocale(req, defaultLocale, resolveLocale);
+                  const mergedData = {
+                    ...(originalDoc as Record<string, unknown> | undefined),
+                    ...data,
+                  };
+                  const result = validate(data.password, {
+                    locale,
+                    context: { data: mergedData, req },
+                  });
                   if (result !== true) {
                     throw new ValidationError({
                       collection: collection.slug,

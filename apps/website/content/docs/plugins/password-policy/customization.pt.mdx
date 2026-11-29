@@ -41,11 +41,23 @@ passwordPolicyPlugin({
 
 ## Resolução personalizada de idioma
 
-Por omissão, o plugin lê `req.locale` e recorre a `defaultLocale` quando não está definido. Fornece `resolveLocale` se o idioma vier de cabeçalhos HTTP ou cookies:
+Por omissão, o plugin lê `req.i18n.language` (recorrendo a `req.locale` e `defaultLocale` quando não está definido). Fornece `resolveLocale` se o idioma vier de cabeçalhos HTTP ou cookies:
 
 ```ts title="payload.config.ts"
 passwordPolicyPlugin({
   defaultLocale: "pt",
   resolveLocale: (req) => (req?.headers?.get("accept-language")?.startsWith("en") ? "en" : "pt"),
+});
+```
+
+## Ignorar validação em chamadas internas
+
+Passa `context: { skipPasswordPolicy: true }` em chamadas da Local API (como scripts de _seed_, migrações ou aprovisionamento SSO) para ignorar a política de palavras-passe:
+
+```ts
+await payload.create({
+  collection: "users",
+  data: { email: "bot@example.com", password: generatedPassword },
+  context: { skipPasswordPolicy: true },
 });
 ```

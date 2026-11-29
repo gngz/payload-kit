@@ -3,7 +3,7 @@ title: Overview & Rules
 description: Offline, composable, localized password policy enforcement for Payload CMS.
 ---
 
-`@payload-kit/password-policy` attaches a `beforeValidate` hook to Payload `auth` collections to enforce password rules offline.
+`@payload-kit/password-policy` attaches a `beforeValidate` hook and a hidden virtual `password` field validator to Payload `auth` collections, enforcing password rules offline across `create`, `update`, and `resetPassword`.
 
 ## Installation
 

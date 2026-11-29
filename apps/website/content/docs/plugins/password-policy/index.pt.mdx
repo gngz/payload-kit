@@ -3,7 +3,7 @@ title: Visão Geral e Regras
 description: Política de palavras-passe offline, extensível e localizada para Payload CMS.
 ---
 
-O `@payload-kit/password-policy` adiciona um hook `beforeValidate` às coleções `auth` do Payload para impor regras de palavras-passe offline.
+O `@payload-kit/password-policy` adiciona um hook `beforeValidate` e um validador no campo virtual oculto `password` às coleções `auth` do Payload, impondo regras offline em `create`, `update` e `resetPassword`.
 
 ## Instalação
 

@@ -68,6 +68,10 @@ passwordPolicyPlugin({
 });
 ```
 
+## Bypassing validation
+
+Pass `context: { skipPasswordPolicy: true }` on Local API calls (such as seed scripts, migrations, or SSO auto-provisioning) to bypass password policy validation.
+
 ## Additional exports
 
 - `buildPasswordRules`, `validatePassword`, `createPasswordValidator`
