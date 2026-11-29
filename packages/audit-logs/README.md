@@ -1,22 +1,6 @@
 # @payload-kit/audit-logs
 
-A high-integrity audit trail and activity logging plugin for **Payload CMS v3**.
-
-Automatically creates an immutable `audit-logs` collection and records lifecycle events across monitored collections with deep diff calculation, actor tracking, and automatic sanitization of sensitive fields.
-
----
-
-## Features
-
-- **Automated Audit Logging**: Transparently tracks `create`, `update`, `delete`, `login`, and `logout` events.
-- **Granular Change Diffs**: Computes `before` and `after` deltas on document updates, skipping unchanged values.
-- **Strict Privacy & Sanitization**: Strips passwords, hashes, salts, reset tokens, and TOTP secrets from diffs and snapshots.
-- **Tamper-Resistant Ledger**: Audit records are strictly read-only and immutable (`create: false`, `update: false`, `delete: false` by default).
-- **Transaction-Safe**: Seamlessly propagates `req` across hook operations to maintain database transaction atomicity.
-- **Loop Prevention**: Uses `req.context.skipAudit` to prevent recursive hook cascades.
-- **Bilingual Support**: Admin UI labels and descriptions configured for both English (`en`) and European Portuguese (`pt`).
-
----
+Audit trail plugin for Payload CMS. Adds a read-only `audit-logs` collection that records `create`, `update`, `delete`, `login`, and `logout` events across monitored collections and globals, with field-level diffs, actor metadata, and redaction of sensitive fields.
 
 ## Installation
 
@@ -24,21 +8,19 @@ Automatically creates an immutable `audit-logs` collection and records lifecycle
 pnpm add @payload-kit/audit-logs
 ```
 
----
+Peer dependency: `payload` (`^3.0.0`).
 
 ## Usage
 
-In your `payload.config.ts`:
+Register `auditPlugin` in `payload.config.ts`:
 
-```typescript
+```ts
 import { buildConfig } from "payload";
 import { auditPlugin } from "@payload-kit/audit-logs";
 
 export default buildConfig({
-  // ...
   plugins: [
     auditPlugin({
-      enabled: true,
       collections: {
         orders: { trackDiff: true, trackSnapshot: true },
         inventory: { trackDiff: true },
@@ -55,48 +37,48 @@ export default buildConfig({
 });
 ```
 
----
+## Configuration options
 
-## Configuration Options
+| Option                | Type                                                            | Default                           | Description                                                                                               |
+| :-------------------- | :-------------------------------------------------------------- | :-------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                                                       | `true`                            | Enables or disables the plugin. When `false`, returns the config unchanged.                               |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`                    | Slug for the generated audit collection.                                                                  |
+| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`                       | Sidebar group in the Payload Admin panel.                                                                 |
+| `usersCollectionSlug` | `string`                                                        | `"users"`                         | Slug of the auth collection used for actor relations and auth hooks.                                      |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all collections                   | Collections to monitor. Per-collection options support `trackDiff`, `trackSnapshot`, and `excludeFields`. |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all globals                       | Globals to monitor.                                                                                       |
+| `trackAuth`           | `boolean`                                                       | `true`                            | Records `login` and `logout` events on `usersCollectionSlug`.                                             |
+| `captureMetadata`     | `boolean`                                                       | `true`                            | Captures client IP and `User-Agent` headers from the request.                                             |
+| `globalExcludeFields` | `string[]`                                                      | built-in sensitive list           | Additional field names redacted across all monitored collections and globals.                             |
+| `access`              | `{ read?, delete?, prune? }`                                    | admin-only read, immutable writes | Overrides access control for reading logs, deleting logs, and calling `/prune`.                           |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`                       | Log retention limits and optional Payload Jobs Queue task.                                                |
 
-| Option                | Type                                                            | Default                    | Description                                   |
-| :-------------------- | :-------------------------------------------------------------- | :------------------------- | :-------------------------------------------- |
-| `enabled`             | `boolean`                                                       | `true`                     | Toggle plugin execution.                      |
-| `collectionSlug`      | `string`                                                        | `"audit-logs"`             | Slug for the generated audit collection.      |
-| `adminGroup`          | `false \| string \| object`                                     | `undefined`                | Custom sidebar category for the admin panel.  |
-| `usersCollectionSlug` | `string`                                                        | `"users"`                  | Slug of the users collection.                 |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | _(all)_                    | Collections to monitor.                       |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | _(all)_                    | Globals to monitor (e.g. site-settings).      |
-| `trackAuth`           | `boolean`                                                       | `true`                     | Whether to log successful logins and logouts. |
-| `captureMetadata`     | `boolean`                                                       | `true`                     | Captures client IP and User-Agent headers.    |
-| `globalExcludeFields` | `string[]`                                                      | `[...]`                    | Additional fields to redact globally.         |
-| `access`              | `{ read?, delete?, prune? }`                                    | _(admin-only / immutable)_ | Access control rules (including `/prune`).    |
-| `retention`           | `AuditRetentionOptions`                                         | `undefined`                | Log retention policy & Payload Jobs Queue.    |
+## Retention and pruning
 
----
+Configure `retention` to prune older entries by age (`days`), total count (`maxRecords`), or both. Setting `job.enabled: true` registers a Payload Jobs Queue task and exposes `POST /api/<collectionSlug>/prune` for manual or webhook runs.
 
-## Retention & Native Jobs Queue
-
-To automatically prune old audit logs, configure `retention`:
-
-```typescript
+```ts
 auditPlugin({
   retention: {
-    days: 60, // Retain logs for 60 days
-    maxRecords: 10000, // Optional cap on total logs
+    days: 60,
+    maxRecords: 10000,
     job: {
-      enabled: true, // Injects 'pruneAuditLogs' into config.jobs.tasks
+      enabled: true,
       taskSlug: "pruneAuditLogs",
-      cron: "0 3 * * *", // Runs daily at 3:00 AM
+      cron: "0 3 * * *",
     },
   },
 });
 ```
 
-A dedicated `/api/audit-logs/prune` endpoint is also created for administrative or webhook-based manual execution.
+## Behavior and gotchas
 
----
+- Default access rules block API writes on the audit collection (`create`, `update`, and `delete` return `false`).
+- Sensitive fields (passwords, hashes, salts, reset tokens, and TOTP secrets) are stripped from diffs and snapshots before storage.
+- Hooks pass `req` through so audit writes share the active database transaction.
+- Set `req.context.skipAudit = true` on internal Local API calls when you want to bypass audit logging or avoid recursive hooks.
+- Admin UI labels ship in English (`en`) and European Portuguese (`pt`).
 
 ## License
 
-MIT © gngz
+MIT

@@ -2,9 +2,9 @@
 
 All notable changes to **payload-kit** are documented here. Individual package changelogs are also maintained inside each package under `packages/*/CHANGELOG.md` via [Changesets](https://github.com/changesets/changesets).
 
-## 0.1.0
+## 0.1.0-alpha.0
 
-Initial public release of **payload-kit** — modular, type-safe ESM plugins for Payload CMS v3.
+Initial alpha release of **payload-kit**: modular, type-safe ESM plugins for Payload CMS.
 
 ### Security & Access
 

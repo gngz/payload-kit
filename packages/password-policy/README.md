@@ -1,39 +1,68 @@
 # @payload-kit/password-policy
 
-Self-contained Payload CMS plugin that enforces a composable, localized password policy on `auth` collections via `beforeValidate`.
+Password policy plugin for Payload CMS. Enforces composable, localized password rules on `auth` collections through a `beforeValidate` hook.
+
+## Installation
+
+```bash
+pnpm add @payload-kit/password-policy
+```
+
+Peer dependency: `payload` (`^3.0.0`).
 
 ## Usage
 
+Register `passwordPolicyPlugin` in `payload.config.ts`:
+
 ```ts
+import { buildConfig } from "payload";
 import { passwordPolicyPlugin } from "@payload-kit/password-policy";
 
-export const plugins = [
-  passwordPolicyPlugin({
-    minLength: 12,
-    maxLength: 128,
-  }),
-];
+export default buildConfig({
+  plugins: [
+    passwordPolicyPlugin({
+      minLength: 12,
+      maxLength: 128,
+      defaultLocale: "en",
+    }),
+  ],
+});
 ```
 
-## Options
+## Configuration options
 
-- `enabled` (`boolean`, default `true`): Enables or disables the plugin.
-- `collections` (`string[]`, optional): Target collection slugs. When omitted, applies to all collections with `auth` enabled.
-- `minLength` (`number`, default `12`): Minimum password length.
-- `maxLength` (`number`, default `128`): Maximum password length.
-- `requireLowercase` / `requireUppercase` / `requireNumber` / `requireSpecialChar` (`boolean`, default `true`): Toggle individual built-in rules.
-- `rejectCommonPasswords` (`boolean`, default `true`): Reject well-known common password fragments, including leetspeak variants (`P@ssw0rd`).
-- `rejectWeakPatterns` (`boolean`, default `true`): Reject structurally predictable passwords such as repeated characters (`aaaaaaaa`), sequences (`1234`, `wxyz`), keyboard runs (`erty`), and repeated blocks (`Ab1!Ab1!Ab1!`).
-- `rejectPersonalInfo` (`boolean`, default `true`): Reject passwords containing the user's name, email local part, or username.
-- `personalInfoFields` (`string[]`, default `["email", "name", "username"]`): Fields inspected by the personal-info rule.
-- `extraRules` (`readonly PasswordRule[]`, optional): Additional rules appended after the built-in rules. Each rule receives `(password, context)`, where `context.data` exposes the document being validated.
-- `passwordRules` (`readonly PasswordRule[]`, optional): Full custom ruleset overriding the built-in flags and `extraRules`.
-- `defaultLocale` (`string`, default `"pt"`): Fallback locale when a rule has no message for the resolved locale.
-- `resolveLocale` (`(req: PayloadRequest) => string`, optional): Custom locale resolver from the incoming request.
+| Option                  | Type                              | Default                         | Description                                                                                                                           |
+| :---------------------- | :-------------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`               | `boolean`                         | `true`                          | Enables or disables the plugin. When `false`, returns the config unchanged.                                                           |
+| `collections`           | `string[]`                        | all `auth` collections          | Target collection slugs. When omitted, applies to every collection with `auth` enabled.                                               |
+| `minLength`             | `number`                          | `12`                            | Minimum password length.                                                                                                              |
+| `maxLength`             | `number`                          | `128`                           | Maximum password length.                                                                                                              |
+| `requireLowercase`      | `boolean`                         | `true`                          | Requires at least one lowercase letter.                                                                                               |
+| `requireUppercase`      | `boolean`                         | `true`                          | Requires at least one uppercase letter.                                                                                               |
+| `requireNumber`         | `boolean`                         | `true`                          | Requires at least one digit.                                                                                                          |
+| `requireSpecialChar`    | `boolean`                         | `true`                          | Requires at least one non-alphanumeric character.                                                                                     |
+| `rejectCommonPasswords` | `boolean`                         | `true`                          | Rejects common password fragments, including leetspeak variants (`P@ssw0rd`).                                                         |
+| `rejectWeakPatterns`    | `boolean`                         | `true`                          | Rejects repeated runs (`aaaa`), sequences (`1234`, `wxyz`), keyboard runs (`qwerty`, `azerty`), and repeated blocks (`Ab1!Ab1!Ab1!`). |
+| `rejectPersonalInfo`    | `boolean`                         | `true`                          | Rejects passwords containing the user's name, email local part, or username.                                                          |
+| `personalInfoFields`    | `string[]`                        | `["email", "name", "username"]` | Document fields checked by the personal-info rule.                                                                                    |
+| `extraRules`            | `readonly PasswordRule[]`         | `undefined`                     | Additional rules appended after the built-in rules. Each rule receives `(password, context)` with `context.data`.                     |
+| `passwordRules`         | `readonly PasswordRule[]`         | `undefined`                     | Custom ruleset that replaces the built-in flags and `extraRules`.                                                                     |
+| `defaultLocale`         | `string`                          | `"pt"`                          | Fallback locale when a rule has no message for the resolved request locale.                                                           |
+| `resolveLocale`         | `(req: PayloadRequest) => string` | `undefined`                     | Custom locale resolver for validation error messages.                                                                                 |
 
-## Hardening notes
+## Behavior and gotchas
 
-- Common-password matching is fully offline (no external API calls) and case/accent/separator insensitive.
-- Weak-pattern detection is structural and offline: it catches repeated runs (3+ identical characters), letter or digit sequences of 4+, English/QWERTY and AZERTY keyboard runs, and blocks repeated three or more times.
-- The personal-info rule ignores email domains, so shared company domains do not create false positives. Tokens shorter than four characters are ignored.
-- The policy applies when a password is created, changed, or reset. Existing credentials are not re-validated retroactively.
+- All checks run offline with no external API calls.
+- Common-password matching normalizes case, accents, and separators.
+- Weak-pattern detection catches 3+ identical consecutive characters, 4+ sequential letters or digits, QWERTY and AZERTY keyboard runs, and blocks repeated 3 or more times.
+- The personal-info check ignores email domains (preventing false positives on shared company domains) and tokens shorter than 4 characters.
+- Validation runs only when a password is created, changed, or reset; existing stored credentials are left untouched.
+- `defaultLocale` defaults to `"pt"`. Set `defaultLocale: "en"` for English-first projects.
+
+## Exports
+
+`passwordPolicyPlugin`, `buildPasswordRules`, `createPasswordValidator`, `validatePassword`, `DEFAULT_PASSWORD_RULES`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, and types `PasswordLocale`, `PasswordPolicyOptions`, `PasswordPolicyPluginOptions`, `PasswordRule`, `PasswordRuleContext`.
+
+## License
+
+MIT

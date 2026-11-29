@@ -1,75 +1,42 @@
 # @payload-kit/language-pt-pt
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Payload CMS](https://img.shields.io/badge/Payload%20CMS-v3-black.svg)](https://payloadcms.com)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org)
+European Portuguese (`pt-PT`) translation plugin for Payload CMS. Replaces or complements Payload's built-in Brazilian Portuguese (`pt`) dictionary with terminology and conventions used in Portugal, and fixes the leaked prompt string in `general.restoring`.
 
-Plugin de localização e tradução em **Português Europeu (pt-PT)** para o **Payload CMS v3**.
-
-Substitui ou complementa o pacote de idiomas português original do Payload CMS (baseado no português do Brasil) por terminologia idiomática, gramática correta e convenções técnicas de Portugal.
-
----
-
-## 🌟 Principais Vantagens
-
-- 🇵🇹 **100% Português Europeu**: Adequado ao vocabulário empresarial e técnico de Portugal.
-- ⚡ **Zero Sobrecarga de Runtime**: Dicionário estático com merge em tempo de compilação/inicialização do Payload.
-- 🛠️ **Totalmente Personalizável**: Suporta substituição parcial profunda (`overrides`) para qualquer namespace ou chave.
-- 🔄 **Compatibilidade com Versões Anteriores**: Aliases `payloadPluginPtPt` e `ptPtPlugin` incluídos.
-- 🐛 **Correções do Pacote Original**: Corrige a fuga de prompt de sistema presente na chave oficial `general.restoring`.
-
----
-
-## 📖 Glossário de Conversão (PT-BR vs PT-PT)
-
-| Categoria             | Termo PT-BR (Original)        | Termo PT-PT (Este Plugin)        |
-| :-------------------- | :---------------------------- | :------------------------------- |
-| **Identidade**        | Usuário / Usuários            | Utilizador / Utilizadores        |
-| **Segurança**         | Senha                         | Palavra-passe                    |
-| **Ficheiros**         | Arquivo / Arquivos            | Ficheiro / Ficheiros             |
-| **Ações Principais**  | Salvar / Salvando             | Guardar / A guardar…             |
-| **Eliminação**        | Excluir / Deletar / Deletando | Eliminar / A eliminar…           |
-| **Reciclagem**        | Lixeira / Esvaziar lixeira    | Lixo / Esvaziar o lixo           |
-| **Sessão**            | Fazer login / Sair            | Iniciar sessão / Terminar sessão |
-| **Interface**         | Aba / Abas                    | Separador / Separadores          |
-| **Dispositivo**       | Tela                          | Ecrã                             |
-| **Tempo de Execução** | Carregando...                 | A carregar…                      |
-| **Restauração**       | _Prompt leaked_               | A restaurar…                     |
-
----
-
-## 🚀 Instalação e Utilização
+## Installation
 
 ```bash
 pnpm add @payload-kit/language-pt-pt
 ```
 
-### Utilização no Projeto
+Peer dependencies: `payload` (`^3.0.0`), `@payloadcms/translations` (`^3.0.0`).
 
-No ficheiro `payload.config.ts`:
+## Usage
 
-```typescript
+Register `languagePtPtPlugin` in `payload.config.ts`:
+
+```ts
 import { buildConfig } from "payload";
-import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";
 import { en } from "@payloadcms/translations/languages/en";
+import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";
 
 export default buildConfig({
-  // ...
   plugins: [languagePtPtPlugin()],
   i18n: {
-    supportedLanguages: { en }, // 'pt' é injetado automaticamente pelo plugin
+    supportedLanguages: { en },
   },
 });
 ```
 
-### Importação Manual do Dicionário
+By default, the plugin registers under the `"pt"` key in `i18n.supportedLanguages`, replacing Payload's default Brazilian Portuguese dictionary. Set `languageKey: "pt-PT"` if you want both variants available side by side.
 
-Caso prefira configurar as linguagens manualmente sem recorrer à função de plugin:
+### Manual dictionary import
 
-```typescript
+If you prefer to wire `i18n.supportedLanguages` without the plugin wrapper, import `ptPT` from the `./translations` subpath:
+
+```ts
 import { buildConfig } from "payload";
-import { ptPT } from "@payload-kit/language-pt-pt/translations";
 import { en } from "@payloadcms/translations/languages/en";
+import { ptPT } from "@payload-kit/language-pt-pt/translations";
 
 export default buildConfig({
   i18n: {
@@ -81,82 +48,50 @@ export default buildConfig({
 });
 ```
 
----
+## Configuration options
 
-## ⚙️ Opções do Plugin (`LanguagePtPtPluginOptions`)
+| Option        | Type                                    | Default     | Description                                                                                                     |
+| :------------ | :-------------------------------------- | :---------- | :-------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean`                               | `true`      | Enables or disables the plugin. When `false`, returns the config unchanged.                                     |
+| `languageKey` | `string`                                | `"pt"`      | Key injected into `i18n.supportedLanguages`. Use `"pt"` to replace built-in `pt-BR`, or `"pt-PT"` to keep both. |
+| `overrides`   | `DeepPartial<Language["translations"]>` | `undefined` | Partial translation overrides merged into any namespace or key.                                                 |
 
-| Opção         | Tipo                                    | Predefinição | Descrição                                                                                                             |
-| :------------ | :-------------------------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------- |
-| `enabled`     | `boolean`                               | `true`       | Ativa ou desativa a injeção do plugin. Se `false`, a configuração é devolvida sem alterações.                         |
-| `languageKey` | `string`                                | `"pt"`       | A chave no mapa `i18n.supportedLanguages`. Use `"pt"` para substituir o PT-BR nativo, ou `"pt-PT"` para manter ambos. |
-| `overrides`   | `DeepPartial<Language['translations']>` | `undefined`  | Objeto com personalizações profundas para substituir chaves pontuais em qualquer namespace.                           |
+Example with overrides:
 
-### Exemplo Avançado com Opções
-
-```typescript
-import { languagePtPtPlugin } from "@payload-kit/language-pt-pt";
-
-export default buildConfig({
-  plugins: [
-    languagePtPtPlugin({
-      enabled: process.env.NODE_ENV !== "test",
-      languageKey: "pt", // Substitui o 'pt' padrão
-      overrides: {
-        general: {
-          dashboard: "Painel de Controlo",
-        },
-        authentication: {
-          login: "Aceder à Plataforma",
-        },
-      },
-    }),
-  ],
+```ts
+languagePtPtPlugin({
+  languageKey: "pt",
+  overrides: {
+    general: {
+      dashboard: "Painel de Controlo",
+    },
+    authentication: {
+      login: "Aceder à Plataforma",
+    },
+  },
 });
 ```
 
----
+## Terminology examples
 
-## 📚 Referência da API (TSDoc)
+| Context  | Built-in `pt` (pt-BR) | `@payload-kit/language-pt-pt` (pt-PT) |
+| :------- | :-------------------- | :------------------------------------ |
+| Users    | Usuário / Usuários    | Utilizador / Utilizadores             |
+| Password | Senha                 | Palavra-passe                         |
+| Files    | Arquivo / Arquivos    | Ficheiro / Ficheiros                  |
+| Save     | Salvar / Salvando     | Guardar / A guardar…                  |
+| Delete   | Excluir / Deletar     | Eliminar / A eliminar…                |
+| Trash    | Lixeira               | Lixo                                  |
+| Session  | Fazer login / Sair    | Iniciar sessão / Terminar sessão      |
+| Tabs     | Aba / Abas            | Separador / Separadores               |
+| Screen   | Tela                  | Ecrã                                  |
+| Loading  | Carregando...         | A carregar…                           |
 
-### Funções
+## Exports
 
-- **`languagePtPtPlugin(options?: LanguagePtPtPluginOptions): Plugin`**
-  - Cria e retorna uma função de plugin do Payload CMS que injeta a língua portuguesa europeia no objeto `i18n.supportedLanguages`.
-- **`payloadPluginPtPt(options?: LanguagePtPtPluginOptions): Plugin`**
-  - Alias mantido por retrocompatibilidade com versões anteriores.
-- **`ptPtPlugin(options?: LanguagePtPtPluginOptions): Plugin`**
-  - Alias curto mantido por conveniência.
+- `@payload-kit/language-pt-pt`: `languagePtPtPlugin`, `payloadPluginPtPt`, `ptPtPlugin`, `ptPT`, and types `LanguagePtPtPluginOptions`, `PtPtPluginOptions`, `DeepPartial`.
+- `@payload-kit/language-pt-pt/translations`: `ptPT` (`Language` object with `dateFNSKey: "pt"`).
 
-### Variáveis & Objetos
+## License
 
-- **`ptPT: Language`**
-  - Objeto completo de tradução com tipagem `Language` do `@payloadcms/translations`, compatível com o Date-fns (`dateFNSKey: 'pt'`).
-
-### Tipos Exportados
-
-- **`LanguagePtPtPluginOptions`**: Interface com os parâmetros de configuração do plugin.
-- **`PtPtPluginOptions`**: Alias para `LanguagePtPtPluginOptions`.
-- **`DeepPartial<T>`**: Utilitário recursivo que torna todas as propriedades de um tipo opcionais.
-
----
-
-## 🧪 Testes e Qualidade de Código
-
-Para executar a suite de testes unitários com Vitest:
-
-```bash
-pnpm test
-```
-
-Para verificar a formatação e as regras do linter:
-
-```bash
-pnpm format:check
-pnpm lint
-```
-
----
-
-## 📄 Licença
-
-Distribuído sob licença [MIT](LICENSE). © [gngz](https://github.com/gngz).
+MIT

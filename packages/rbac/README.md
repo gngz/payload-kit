@@ -1,122 +1,92 @@
 # @payload-kit/rbac
 
-High-precision, type-safe **Role-Based Access Control (RBAC)** and Capability engine for **Payload CMS v3**.
+Role-Based Access Control (RBAC) and capability engine for Payload CMS. Maps business roles to atomic capabilities with inheritance, domain wildcards (`orders:*`, `*`), collection and field access guards, and logical combinators (`and`, `or`, `not`) that preserve Payload `Where` query constraints.
 
-Decouples business roles from atomic permissions (capabilities), supports role inheritance, domain wildcards (`domain:*`, `*`), and provides logical access combinators (`and`, `or`, `not`) with full support for Payload CMS Row-Level Security (`Where` query conditions).
+## Installation
 
----
+```bash
+pnpm add @payload-kit/rbac
+```
 
-## Key Features
+Peer dependency: `payload` (`^3.0.0`).
 
-- **Decoupled RBAC Architecture**: Define roles as collections of atomic capabilities instead of checking rigid role strings in collection access files.
-- **Atomic Capabilities**: Check fine-grained permissions such as `orders:create`, `orders:read`, `stock:manage`.
-- **Wildcards & Inheritance**: Full support for wildcard permissions (`'*'`), domain prefixes (`'orders:*'`), and multi-level role inheritance without circular dependencies.
-- **Payload RLS Combinators**:
-  - `or(...)`: Grants access if any rule returns `true`, merges row-level constraints with `{ or: [...] }`, or denies if all return `false`.
-  - `and(...)`: Denies access immediately if any rule returns `false`, merges constraints with `{ and: [...] }`, or allows if all return `true`.
-  - `not(...)`: Inverts boolean access decisions cleanly.
-- **High Performance**: Pure in-memory capability resolution with zero extra database round-trips.
-- **100% Type-Safe**: Full TypeScript autocomplete and compile-time type verification.
+## Usage
 
----
+### 1. Register the plugin
 
-## Installation & Configuration
-
-### 1. Register the Plugin in `payload.config.ts`
-
-```typescript
+```ts
+import { buildConfig } from "payload";
 import { rbacPlugin } from "@payload-kit/rbac";
 
-export const rbac = rbacPlugin({
-  // 1. Define roles and their granted capabilities
-  roles: {
-    customer: {
-      label: "Cliente",
-      capabilities: ["orders:create", "orders:read-own"],
-    },
-    operator: {
-      label: "Operador de Impressão",
-      capabilities: ["orders:read", "orders:update", "stock:manage"],
-      inherits: ["customer"], // Inherits customer capabilities
-    },
-    admin: {
-      label: "Administrador",
-      capabilities: ["*"], // Wildcard access to all capabilities
-    },
-  },
-
-  // 2. Default role for new users
-  defaultRole: "customer",
-
-  // 3. Super-admin role with automatic bypass (defaults to 'admin')
-  superAdminRole: "admin",
+export default buildConfig({
+  plugins: [
+    rbacPlugin({
+      roles: {
+        customer: {
+          label: "Customer",
+          capabilities: ["orders:create", "orders:read-own"],
+        },
+        operator: {
+          label: "Operator",
+          capabilities: ["orders:read", "orders:update", "inventory:manage"],
+          inherits: ["customer"],
+        },
+        admin: {
+          label: "Administrator",
+          capabilities: ["*"],
+        },
+      },
+      defaultRole: "customer",
+      superAdminRole: "admin",
+    }),
+  ],
 });
 ```
 
----
+`superAdminRole` defaults to `"admin"` and bypasses capability checks. Capability resolution runs in memory with no extra database queries and handles circular inheritance safely.
 
-## Usage Guide
+### 2. Protect collections
 
-### 1. Protecting Collections with Access Guards and Combinators
+Combinators (`or`, `and`, `not`) merge boolean capability checks with Payload Row-Level Security (`Where`) filters:
 
-The combinators (`or`, `and`, `not`) seamlessly merge boolean capabilities with Payload CMS Row-Level Security (`Where` query filters). Declarative constant guards (`nobody`, `anyone`) are also provided for common lockouts:
-
-```typescript
+```ts
 import type { CollectionConfig } from "payload";
-import {
-  requireCapability,
-  requireRole,
-  requireAuth,
-  nobody,
-  anyone,
-  or,
-  and,
-} from "@payload-kit/rbac";
+import { and, nobody, or, requireAuth, requireCapability, requireRole } from "@payload-kit/rbac";
 
-export const PrintOrders: CollectionConfig = {
+export const Orders: CollectionConfig = {
   slug: "orders",
   access: {
-    // Read: Users with 'orders:read' see all orders; customers only see their own
     read: or(requireCapability("orders:read"), ({ req: { user } }) => ({
-      "customer.email": {
-        equals: user?.email,
-      },
+      "customer.email": { equals: user?.email },
     })),
-
-    // Create: Requires authentication AND 'orders:create' capability
     create: and(requireAuth(), requireCapability("orders:create")),
-
-    // Update / Delete: Only users with explicit management capability
     update: requireCapability("orders:update"),
     delete: requireCapability("orders:delete"),
   },
-  // ...
+  fields: [],
 };
 
 export const AuditLogs: CollectionConfig = {
   slug: "audit-logs",
   access: {
-    // Immutable collection: completely lock out creation or updates via API
     create: nobody,
     update: nobody,
     delete: requireRole("admin"),
   },
+  fields: [],
 };
 ```
 
-### 2. Protecting Fields (Field-Level Access Control)
+### 3. Protect fields
 
-Protect specific fields against unauthorized reads or privilege escalation using declarative helpers like `readOnlyField()` or granular field guards:
+Use field guards to restrict sensitive fields or prevent privilege escalation on role fields:
 
-```typescript
+```ts
 import {
-  requireFieldAuth,
+  readOnlyField,
   requireFieldCapability,
   requireFieldRole,
-  readOnlyField,
   systemOnlyField,
-  nobodyField,
-  fieldOr,
 } from "@payload-kit/rbac";
 
 export const Users = {
@@ -126,7 +96,6 @@ export const Users = {
       name: "role",
       type: "select",
       access: {
-        // Prevent privilege escalation: only users with 'users:manage' can modify roles
         update: requireFieldCapability("users:manage"),
       },
     },
@@ -139,14 +108,12 @@ export const Users = {
       },
     },
     {
-      // Completely read-only field: can be read, but never created or updated via API
       name: "oidcSub",
       type: "text",
       access: readOnlyField(),
     },
     {
-      // Sensitive system internal field: completely hidden and immutable via public API
-      name: "paymentWebhookSecret",
+      name: "webhookSecret",
       type: "text",
       access: systemOnlyField(),
     },
@@ -154,85 +121,72 @@ export const Users = {
 };
 ```
 
-### 3. Functional Checkers in Server / UI Components
+### 4. Check capabilities in server code
 
-Check capabilities or roles directly in custom endpoints, hooks, or server actions:
+```ts
+import { hasAnyCapability, hasCapability, hasRole } from "@payload-kit/rbac";
 
-```typescript
-import { hasCapability, hasAnyCapability, hasRole } from "@payload-kit/rbac";
-
-// Check single capability:
-if (hasCapability(user, "stock:manage")) {
-  // Allow spool adjustments
+if (hasCapability(user, "inventory:manage")) {
+  // allow stock update
 }
 
-// Check any capability:
 if (hasAnyCapability(user, ["orders:update", "orders:delete"])) {
-  // Display administrative toolbar
+  // show management actions
 }
 
-// Check role:
 if (hasRole(user, "admin")) {
-  // Super-admin only operation
+  // admin-only branch
 }
 ```
 
-### 4. Isolated Instances with `createRbac`
+### 5. Isolated instances with `createRbac`
 
-If you need a scoped RBAC engine (for example, in a multi-tenant setup or micro-service):
+When you need an RBAC engine scoped to a specific tenant or module instead of the global registry:
 
-```typescript
+```ts
 import { createRbac } from "@payload-kit/rbac";
 
 const appRbac = createRbac({
   roles: {
-    viewer: { capabilities: ["models:view"] },
-    designer: { capabilities: ["models:*"], inherits: ["viewer"] },
+    viewer: { capabilities: ["reports:view"] },
+    editor: { capabilities: ["reports:*"], inherits: ["viewer"] },
   },
 });
 
-const canExport = appRbac.hasCapability(user, "models:export");
+const canExport = appRbac.hasCapability(user, "reports:export");
 ```
 
----
+## API reference
 
-## API Reference
+### Role and capability checkers
 
-### Verifiers
+- `hasRole(user, role, options?)`: Checks whether the user has the given role.
+- `hasAnyRole(user, roles, options?)`: Checks whether the user has at least one listed role.
+- `hasAllRoles(user, roles, options?)`: Checks whether the user has every listed role.
+- `hasCapability(user, capability, options?)`: Evaluates wildcards, inheritance, and `superAdminRole`.
+- `hasAnyCapability(user, capabilities, options?)`: Checks whether the user has at least one capability.
+- `hasAllCapabilities(user, capabilities, options?)`: Checks whether the user has every listed capability.
 
-- `hasRole(user, role, options?)`: Checks if user has a specific role.
-- `hasAnyRole(user, roles, options?)`: Checks if user has at least one of the roles.
-- `hasAllRoles(user, roles, options?)`: Checks if user has all listed roles.
-- `hasCapability(user, capability, options?)`: Checks if user has capability (evaluating wildcards, inheritance, and super-admin bypass).
-- `hasAnyCapability(user, capabilities, options?)`: Checks if user has at least one capability.
-- `hasAllCapabilities(user, capabilities, options?)`: Checks if user has all listed capabilities.
+### Collection guards and combinators
 
-### Collection-Level Access Guards & Combinators
+- `nobody` / `denyAll`: Always returns `false`.
+- `anyone` / `allowAll`: Always returns `true`.
+- `requireAuth()`: Requires an authenticated user.
+- `requireRole(role | role[])`: Requires one of the listed roles.
+- `requireCapability(capability | capability[], options?)`: Requires matching capability.
+- `or(...rules)`: Returns `true` if any rule returns `true`, merges `Where` clauses with `{ or: [...] }`, or returns `false` if all deny.
+- `and(...rules)`: Returns `false` if any rule returns `false`, merges `Where` clauses with `{ and: [...] }`, or returns `true` if all allow.
+- `not(rule)`: Inverts a boolean access decision.
 
-- `nobody` / `denyAll`: Access guard that always denies access (`() => false`). Ideal for locking immutable collections.
-- `anyone` / `allowAll`: Access guard that always allows access (`() => true`). Ideal for public collections.
-- `requireAuth()`: Access guard requiring an authenticated user.
-- `requireRole(role | role[])`: Access guard checking user roles.
-- `requireCapability(capability | capability[], options?)`: Access guard checking user capabilities.
-- `or(...rules)`: Logical OR merging boolean checks and Payload `Where` queries.
-- `and(...rules)`: Logical AND merging boolean checks and Payload `Where` queries.
-- `not(rule)`: Logical NOT inverting boolean access decisions.
+### Field guards and combinators
 
-### Field-Level Access Guards & Combinators
-
-- `readOnlyField()`: Returns `{ create: nobodyField, update: nobodyField }`, making a field completely immutable via API.
-- `systemOnlyField()`: Returns `{ create: nobodyField, read: nobodyField, update: nobodyField }`, hiding and locking an internal field from public API access.
-- `nobodyField` / `denyField`: Field guard that always denies modification (`() => false`).
-- `anyoneField` / `allowField`: Field guard that always allows modification (`() => true`).
-- `requireFieldAuth()`: Field guard requiring an authenticated user.
-- `requireFieldRole(role | role[])`: Field guard checking user roles.
-- `requireFieldCapability(capability | capability[], options?)`: Field guard checking user capabilities (ideal for privilege escalation prevention on `role` fields).
-- `fieldOr(...rules)`: Logical OR for boolean field checks.
-- `fieldAnd(...rules)`: Logical AND for boolean field checks.
-- `fieldNot(rule)`: Logical NOT for boolean field checks.
-
----
+- `readOnlyField()`: Returns `{ create: nobodyField, update: nobodyField }`.
+- `systemOnlyField()`: Returns `{ create: nobodyField, read: nobodyField, update: nobodyField }`.
+- `nobodyField` / `denyField`: Always returns `false`.
+- `anyoneField` / `allowField`: Always returns `true`.
+- `requireFieldAuth()`, `requireFieldRole(role | role[])`, `requireFieldCapability(capability | capability[], options?)`: Field-level equivalents of the collection guards.
+- `fieldOr(...rules)`, `fieldAnd(...rules)`, `fieldNot(rule)`: Boolean combinators for field access.
 
 ## License
 
-MIT © gngz
+MIT
