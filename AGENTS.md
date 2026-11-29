@@ -50,5 +50,5 @@ pnpm docs:build
 ## Git & Releases
 
 - Use Conventional Commits (`<type>(<scope>): <description>`, lowercase, imperative, ≤ 100 chars).
-- Add a changeset (`pnpm changeset`) for any user-facing package change (`feat`, `fix`, breaking change) so Changesets updates `CHANGELOG.md` and versions automatically.
+- **Releasing**: read [RELEASING.md](RELEASING.md) before cutting a release, entering or exiting prerelease mode, or onboarding a new package to npm Trusted Publishing.
 - Wait for an explicit user request before creating commits.
