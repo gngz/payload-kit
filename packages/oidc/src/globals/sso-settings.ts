@@ -1,4 +1,4 @@
-import type { GlobalConfig } from "payload";
+import type { Access, GlobalConfig } from "payload";
 
 import { SSO_SETTINGS_GLOBAL_SLUG } from "../constants";
 
@@ -16,18 +16,34 @@ function isAdminUser(user: unknown, rolesField = "role"): boolean {
 }
 
 /**
+Options for creating the optional `sso-settings` Payload Global.
+*/
+export interface CreateSsoSettingsGlobalOptions {
+  adminGroupName?: string | Record<string, string>;
+  rolesField?: string;
+  isAutoCreateUserDefault?: boolean;
+  settingsAccess?: {
+    read?: Access;
+    update?: Access;
+  };
+}
+
+/**
 Creates the optional Payload CMS Global for managing SSO settings directly from the Admin panel.
 
-@param adminGroupName - Admin navigation group name (defaults to `'Administration'`).
-@param rolesField - Field name storing user role(s) for admin access checks.
-@param isAutoCreateUserDefault - Default value for `autoCreateUser` aligned with plugin options.
+@param options - Configuration options for the `sso-settings` Global.
 @returns Configured GlobalConfig.
 */
 export function createSsoSettingsGlobal(
-  adminGroupName: string | Record<string, string> = "Administration",
-  rolesField = "role",
-  isAutoCreateUserDefault = false,
+  options: CreateSsoSettingsGlobalOptions = {},
 ): GlobalConfig {
+  const {
+    adminGroupName = "Administration",
+    rolesField = "role",
+    isAutoCreateUserDefault = false,
+    settingsAccess,
+  } = options;
+
   return {
     slug: SSO_SETTINGS_GLOBAL_SLUG,
     label: {
@@ -38,8 +54,8 @@ export function createSsoSettingsGlobal(
       group: adminGroupName,
     },
     access: {
-      read: ({ req: { user } }) => isAdminUser(user, rolesField),
-      update: ({ req: { user } }) => isAdminUser(user, rolesField),
+      read: settingsAccess?.read ?? (({ req: { user } }) => isAdminUser(user, rolesField)),
+      update: settingsAccess?.update ?? (({ req: { user } }) => isAdminUser(user, rolesField)),
     },
     fields: [
       {

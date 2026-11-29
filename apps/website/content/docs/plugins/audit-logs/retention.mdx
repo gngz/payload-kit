@@ -9,7 +9,7 @@ Sensitive fields (passwords, hashes, salts, reset tokens, and TOTP secrets) are 
 
 ## Immutable access rules
 
-By default, `audit-logs` blocks `create`, `update`, and `delete` operations and only allows admins to read entries. Hooks forward `req` to keep database transactions intact and set `req.context.skipAudit` to prevent recursive audit writes.
+By default, `audit-logs` blocks `create`, `update`, and `delete` operations and restricts reading and manual `POST /api/<collectionSlug>/prune` calls to users with the `"admin"` role (supporting both `role: "admin"` and `roles: ["admin"]`). Override these rules with `access.read`, `access.delete`, and `access.prune`. Hooks forward `req` to keep database transactions intact and set `req.context.skipAudit` to prevent recursive audit writes.
 
 ## Scheduled retention pruning
 

@@ -7,10 +7,10 @@ import {
   COOKIE_RETURN_TO_NAME,
   COOKIE_STATE_NAME,
   COOKIE_VERIFIER_NAME,
-} from "../constants";
-import { createAuthorizeHandler } from "../endpoints/authorize";
+} from "../src/constants";
+import { createAuthorizeHandler } from "../src/endpoints/authorize";
 
-vi.mock("../lib/discovery", () => ({
+vi.mock("../src/lib/discovery", () => ({
   getOidcDiscovery: vi.fn().mockResolvedValue({
     issuer: "https://auth.example.com",
     authorization_endpoint: "https://auth.example.com/oauth/authorize",

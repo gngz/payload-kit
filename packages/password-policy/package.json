@@ -1,7 +1,7 @@
 {
   "name": "@payload-kit/password-policy",
-  "version": "0.1.0",
-  "description": "Configurable password strength and policy enforcement plugin for Payload CMS v3",
+  "version": "0.1.0-alpha.0",
+  "description": "Configurable password strength and policy enforcement plugin for Payload CMS",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -47,5 +47,8 @@
   },
   "peerDependencies": {
     "payload": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }

@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest } from "payload";
+import type { Access, Payload, PayloadRequest } from "payload";
 
 /**
 Standard OIDC user claims extracted from id_token or userinfo endpoint.
@@ -173,7 +173,7 @@ export interface OidcRoleMappingConfig<TRole = string> {
   defaultRole?: TRole;
 
   /**
-  Dictionary mapping external OIDC group names to internal studio roles.
+  Dictionary mapping external OIDC group names to internal application roles.
   Example: `{ 'sso-admins': 'admin', 'sso-operators': 'operator' }`.
   */
   map?: Record<string, TRole>;
@@ -268,7 +268,7 @@ export interface OidcPluginOptions<TRole = string> {
   enabled?: boolean;
 
   /**
-  OIDC Issuer base URL (e.g. `https://id.threestudio.pt`).
+  OIDC Issuer base URL (e.g. `https://id.example.com`).
   The plugin will automatically query `/.well-known/openid-configuration`.
   Required if the plugin is enabled.
   */
@@ -315,7 +315,7 @@ export interface OidcPluginOptions<TRole = string> {
   autoCreateUser?: boolean;
 
   /**
-  Optional whitelist of allowed email domains (e.g. `['threestudio.pt']`).
+  Optional whitelist of allowed email domains (e.g. `['example.com']`).
   If specified, users with unlisted email domains will be rejected.
   */
   allowedEmailDomains?: string[];
@@ -338,6 +338,15 @@ export interface OidcPluginOptions<TRole = string> {
   @defaultValue `'Administration'`
   */
   adminGroup?: string | Record<string, string>;
+
+  /**
+  Optional access control overrides for the `sso-settings` Global.
+  Defaults to users holding the `"admin"` role in `roleMapping.userField` (or `role` / `roles`).
+  */
+  settingsAccess?: {
+    read?: Access;
+    update?: Access;
+  };
 
   /**
   Role mapping configuration for RBAC synchronization.

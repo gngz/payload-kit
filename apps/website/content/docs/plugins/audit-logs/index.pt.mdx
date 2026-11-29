@@ -38,11 +38,14 @@ export default buildConfig({
 
 ## Resumo de opções
 
-| Opção             | Tipo                                                            | Predefinição   | Descrição                          |
-| ----------------- | --------------------------------------------------------------- | -------------- | ---------------------------------- |
-| `enabled`         | `boolean`                                                       | `true`         | Ativa ou desativa o plugin         |
-| `collectionSlug`  | `string`                                                        | `"audit-logs"` | Slug da coleção gerada             |
-| `collections`     | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas          | Coleções monitorizadas             |
-| `globals`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas          | Globais monitorizadas              |
-| `trackAuth`       | `boolean`                                                       | `true`         | Regista inícios e fins de sessão   |
-| `captureMetadata` | `boolean`                                                       | `true`         | Captura IP do cliente e User-Agent |
+| Opção                 | Tipo                                                            | Predefinição            | Descrição                                       |
+| --------------------- | --------------------------------------------------------------- | ----------------------- | ----------------------------------------------- |
+| `enabled`             | `boolean`                                                       | `true`                  | Ativa ou desativa o plugin                      |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`          | Slug da coleção gerada                          |
+| `usersCollectionSlug` | `string`                                                        | `"users"`               | Slug da coleção de autenticação ligada a `user` |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Coleções monitorizadas                          |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Globais monitorizadas                           |
+| `trackAuth`           | `boolean`                                                       | `true`                  | Regista inícios e fins de sessão                |
+| `captureMetadata`     | `boolean`                                                       | `true`                  | Captura IP do cliente e User-Agent              |
+| `access`              | `{ read?, delete?, prune? }`                                    | apenas admin / imutável | Controlo de acesso da coleção e de `/prune`     |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`             | Limites de retenção e limpeza via Jobs Queue    |

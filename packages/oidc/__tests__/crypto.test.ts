@@ -10,8 +10,8 @@ import {
   isValidState,
   serializeCookie,
   signState,
-} from "../lib/crypto";
-import { sanitizeReturnToUrl } from "../lib/url";
+} from "../src/lib/crypto";
+import { sanitizeReturnToUrl } from "../src/lib/url";
 
 describe("OIDC Crypto Utilities", () => {
   describe("base64UrlEncode", () => {
@@ -24,7 +24,7 @@ describe("OIDC Crypto Utilities", () => {
     });
 
     it("should handle utf-8 string input correctly", () => {
-      const encoded = base64UrlEncode("ThreeStudio OIDC");
+      const encoded = base64UrlEncode("PayloadKit OIDC");
       expect(typeof encoded).toBe("string");
       expect(encoded.length).toBeGreaterThan(0);
     });
@@ -86,6 +86,8 @@ describe("OIDC Crypto Utilities", () => {
       expect(isValidState("", secret)).toBe(false);
       expect(isValidState("no-dot-here", secret)).toBe(false);
       expect(isValidState("too.many.dots.here", secret)).toBe(false);
+      expect(isValidState(`state.${"z".repeat(64)}`, secret)).toBe(false);
+      expect(isValidState("state.deadbeef", secret)).toBe(false);
     });
   });
 

@@ -21,6 +21,9 @@ Supported icon variants rendered inside {@link OidcLoginButton}.
 */
 export type SsoProviderIcon = "lock" | "user" | "key" | "shield" | "fingerprint";
 
+/**
+Props accepted by the client-side {@link OidcLoginButton} component.
+*/
 export interface OidcLoginButtonProperties {
   /**
   Target authorization URL (defaults to `/api/sso/authorize`).

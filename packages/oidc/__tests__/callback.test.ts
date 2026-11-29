@@ -2,13 +2,13 @@
 import type { PayloadRequest } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { COOKIE_NONCE_NAME, COOKIE_STATE_NAME, COOKIE_VERIFIER_NAME } from "../constants";
-import { createCallbackHandler } from "../endpoints/callback";
-import { signState } from "../lib/crypto";
-import type * as TokenModule from "../lib/token";
-import { OidcTokenError, resolveUserClaims } from "../lib/token";
+import { COOKIE_NONCE_NAME, COOKIE_STATE_NAME, COOKIE_VERIFIER_NAME } from "../src/constants";
+import { createCallbackHandler } from "../src/endpoints/callback";
+import { signState } from "../src/lib/crypto";
+import type * as TokenModule from "../src/lib/token";
+import { OidcTokenError, resolveUserClaims } from "../src/lib/token";
 
-vi.mock("../lib/discovery", () => ({
+vi.mock("../src/lib/discovery", () => ({
   getOidcDiscovery: vi.fn().mockResolvedValue({
     issuer: "https://auth.example.com",
     authorization_endpoint: "https://auth.example.com/oauth/authorize",
@@ -20,7 +20,7 @@ vi.mock("../lib/discovery", () => ({
   isMatchingIssuer: (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, ""),
 }));
 
-vi.mock("../lib/token", async (importOriginal) => {
+vi.mock("../src/lib/token", async (importOriginal) => {
   const actual = await importOriginal<typeof TokenModule>();
   return {
     ...actual,
@@ -263,7 +263,7 @@ describe("OIDC createCallbackHandler", () => {
 
     const handler = createCallbackHandler({
       ...defaultOptions,
-      allowedEmailDomains: ["threestudio.pt"],
+      allowedEmailDomains: ["example.com"],
     });
     const signedState = signState("state-123", secret);
 

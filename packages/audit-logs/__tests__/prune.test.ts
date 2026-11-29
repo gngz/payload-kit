@@ -1,6 +1,7 @@
 import type { Payload, PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
+import { createPruneAuditLogsHandler } from "../src/endpoints/prune-endpoint";
 import { pruneAuditLogs } from "../src/utils/prune";
 
 describe("pruneAuditLogs", () => {
@@ -99,5 +100,53 @@ describe("pruneAuditLogs", () => {
     });
     expect(deleteMock).toHaveBeenCalledTimes(1);
     expect(clampedResult.cutoffDate).toBeDefined();
+  });
+});
+
+describe("createPruneAuditLogsHandler", () => {
+  it("should allow default admins using either role string or roles array and reject others", async () => {
+    const deleteMock = vi.fn().mockResolvedValue({ docs: [{ id: "1" }] });
+    const handler = createPruneAuditLogsHandler("audit-logs", { retention: { days: 30 } });
+
+    const forbidden = await handler({
+      user: { role: "editor" },
+      payload: { delete: deleteMock },
+    } as unknown as PayloadRequest);
+    expect(forbidden.status).toBe(403);
+
+    const allowedString = await handler({
+      user: { role: "admin" },
+      payload: { delete: deleteMock },
+    } as unknown as PayloadRequest);
+    expect(allowedString.status).toBe(200);
+
+    const allowedArray = await handler({
+      user: { roles: ["editor", "admin"] },
+      payload: { delete: deleteMock },
+    } as unknown as PayloadRequest);
+    expect(allowedArray.status).toBe(200);
+  });
+
+  it("should honor custom access.prune callback (sync or async)", async () => {
+    const deleteMock = vi.fn().mockResolvedValue({ docs: [] });
+    const handler = createPruneAuditLogsHandler("audit-logs", {
+      retention: { days: 30 },
+      access: {
+        prune: async ({ req }) =>
+          (req.user as { role?: string } | undefined)?.role === "superadmin",
+      },
+    });
+
+    const denied = await handler({
+      user: { role: "admin" },
+      payload: { delete: deleteMock },
+    } as unknown as PayloadRequest);
+    expect(denied.status).toBe(403);
+
+    const allowed = await handler({
+      user: { role: "superadmin" },
+      payload: { delete: deleteMock },
+    } as unknown as PayloadRequest);
+    expect(allowed.status).toBe(200);
   });
 });

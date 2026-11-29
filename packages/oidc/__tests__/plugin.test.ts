@@ -6,8 +6,8 @@ import {
   ENDPOINT_CALLBACK_PATH,
   OIDC_LOGIN_BUTTON,
   SSO_SETTINGS_GLOBAL_SLUG,
-} from "../constants";
-import { oidcPlugin } from "../plugin";
+} from "../src/constants";
+import { oidcPlugin } from "../src/plugin";
 
 describe("OIDC Plugin Factory", () => {
   const baseCollection: CollectionConfig = {
@@ -152,5 +152,29 @@ describe("OIDC Plugin Factory", () => {
       (field) => "name" in field && field.name === "autoCreateUser",
     );
     expect((autoCreateField as { defaultValue?: unknown })?.defaultValue).toBe(true);
+  });
+
+  it("should honor custom settingsAccess overrides on sso-settings global", async () => {
+    const plugin = oidcPlugin({
+      enabled: true,
+      issuer: "https://id.example.com",
+      clientId: "test-client",
+      enableAdminSettingsGlobal: true,
+      settingsAccess: {
+        read: ({ req: { user } }) => (user as { role?: string } | undefined)?.role === "superadmin",
+        update: () => false,
+      },
+    });
+
+    const result = (await plugin(baseConfig)) as Config;
+    const ssoGlobal = result.globals?.find((g) => g.slug === SSO_SETTINGS_GLOBAL_SLUG);
+
+    expect(ssoGlobal?.access?.read?.({ req: { user: { role: "superadmin" } } } as never)).toBe(
+      true,
+    );
+    expect(ssoGlobal?.access?.read?.({ req: { user: { role: "admin" } } } as never)).toBe(false);
+    expect(ssoGlobal?.access?.update?.({ req: { user: { role: "superadmin" } } } as never)).toBe(
+      false,
+    );
   });
 });

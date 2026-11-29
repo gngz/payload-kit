@@ -1,12 +1,13 @@
 import { highlight } from "fumadocs-core/highlight";
 import Link from "next/link";
 
-import { NextjsIcon, PayloadIcon, PayloadKitLogo, TypeScriptIcon } from "@/components/brand-icons";
+import { NextjsIcon, PayloadIcon, TypeScriptIcon } from "@/components/brand-icons";
 import {
   type CatalogCategory,
   type CatalogPlugin,
   PackageCatalog,
 } from "@/components/package-catalog";
+import { SiteFooter } from "@/components/site-footer";
 import { StackBuilder, type StackCategory, type StackPluginItem } from "@/components/stack-builder";
 import { i18n } from "@/lib/i18n";
 import { CATEGORIES, PLUGIN_SPECS } from "@/lib/plugins";
@@ -63,106 +64,6 @@ async function buildHighlightedStack(lang: string, isPt: boolean) {
     configCloseHighlighted,
     stackItems,
   };
-}
-
-function HomeFooter({ lang, isPt }: { lang: string; isPt: boolean }) {
-  return (
-    <footer style={{ background: "var(--color-paper)" }}>
-      <div className="pk-container pt-12 pb-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 font-semibold tracking-tight">
-              <PayloadKitLogo className="size-7 shrink-0" />
-              <span style={{ color: "var(--color-ink)" }}>payload-kit</span>
-            </div>
-            <p className="max-w-md text-sm" style={{ color: "var(--color-muted)" }}>
-              {isPt
-                ? "Plugins essenciais para Payload 3 em produção."
-                : "Essential plugins for production Payload 3 apps."}
-            </p>
-          </div>
-
-          <div className="lg:col-span-3">
-            <p className="pk-footer-heading">{isPt ? "Documentação" : "Documentation"}</p>
-            <ul className="flex flex-col gap-2 text-sm">
-              <li>
-                <Link href={`/${lang}/docs`} className="pk-footer-link">
-                  {isPt ? "Introdução" : "Introduction"}
-                </Link>
-              </li>
-              <li>
-                <Link href={`/${lang}/docs/installation`} className="pk-footer-link">
-                  {isPt ? "Instalação" : "Installation"}
-                </Link>
-              </li>
-              <li>
-                <Link href={`/${lang}/docs/guides/security-stack`} className="pk-footer-link">
-                  {isPt ? "Stack de segurança" : "Security stack"}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="lg:col-span-3">
-            <p className="pk-footer-heading">{isPt ? "Projeto" : "Project"}</p>
-            <ul className="flex flex-col gap-2 text-sm">
-              <li>
-                <a
-                  href="https://github.com/gngz/payload-kit"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pk-footer-link"
-                >
-                  GitHub
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://github.com/gngz/payload-kit/releases"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pk-footer-link"
-                >
-                  Releases
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://www.npmjs.com/org/payload-kit"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pk-footer-link"
-                >
-                  npm
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div
-          className="mt-8 flex flex-col items-start justify-between gap-3 pt-5 text-xs sm:flex-row sm:items-center"
-          style={{
-            borderTop: "1px solid var(--color-rule)",
-            color: "var(--color-muted)",
-          }}
-        >
-          <p>{isPt ? "Licença MIT" : "MIT License"}</p>
-          <p>
-            {isPt ? "Criado por " : "Built by "}
-            <a
-              href="https://diogopassos.pt"
-              target="_blank"
-              rel="noreferrer"
-              className="pk-link font-medium"
-            >
-              Diogo Passos
-            </a>
-          </p>
-        </div>
-      </div>
-    </footer>
-  );
 }
 
 export default async function HomePage({ params }: { params: Promise<{ lang: string }> }) {
@@ -278,7 +179,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
         </div>
       </section>
 
-      <HomeFooter lang={lang} isPt={isPt} />
+      <SiteFooter locale={lang} variant="home" />
     </main>
   );
 }

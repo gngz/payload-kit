@@ -1,45 +1,33 @@
 # @payload-kit/oidc
 
-A secure **Universal OpenID Connect (OIDC) & Single Sign-On (SSO)** plugin for **Payload CMS v3** and **Next.js 16 (App Router)**.
+OpenID Connect (OIDC) and Single Sign-On (SSO) plugin for Payload CMS and Next.js App Router. Works with any OIDC Discovery compliant identity provider (Authentik, Keycloak, Pocket ID, Okta, Auth0, Google Workspace, Microsoft Entra ID) using Authorization Code Flow with PKCE (`S256`), `nonce` checks, JWKS signature verification via `jose`, and native Payload sessions.
 
-Provides plug-and-play SSO authentication with any standard OIDC Identity Provider (e.g., Authentik, Keycloak, Pocket ID, Okta, Auth0, Google Workspace, Azure AD) featuring PKCE (`S256`), `nonce` replay protection, cryptographic JWKS `id_token` verification via `jose`, anti-Account Takeover (ATO) protections, dynamic role mapping, and native Payload session management.
+## Installation
 
----
+```bash
+pnpm add @payload-kit/oidc
+```
 
-## Key Features
+Peer dependencies: `payload` (`^3.0.0`), `@payloadcms/ui` (`^3.0.0`), `next` (`>=15.0.0`), `react` (`^19.0.0`).
 
-- **Universal OIDC Compatibility**: Works with any OpenID Connect Discovery compliant IdP (`/.well-known/openid-configuration`) with in-memory metadata caching and HTTPS enforcement in production.
-- **PKCE, State & Nonce Hardening**: Implements Authorization Code Flow with PKCE (`S256`), HMAC-SHA256 signed `state`, and cryptographic `nonce` stored in `HttpOnly`, `SameSite=Lax` cookies.
-- **JWKS Cryptographic Verification**: Verifies `id_token` signatures against the IdP's `jwks_uri` via `jose`, checking `iss`, `aud`, `exp`, `nbf` (60s clock skew), `nonce`, and `userinfo.sub === id_token.sub`.
-- **Account Takeover (ATO) Defense**: Strictly validates `claims.email_verified === true` before linking incoming OIDC identities to existing local user accounts.
-- **Fail-Closed Least Privilege**: Does not assign `"admin"` as a fallback role when `defaultRole` is omitted; unmapped new users are rejected unless explicitly allowed.
-- **Payload 3 Native Sessions**: Integrated with Payload 3's `addSessionToUser` (`payload/shared`), `beforeLogin`/`afterLogin` lifecycle hooks, and native cookie generation.
-- **Role Mapping & Sync**: Maps IdP groups/roles (`groups`, `roles`, or dot-notation paths like `realm_access.roles`) to Payload roles or supports custom `resolveUserRoles` callbacks.
-- **Field-Level Protection**: Injects `oidcSub`, `authProvider`, and `lastOidcLogin` into the auth collection with read-only API field access (`create: () => false`, `update: () => false`).
-- **Open Redirect & Error Spoofing Protection**: Sanitizes post-login `returnTo` paths via URL origin parsing and restricts login error banners to an explicit allowlist (`KNOWN_SSO_ERROR_CODES`).
-- **Dynamic `sso-settings` Global**: Optional CMS Global allowing runtime control over `enabled`, `autoCreateUser`, localized button labels (`buttonLabelPt` / `buttonLabelEn`), and `groupMappings`.
+## Usage
 
----
+Set the provider environment variables:
 
-## Installation & Setup
-
-### 1. Configure Environment Variables
-
-```env
-OIDC_ISSUER_URL=https://id.yourdomain.com
-OIDC_CLIENT_ID=threestudio-cms
+```dotenv
+OIDC_ISSUER_URL=https://id.example.com
+OIDC_CLIENT_ID=payload-cms
 OIDC_CLIENT_SECRET=optional-client-secret-if-confidential
 OIDC_AUTO_CREATE_USER=false
 ```
 
-### 2. Register the Plugin
+Register `oidcPlugin` in `payload.config.ts`:
 
-```typescript
+```ts
 import { buildConfig } from "payload";
-import { oidcPlugin } from "./plugins/payload-plugin-oidc/src";
+import { oidcPlugin } from "@payload-kit/oidc";
 
 export default buildConfig({
-  // ...
   plugins: [
     oidcPlugin({
       enabled: Boolean(process.env.OIDC_ISSUER_URL && process.env.OIDC_CLIENT_ID),
@@ -51,7 +39,7 @@ export default buildConfig({
       adminGroup: "Administration",
       ui: {
         injection: "beforeLogin",
-        buttonLabel: { pt: "Login com SSO", en: "Login with SSO" },
+        buttonLabel: { pt: "Iniciar sessão com SSO", en: "Sign in with SSO" },
         providerIcon: "fingerprint",
       },
       roleMapping: {
@@ -67,59 +55,45 @@ export default buildConfig({
 });
 ```
 
-> **Note**: If `enabled: false` or `issuer` / `clientId` are omitted, the plugin leaves the Payload config untouched without registering SSO endpoints. When using `OidcLoginButtonServer` (`OIDC_LOGIN_BUTTON`) directly in `admin.components.beforeLogin`, the button automatically hides itself whenever the `/sso/authorize` endpoint is inactive or `sso-settings.enabled` is `false`.
+When `enabled` is `false`, or when `issuer` or `clientId` is omitted, the plugin returns the Payload config unchanged and registers no SSO endpoints.
 
----
+## Configuration options
 
-## Configuration Options (`OidcPluginOptions`)
+| Option                      | Type                    | Default                                    | Description                                                                                                                                                                                       |
+| :-------------------------- | :---------------------- | :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`                   | `boolean`               | `true`                                     | Enables or disables the plugin.                                                                                                                                                                   |
+| `issuer`                    | `string \| undefined`   | required                                   | Base URL of the OIDC provider (`/.well-known/openid-configuration`).                                                                                                                              |
+| `clientId`                  | `string \| undefined`   | required                                   | Registered OIDC client ID.                                                                                                                                                                        |
+| `clientSecret`              | `string`                | `undefined`                                | Client secret for confidential OIDC clients.                                                                                                                                                      |
+| `scopes`                    | `string[]`              | `["openid", "profile", "email", "groups"]` | OAuth2/OIDC scopes requested during authorization.                                                                                                                                                |
+| `redirectUri`               | `string`                | `${serverURL}/api/sso/callback`            | Callback URL registered with the identity provider.                                                                                                                                               |
+| `userCollectionSlug`        | `string`                | `"users"`                                  | Slug of the Payload auth collection.                                                                                                                                                              |
+| `autoCreateUser`            | `boolean`               | `false`                                    | Creates a Payload user record on first SSO login when `true`.                                                                                                                                     |
+| `allowedEmailDomains`       | `string[]`              | `undefined`                                | Restricts SSO login to the listed email domains.                                                                                                                                                  |
+| `enableAdminSettingsGlobal` | `boolean`               | `false`                                    | Registers an `sso-settings` global for runtime control of `enabled`, `autoCreateUser`, button labels, and `groupMappings`.                                                                        |
+| `adminGroup`                | `string`                | `"Administration"`                         | Admin navigation group for `sso-settings`.                                                                                                                                                        |
+| `settingsAccess`            | `{ read?, update? }`    | admin role check                           | Access control overrides for `sso-settings`.                                                                                                                                                      |
+| `ui`                        | `OidcUiOptions`         | `{ injection: "manual" }`                  | Login button placement (`manual`, `beforeLogin`, `afterLogin`), `buttonLabel`, `showDivider`, `dividerText`, `providerIcon` (`lock`, `user`, `key`, `shield`, `fingerprint`), and `CustomButton`. |
+| `roleMapping`               | `OidcRoleMappingConfig` | `undefined`                                | Maps claims (`claim`, supporting dot-notation like `realm_access.roles`) to `userField` via `map`, `defaultRole`, or a custom `resolveUserRoles` callback.                                        |
 
-| Option                      | Type                    | Default                                    | Description                                                                                                                                                                                  |
-| :-------------------------- | :---------------------- | :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`                   | `boolean`               | `true`                                     | Global toggle for the plugin.                                                                                                                                                                |
-| `issuer`                    | `string \| undefined`   | _Required_                                 | Base URL of the OIDC provider (`/.well-known/openid-configuration`).                                                                                                                         |
-| `clientId`                  | `string \| undefined`   | _Required_                                 | Registered OIDC client ID.                                                                                                                                                                   |
-| `clientSecret`              | `string`                | `undefined`                                | Optional client secret for confidential clients.                                                                                                                                             |
-| `scopes`                    | `string[]`              | `['openid', 'profile', 'email', 'groups']` | OAuth2/OIDC scopes requested during authorization.                                                                                                                                           |
-| `redirectUri`               | `string`                | `${serverURL}/api/sso/callback`            | Explicit callback URL registered with the IdP.                                                                                                                                               |
-| `userCollectionSlug`        | `string`                | `'users'`                                  | Slug of the auth collection in Payload CMS.                                                                                                                                                  |
-| `autoCreateUser`            | `boolean`               | `false`                                    | Whether first-time SSO users are auto-provisioned.                                                                                                                                           |
-| `allowedEmailDomains`       | `string[]`              | `undefined`                                | Optional allowlist of email domains.                                                                                                                                                         |
-| `enableAdminSettingsGlobal` | `boolean`               | `false`                                    | Registers and honors the `sso-settings` CMS Global at runtime.                                                                                                                               |
-| `adminGroup`                | `string`                | `'Administration'`                         | Admin navigation group for `sso-settings`.                                                                                                                                                   |
-| `ui`                        | `OidcUiOptions`         | `{ injection: 'manual' }`                  | Button injection mode (`manual`, `beforeLogin`, `afterLogin`), `buttonLabel`, `showDivider`, `dividerText`, `providerIcon` (`lock`, `user`, `key`, `shield`, `fingerprint`), `CustomButton`. |
-| `roleMapping`               | `OidcRoleMappingConfig` | `undefined`                                | Configures `claim`, `userField`, `defaultRole`, `map`, or custom `resolveUserRoles`.                                                                                                         |
+## Subpath exports and RSC boundary
 
----
+The package splits server config, RSC wrapper, and client button across three entry points to preserve the Next.js App Router boundary:
 
-## Security Architecture
+- `@payload-kit/oidc`: `oidcPlugin`, endpoint and component constants (`OIDC_LOGIN_BUTTON`, `OIDC_LOGIN_BUTTON_CLIENT`), crypto/token/discovery/role helpers, and TypeScript types.
+- `@payload-kit/oidc/rsc`: `OidcLoginButtonServer` (Server Component referenced by `OIDC_LOGIN_BUTTON`). Hides itself automatically when `/api/sso/authorize` is inactive or `sso-settings.enabled` is `false`.
+- `@payload-kit/oidc/client`: `OidcLoginButton` (`"use client"` component referenced by `OIDC_LOGIN_BUTTON_CLIENT`).
 
-### 1. Authorization Flow (`/api/sso/authorize`)
+## Auth flow and security behavior
 
-1. Checks runtime settings (`sso-settings.enabled`).
-2. Fetches and validates the OIDC discovery document (HTTPS required in production).
-3. Generates PKCE `code_verifier` / `code_challenge` (`S256`), HMAC-SHA256 signed `state`, and `nonce`.
-4. Stores `__sso_state`, `__sso_verifier`, `__sso_nonce`, and sanitized `__sso_return_to` in `HttpOnly`, `SameSite=Lax` cookies.
-5. Redirects to the IdP `authorization_endpoint`.
-
-### 2. Callback Verification (`/api/sso/callback`)
-
-1. Verifies incoming `state` against `__sso_state` and HMAC signature.
-2. Exchanges `code` + `code_verifier` at `token_endpoint` (RFC 6749 encoded `Basic` auth if `clientSecret` is provided).
-3. Verifies `id_token` signature against `jwks_uri` (`jose`), validating `iss`, `aud`, `exp`, `nbf`, and `nonce`.
-4. Fetches `userinfo_endpoint` (if configured) and verifies `userinfo.sub === id_token.sub`.
-5. Enforces `allowedEmailDomains` and requires `email_verified === true` before linking any existing local user by email.
-6. Resolves roles, updates/creates the user document, creates a Payload session via `addSessionToUser()`, executes `beforeLogin` / `afterLogin` hooks, and sets the Payload auth cookie.
-
-> **Note on Local TOTP**: Users authenticating through OIDC receive a Payload session directly after cryptographic verification by the Identity Provider, skipping Payload's local password form (if `payload-totp` is installed and enrolled or forced, Payload still enforces the TOTP verification/setup step on admin routes).
-
----
-
-## Testing
-
-```bash
-pnpm test
-```
+1. `GET /api/sso/authorize` checks runtime settings, fetches and caches OIDC discovery metadata (HTTPS required in production), generates PKCE (`S256`), HMAC-SHA256 signed `state`, and `nonce`, stores them in `HttpOnly`, `SameSite=Lax` cookies (`__sso_state`, `__sso_verifier`, `__sso_nonce`, `__sso_return_to`), and redirects to the provider.
+2. `GET /api/sso/callback` verifies `state` and its HMAC signature, exchanges `code` and `code_verifier` at `token_endpoint`, verifies the `id_token` signature against `jwks_uri` (`iss`, `aud`, `exp`, `nbf` with 60s skew, `nonce`), checks `userinfo.sub === id_token.sub` when `userinfo_endpoint` is present, enforces `allowedEmailDomains`, resolves roles, runs `beforeLogin` and `afterLogin` hooks, creates a Payload session with `addSessionToUser`, and sets the Payload auth cookie.
+3. Linking an incoming OIDC identity to an existing local user by email requires `claims.email_verified === true`.
+4. When `roleMapping.defaultRole` is omitted, unmapped new users are rejected instead of falling back to `"admin"`.
+5. The plugin adds `oidcSub`, `authProvider`, and `lastOidcLogin` to the auth collection with API write access disabled (`create: () => false`, `update: () => false`).
+6. Post-login `returnTo` paths are sanitized against origin parsing, and login error banners only accept codes in `KNOWN_SSO_ERROR_CODES`.
+7. Local TOTP plugins (such as `payload-totp`) continue to enforce their verification or setup step on admin routes after OIDC login.
 
 ## License
 
-MIT © ThreeStudio
+MIT

@@ -10,7 +10,7 @@ import {
 
 describe("validatePassword", () => {
   it("accepts a strong password meeting all policy rules", () => {
-    expect(validatePassword("ThreeStudio#2026")).toBe(true);
+    expect(validatePassword("PayloadKit#2026")).toBe(true);
   });
 
   it("rejects passwords shorter than the minimum length in pt and en", () => {
@@ -24,19 +24,19 @@ describe("validatePassword", () => {
   });
 
   it("rejects passwords without a lowercase letter", () => {
-    expect(validatePassword("THREESTUDIO#2026", { locale: "en" })).toContain("lowercase");
+    expect(validatePassword("PAYLOADKIT#2026", { locale: "en" })).toContain("lowercase");
   });
 
   it("rejects passwords without an uppercase letter", () => {
-    expect(validatePassword("threestudio#2026", { locale: "en" })).toContain("uppercase");
+    expect(validatePassword("payloadkit#2026", { locale: "en" })).toContain("uppercase");
   });
 
   it("rejects passwords without a digit", () => {
-    expect(validatePassword("ThreeStudio#Pass", { locale: "en" })).toContain("number");
+    expect(validatePassword("PayloadKit#Pass", { locale: "en" })).toContain("number");
   });
 
   it("rejects passwords without a special character", () => {
-    expect(validatePassword("ThreeStudio2026", { locale: "en" })).toContain("special");
+    expect(validatePassword("PayloadKit2026", { locale: "en" })).toContain("special");
   });
 });
 

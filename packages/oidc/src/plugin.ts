@@ -48,6 +48,14 @@ function getComponentPath(entry: CustomComponent): string | undefined {
   return typeof entry === "string" ? entry : entry.path;
 }
 
+async function prewarmDiscovery(issuer: string): Promise<void> {
+  try {
+    await getOidcDiscovery(issuer);
+  } catch {
+    // Pre-warming discovery document in background; non-fatal
+  }
+}
+
 /**
 Universal OpenID Connect (OIDC) & SSO Plugin for Payload CMS 3.
 
@@ -61,14 +69,6 @@ Provides:
 @param options - Plugin configuration options.
 @returns Configured Payload plugin function.
 */
-async function prewarmDiscovery(issuer: string): Promise<void> {
-  try {
-    await getOidcDiscovery(issuer);
-  } catch {
-    // Pre-warming discovery document in background; non-fatal
-  }
-}
-
 export function oidcPlugin<TRole = string>(options: OidcPluginOptions<TRole>): Plugin {
   return (incomingConfig: Config): Config => {
     // If explicitly disabled or not configured, return config untouched
@@ -108,11 +108,12 @@ export function oidcPlugin<TRole = string>(options: OidcPluginOptions<TRole>): P
     if (options.enableAdminSettingsGlobal) {
       config.globals = [
         ...(config.globals || []),
-        createSsoSettingsGlobal(
-          options.adminGroup,
-          options.roleMapping?.userField,
-          options.autoCreateUser ?? false,
-        ),
+        createSsoSettingsGlobal({
+          adminGroupName: options.adminGroup,
+          rolesField: options.roleMapping?.userField,
+          isAutoCreateUserDefault: options.autoCreateUser ?? false,
+          settingsAccess: options.settingsAccess,
+        }),
       ];
     }
 

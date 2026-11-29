@@ -10,6 +10,9 @@ import {
 import { isValidState } from "../lib/crypto";
 import type { OidcUserClaims } from "../types";
 
+/**
+Validated OAuth2/OIDC callback query parameters and temporary session cookie values.
+*/
 export interface CallbackRequestContext {
   code: string;
   codeVerifier: string;

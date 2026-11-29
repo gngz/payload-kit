@@ -1,8 +1,8 @@
 import type { Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { readSsoSettingsGlobal, resolveSsoRuntimeSettings } from "../lib/settings";
-import type { SanitizedOidcPluginOptions } from "../types";
+import { readSsoSettingsGlobal, resolveSsoRuntimeSettings } from "../src/lib/settings";
+import type { SanitizedOidcPluginOptions } from "../src/types";
 
 describe("OIDC Runtime Settings & Global Integration", () => {
   const baseOptions: SanitizedOidcPluginOptions = {

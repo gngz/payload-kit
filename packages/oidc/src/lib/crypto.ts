@@ -69,6 +69,8 @@ export function signState(state: string, secret: string): string {
   return `${state}.${hmac}`;
 }
 
+const HEX_SHA256_REGEX = /^[0-9a-f]{64}$/i;
+
 /**
 Verifies that a signed state string matches its HMAC-SHA256 signature.
 
@@ -87,7 +89,7 @@ export function isValidState(signedState: string, secret: string): boolean {
   }
 
   const [state, signature] = parts;
-  if (!state || !signature) {
+  if (!state || !signature || !HEX_SHA256_REGEX.test(signature)) {
     return false;
   }
 

@@ -86,4 +86,19 @@ describe("sanitizeData", () => {
     expect(sanitized.budget).toBeUndefined();
     expect(sanitized.clientNotes).toBeUndefined();
   });
+
+  it("should handle circular references without throwing and preserve shared objects", () => {
+    const shared = { label: "ok", password: "hidden" };
+    const circular: Record<string, unknown> = {
+      first: shared,
+      second: shared,
+    };
+    circular.self = circular;
+
+    const sanitized = sanitizeData(circular) as Record<string, unknown>;
+
+    expect(sanitized.first).toEqual({ label: "ok" });
+    expect(sanitized.second).toEqual({ label: "ok" });
+    expect(sanitized.self).toBe("[Circular]");
+  });
 });

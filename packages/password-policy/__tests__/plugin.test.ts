@@ -39,10 +39,10 @@ describe("passwordPolicyPlugin", () => {
     ).toThrow(ValidationError);
 
     const validResult = await hook!({
-      data: { password: "ThreeStudio#2026" },
+      data: { password: "PayloadKit#2026" },
       req: { locale: "pt" } as PayloadRequest,
     } as never);
-    expect(validResult).toEqual({ password: "ThreeStudio#2026" });
+    expect(validResult).toEqual({ password: "PayloadKit#2026" });
   });
 
   it("rejects common and personal-info based passwords through the hook", async () => {

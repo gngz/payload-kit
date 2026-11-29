@@ -35,6 +35,47 @@ export const DEFAULT_INTERNAL_FIELDS: readonly string[] = [
   "__v",
 ];
 
+function sanitizeValue(
+  value: unknown,
+  excludeSet: ReadonlySet<string>,
+  seen: WeakSet<object>,
+): unknown {
+  if (value === null || value === undefined) {
+    return value;
+  }
+
+  if (typeof value !== "object") {
+    return value;
+  }
+
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (seen.has(value)) {
+    return "[Circular]";
+  }
+
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => sanitizeValue(item, excludeSet, seen));
+    }
+
+    const output: Record<string, unknown> = {};
+    for (const [key, value_] of Object.entries(value as Record<string, unknown>)) {
+      if (excludeSet.has(key)) {
+        continue;
+      }
+      output[key] = sanitizeValue(value_, excludeSet, seen);
+    }
+
+    return output;
+  } finally {
+    seen.delete(value);
+  }
+}
+
 /**
 Deeply sanitizes a value by stripping out sensitive keys from objects and arrays.
 
@@ -46,32 +87,5 @@ export function sanitizeData(
   value?: unknown,
   excludedFields: readonly string[] | string[] = DEFAULT_SENSITIVE_FIELDS,
 ): unknown {
-  if (value === null || value === undefined) {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeData(item, excludedFields));
-  }
-
-  if (typeof value === "object") {
-    // Treat Date, RegExp, and other non-plain object primitives safely
-    if (value instanceof Date) {
-      return value.toISOString();
-    }
-
-    const output: Record<string, unknown> = {};
-    const excludeSet = new Set(excludedFields);
-
-    for (const [key, value_] of Object.entries(value as Record<string, unknown>)) {
-      if (excludeSet.has(key)) {
-        continue;
-      }
-      output[key] = sanitizeData(value_, excludedFields);
-    }
-
-    return output;
-  }
-
-  return value;
+  return sanitizeValue(value, new Set(excludedFields), new WeakSet<object>());
 }

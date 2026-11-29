@@ -8,11 +8,22 @@ export default defineConfig({
     globals: true,
     include: ["packages/**/__tests__/**/*.test.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**"],
+    typecheck: {
+      enabled: true,
+      tsconfig: "./tsconfig.json",
+      include: ["packages/**/__tests__/**/*.test-d.{ts,tsx}"],
+    },
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
       include: ["packages/*/src/**/*.{ts,tsx}"],
       exclude: ["**/__tests__/**", "**/*.d.ts"],
+      thresholds: {
+        statements: 85,
+        branches: 75,
+        functions: 85,
+        lines: 85,
+      },
     },
   },
 });

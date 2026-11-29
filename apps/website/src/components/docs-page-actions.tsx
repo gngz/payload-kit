@@ -13,7 +13,6 @@ type DocsPageActionsProps = {
   markdown: string;
   githubUrl: string;
   packageName?: string;
-  categoryLabel?: string;
 };
 
 export function DocsPageActions({
@@ -21,7 +20,6 @@ export function DocsPageActions({
   markdown,
   githubUrl,
   packageName,
-  categoryLabel,
 }: DocsPageActionsProps) {
   const [pm] = useSyncedPackageManager();
   const { copiedKey, copy } = useCopyFeedback<"md" | "pkg">();
@@ -32,13 +30,11 @@ export function DocsPageActions({
 
   return (
     <div className="pk-docs-actions not-prose">
-      {categoryLabel && <span className="pk-docs-category">{categoryLabel}</span>}
-
       {packageName && (
         <button
           type="button"
           onClick={() => copy(formatInstallCommand(pm, packageName), "pkg")}
-          className="pk-docs-action-btn font-mono"
+          className="pk-docs-action-btn font-mono text-[var(--color-ink)]"
           title={isPt ? `Copiar comando de instalação (${pm})` : `Copy install command (${pm})`}
         >
           {isCopiedPackage ? (

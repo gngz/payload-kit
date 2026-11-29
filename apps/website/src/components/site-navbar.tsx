@@ -195,23 +195,15 @@ function MobileMenuButton({
 
 function MobileNavDrawer({
   isPt,
-  locale,
-  locales,
   navLinks,
   themeLabel,
-  onLocaleChange,
   onClose,
 }: {
   isPt: boolean;
-  locale: string;
-  locales?: LocaleOption[];
   navLinks: NavLinkItem[];
   themeLabel: string;
-  onLocaleChange?: (next: string) => void;
   onClose: () => void;
 }) {
-  const isShowLocaleBar = Boolean(onLocaleChange && locales && locales.length > 1);
-
   return (
     <div className="pk-navbar-mobile md:hidden">
       <nav
@@ -232,19 +224,15 @@ function MobileNavDrawer({
       </nav>
 
       <div className="flex items-center justify-between pt-3 mt-3 border-t border-[var(--color-rule)]">
-        {isShowLocaleBar && locales && onLocaleChange ? (
-          <LanguageDropdown
-            locale={locale}
-            locales={locales}
-            onChange={(next) => {
-              onLocaleChange(next);
-              onClose();
-            }}
-            label={isPt ? "Escolher idioma" : "Choose language"}
-          />
-        ) : (
-          <span />
-        )}
+        <a
+          href="https://github.com/gngz/payload-kit"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="pk-nav-icon-btn"
+          aria-label="GitHub"
+        >
+          <GithubMark />
+        </a>
         <ThemeToggle label={themeLabel} />
       </div>
     </div>
@@ -380,15 +368,32 @@ function SiteNavbar({
       {!isDocs && mobileMenuOpen && (
         <MobileNavDrawer
           isPt={isPt}
-          locale={locale}
-          locales={locales}
           navLinks={navLinks}
           themeLabel={copy.themeAria}
-          onLocaleChange={onLocaleChange}
           onClose={() => setMobileMenuOpen(false)}
         />
       )}
     </header>
+  );
+}
+
+export function DocsMobileDrawerFooter() {
+  const { locale = "en" } = useI18n();
+  const copy = locale === "pt" ? NAV_COPY.pt : NAV_COPY.en;
+
+  return (
+    <div className="pk-docs-mobile-footer">
+      <a
+        href="https://github.com/gngz/payload-kit"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="pk-nav-icon-btn"
+        aria-label="GitHub"
+      >
+        <GithubMark />
+      </a>
+      <ThemeToggle label={copy.themeAria} />
+    </div>
   );
 }
 

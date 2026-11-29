@@ -1,4 +1,4 @@
-import type { Access } from "payload";
+import type { Access, PayloadRequest } from "payload";
 
 /**
 Supported audit action types.
@@ -164,8 +164,8 @@ export interface AuditPluginOptions {
   @example
   ```typescript
   collections: {
-    'print-orders': { trackDiff: true },
-    'filament-stock': { trackDiff: true },
+    orders: { trackDiff: true },
+    inventory: { trackDiff: true },
     'users': { excludeFields: ['password', 'totpSecret'] },
   }
   ```
@@ -208,17 +208,22 @@ export interface AuditPluginOptions {
   captureMetadata?: boolean;
 
   /**
-  Custom access control overrides for the audit logs collection.
+  Custom access control overrides for the audit logs collection and `/prune` endpoint.
   */
   access?: {
     /**
-    Access control for reading audit logs. Defaults to admin users only.
+    Access control for reading audit logs. Defaults to users with the `"admin"` role.
     */
     read?: Access;
     /**
     Access control for deleting audit logs. Defaults to `() => false` (immutable).
     */
     delete?: Access;
+    /**
+    Access control for the `POST /api/<collectionSlug>/prune` endpoint.
+    Defaults to users with the `"admin"` role.
+    */
+    prune?: (arguments_: { req: PayloadRequest }) => boolean | Promise<boolean>;
   };
 
   /**

@@ -1,8 +1,8 @@
 import type { Payload, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { getNestedProperty, resolveUserRoleData } from "../lib/role-resolver";
-import type { OidcUserClaims } from "../types";
+import { getNestedProperty, resolveUserRoleData } from "../src/lib/role-resolver";
+import type { OidcUserClaims } from "../src/types";
 
 describe("Universal Role Resolver", () => {
   const dummyPayload = {} as Payload;
