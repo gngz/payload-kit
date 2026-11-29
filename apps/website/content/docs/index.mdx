@@ -1,9 +1,9 @@
 ---
 title: Introduction
-description: Modular, type-safe ESM plugins for Payload CMS v3.
+description: Modular, type-safe ESM plugins for Payload CMS.
 ---
 
-`payload-kit` is a set of independent ESM plugins for Payload CMS v3 and Next.js App Router. Each package is published under `@payload-kit/*`, so you can install one plugin or the full stack.
+`payload-kit` is a set of independent ESM plugins for Payload CMS and Next.js App Router. Each package is published under `@payload-kit/*`, so you can install one plugin or the full stack.
 
 ## Security and access
 
@@ -42,4 +42,4 @@ description: Modular, type-safe ESM plugins for Payload CMS v3.
 
 ## Design principles
 
-Each package is ESM-only and tree-shakeable (`sideEffects` configured), with no coupling to the host app. Defaults fail closed: strict access rules, automatic secret redaction, verified-email OIDC linking, and offline password checks. Admin UI components (`@payload-kit/oidc`) follow Payload v3's `/rsc` and `/client` subpath split.
+Each package is ESM-only and tree-shakeable (`sideEffects` configured), with no coupling to the host app. Defaults fail closed: strict access rules, automatic secret redaction, verified-email OIDC linking, and offline password checks. Admin UI components (`@payload-kit/oidc`) follow Payload's `/rsc` and `/client` subpath split.

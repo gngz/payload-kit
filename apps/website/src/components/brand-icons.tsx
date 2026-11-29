@@ -96,13 +96,24 @@ export function BunIcon(properties: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function TypeScriptIcon(properties: SVGProps<SVGSVGElement>) {
+export function TypeScriptIcon({
+  monochrome = false,
+  ...properties
+}: SVGProps<SVGSVGElement> & { monochrome?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...properties}>
-      <rect width="24" height="24" rx="4" fill="currentColor" fillOpacity="0.14" />
+      <rect
+        x="2"
+        y="2"
+        width="20"
+        height="20"
+        rx="3.5"
+        fill={monochrome ? "currentColor" : "#3178C6"}
+        fillOpacity={monochrome ? 0.14 : undefined}
+      />
       <path
-        d="M5.5 10.2h6.8v1.6H9.8v6.7H7.9v-6.7H5.5v-1.6zm10.6-.1c1.3 0 2.3.5 2.9 1.3l-1.3 1c-.4-.5-.9-.8-1.6-.8-.7 0-1.2.3-1.2.8 0 .5.4.7 1.4 1l.7.2c1.5.4 2.3 1.1 2.3 2.4 0 1.6-1.3 2.6-3.2 2.6-1.6 0-2.8-.6-3.4-1.6l1.4-1c.4.6 1.1 1 2 1 .8 0 1.3-.3 1.3-.9 0-.5-.4-.8-1.4-1l-.7-.2c-1.4-.4-2.2-1.1-2.2-2.3 0-1.5 1.3-2.5 3-2.5z"
-        fill="currentColor"
+        d="M6.2 10.6h6.4v1.55h-2.35v6.35H8.5v-6.35H6.2V10.6Zm10.1-.1c1.25 0 2.2.48 2.75 1.25l-1.22.95c-.38-.48-.85-.75-1.5-.75-.65 0-1.1.28-1.1.75 0 .45.38.68 1.32.95l.65.18c1.42.38 2.18 1.05 2.18 2.28 0 1.52-1.22 2.48-3.02 2.48-1.52 0-2.65-.58-3.22-1.52l1.32-.95c.38.58 1.05.95 1.9.95.75 0 1.22-.28 1.22-.85 0-.48-.38-.75-1.32-.95l-.65-.18c-1.32-.38-2.08-1.05-2.08-2.18 0-1.42 1.22-2.38 2.85-2.38Z"
+        fill={monochrome ? "currentColor" : "#ffffff"}
       />
     </svg>
   );

@@ -1,7 +1,7 @@
 import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import type { ReactNode } from "react";
 
-import { DocsMobileDrawerFooter, DocsNavbar } from "@/components/site-navbar";
+import { DocsMobileDrawerFooter, DocsNavbar } from "@/components/docs-navbar";
 import { baseOptions } from "@/lib/layout.shared";
 import { source } from "@/lib/source";
 

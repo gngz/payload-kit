@@ -1,6 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -8,17 +5,9 @@ import { notFound } from "next/navigation";
 import { DocsPageActions } from "@/components/docs-page-actions";
 import { SiteFooter } from "@/components/site-footer";
 import { getPluginDocsMeta } from "@/lib/plugins";
+import { BASE_PATH, getOgImage } from "@/lib/site";
 import { source } from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
-
-async function readRawMarkdown(relativePath: string): Promise<string> {
-  try {
-    const filePath = path.join(process.cwd(), "content", "docs", relativePath);
-    return await readFile(filePath, "utf8");
-  } catch {
-    return "";
-  }
-}
 
 export default async function Page(properties: {
   params: Promise<{ lang: string; slug?: string[] }>;
@@ -28,7 +17,8 @@ export default async function Page(properties: {
   if (!page) notFound();
 
   const MDX = page.data.body;
-  const markdown = await readRawMarkdown(page.path);
+  const markdownPath = slug?.length ? `${slug.join("/")}.md` : "index.md";
+  const markdownUrl = `${BASE_PATH}/docs-md/${lang}/${markdownPath}`;
   const pluginSlug = slug?.[0] === "plugins" ? slug[1] : undefined;
   const meta = getPluginDocsMeta(pluginSlug, lang);
   const githubUrl = `https://github.com/gngz/payload-kit/blob/main/apps/website/content/docs/${page.path}`;
@@ -46,7 +36,7 @@ export default async function Page(properties: {
       <DocsDescription className="pk-docs-description">{page.data.description}</DocsDescription>
       <DocsPageActions
         locale={lang}
-        markdown={markdown}
+        markdownUrl={markdownUrl}
         githubUrl={githubUrl}
         packageName={meta?.pkg}
       />
@@ -68,23 +58,35 @@ export async function generateMetadata(properties: {
   const page = source.getPage(slug, lang);
   if (!page) notFound();
 
+  const isPt = lang === "pt";
   const slugPath = slug?.length ? `/${slug.join("/")}` : "";
+  const description = page.data.description;
 
   return {
     title: page.data.title,
-    description: page.data.description,
+    description,
     alternates: {
       canonical: `/${lang}/docs${slugPath}`,
       languages: {
         en: `/en/docs${slugPath}`,
         "pt-PT": `/pt/docs${slugPath}`,
+        "x-default": `/en/docs${slugPath}`,
       },
     },
     openGraph: {
       title: page.data.title,
-      description: page.data.description,
+      description,
       url: `/${lang}/docs${slugPath}`,
+      locale: isPt ? "pt_PT" : "en_US",
+      alternateLocale: isPt ? "en_US" : "pt_PT",
       type: "article",
+      images: [getOgImage(lang)],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: page.data.title,
+      description,
+      images: [getOgImage(lang).url],
     },
   };
 }

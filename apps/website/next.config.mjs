@@ -14,6 +14,9 @@ const config = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "fumadocs-ui", "fumadocs-core"],
+  },
 };
 
 export default withMDX(config);

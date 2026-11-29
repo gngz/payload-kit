@@ -13,8 +13,8 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { useState } from "react";
+import type { CSSProperties } from "react";
+import { Fragment, useState } from "react";
 
 import { BunIcon, NpmIcon, PnpmIcon, TypeScriptIcon, YarnIcon } from "@/components/brand-icons";
 import { TerminalCommand } from "@/components/package-install";
@@ -45,6 +45,40 @@ const ICONS: Record<PluginId, typeof KeyRound> = {
   "language-pt-pt": Globe,
 };
 
+export type HighlightToken = readonly [text: string, light: string, dark: string];
+export type HighlightLines = readonly (readonly HighlightToken[])[];
+
+function HighlightedBlock({ lines }: { lines: HighlightLines }) {
+  return (
+    <pre className="shiki shiki-themes vitesse-light vitesse-dark" tabIndex={0}>
+      <code>
+        {lines.map((tokens, lineIndex) => (
+          <Fragment key={lineIndex}>
+            <span className="line">
+              {tokens.length === 0 && lineIndex < lines.length - 1
+                ? null
+                : tokens.map(([text, light, dark], tokenIndex) => {
+                    const style: CSSProperties & {
+                      "--shiki-light"?: string;
+                      "--shiki-dark"?: string;
+                    } = {};
+                    if (light) style["--shiki-light"] = light;
+                    if (dark) style["--shiki-dark"] = dark;
+                    return (
+                      <span key={tokenIndex} style={style}>
+                        {text}
+                      </span>
+                    );
+                  })}
+            </span>
+            {lineIndex < lines.length - 1 ? "\n" : null}
+          </Fragment>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
 export interface StackCategory {
   id: string;
   label: string;
@@ -58,9 +92,9 @@ export interface StackPluginItem {
   pkg: string;
   docsHref: string;
   importRaw: string;
-  importHighlighted: ReactNode;
+  importHighlighted: HighlightLines;
   configRaw: string;
-  configHighlighted: ReactNode;
+  configHighlighted: HighlightLines;
 }
 
 function CopyButtonLabel({
@@ -332,11 +366,11 @@ function WorkbenchEditor({
   rawConfig: string;
   copiedTarget: CopyTarget | null;
   onCopy: (text: string, target: CopyTarget) => void;
-  baseImportHighlighted: ReactNode;
-  i18nBlockHighlighted: ReactNode;
-  configOpenHighlighted: ReactNode;
-  configOpenI18nHighlighted: ReactNode;
-  configCloseHighlighted: ReactNode;
+  baseImportHighlighted: HighlightLines;
+  i18nBlockHighlighted: HighlightLines;
+  configOpenHighlighted: HighlightLines;
+  configOpenI18nHighlighted: HighlightLines;
+  configCloseHighlighted: HighlightLines;
 }) {
   const t = isPt ? EDITOR_COPY.pt : EDITOR_COPY.en;
   const countLabel = activeItems.length === 1 ? t.singular : t.plural;
@@ -370,7 +404,7 @@ function WorkbenchEditor({
       <div className="pk-code-header">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-2">
-            <TypeScriptIcon className="size-4" style={{ color: "var(--color-accent)" }} />
+            <TypeScriptIcon className="size-4 shrink-0" />
             <span style={{ fontFamily: "var(--font-mono-face)", color: "var(--color-code-ink)" }}>
               payload.config.ts
             </span>
@@ -402,23 +436,31 @@ function WorkbenchEditor({
       </div>
 
       <div className="pk-shiki-stack pk-wb-code-scroll">
-        {hasPtPt && <div className="pk-shiki-line">{i18nBlockHighlighted}</div>}
-        <div className="pk-shiki-line">{baseImportHighlighted}</div>
+        {hasPtPt && (
+          <div className="pk-shiki-line">
+            <HighlightedBlock lines={i18nBlockHighlighted} />
+          </div>
+        )}
+        <div className="pk-shiki-line">
+          <HighlightedBlock lines={baseImportHighlighted} />
+        </div>
         {activeItems.map((item) => (
           <div key={`imp-${item.id}`} className="pk-shiki-line">
-            {item.importHighlighted}
+            <HighlightedBlock lines={item.importHighlighted} />
           </div>
         ))}
         <div className="h-4" aria-hidden="true" />
         <div className="pk-shiki-line">
-          {hasPtPt ? configOpenI18nHighlighted : configOpenHighlighted}
+          <HighlightedBlock lines={hasPtPt ? configOpenI18nHighlighted : configOpenHighlighted} />
         </div>
         {activeItems.map((item) => (
           <div key={`cfg-${item.id}`} className="pk-shiki-line">
-            {item.configHighlighted}
+            <HighlightedBlock lines={item.configHighlighted} />
           </div>
         ))}
-        <div className="pk-shiki-line">{configCloseHighlighted}</div>
+        <div className="pk-shiki-line">
+          <HighlightedBlock lines={configCloseHighlighted} />
+        </div>
       </div>
 
       {hasOidc && (
@@ -455,11 +497,11 @@ export function StackBuilder({
   categories: readonly StackCategory[];
   items: StackPluginItem[];
   locale?: string;
-  baseImportHighlighted: ReactNode;
-  configOpenHighlighted: ReactNode;
-  configOpenI18nHighlighted: ReactNode;
-  configCloseHighlighted: ReactNode;
-  i18nBlockHighlighted: ReactNode;
+  baseImportHighlighted: HighlightLines;
+  configOpenHighlighted: HighlightLines;
+  configOpenI18nHighlighted: HighlightLines;
+  configCloseHighlighted: HighlightLines;
+  i18nBlockHighlighted: HighlightLines;
 }) {
   const isPt = locale === "pt";
   const [manager, setManager] = useSyncedPackageManager();

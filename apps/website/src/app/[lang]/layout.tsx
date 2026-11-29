@@ -1,6 +1,7 @@
 import { I18nProvider } from "fumadocs-ui/contexts/i18n";
 import type { ReactNode } from "react";
 
+import { HtmlLangSync } from "@/components/html-lang-sync";
 import { i18n, i18nUI } from "@/lib/i18n";
 
 export function generateStaticParams() {
@@ -16,5 +17,10 @@ export default async function LangLayout({
 }) {
   const { lang } = await params;
 
-  return <I18nProvider {...i18nUI.provider(lang)}>{children}</I18nProvider>;
+  return (
+    <I18nProvider {...i18nUI.provider(lang)}>
+      <HtmlLangSync lang={lang} />
+      {children}
+    </I18nProvider>
+  );
 }

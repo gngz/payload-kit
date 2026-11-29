@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Package } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import {
   formatInstallCommand,
@@ -10,20 +11,40 @@ import {
 
 type DocsPageActionsProps = {
   locale: string;
-  markdown: string;
+  markdownUrl: string;
   githubUrl: string;
   packageName?: string;
 };
 
 export function DocsPageActions({
   locale,
-  markdown,
+  markdownUrl,
   githubUrl,
   packageName,
 }: DocsPageActionsProps) {
   const [pm] = useSyncedPackageManager();
   const { copiedKey, copy } = useCopyFeedback<"md" | "pkg">();
+  const markdownCacheReference = useRef<string | null>(null);
   const isPt = locale === "pt";
+
+  useEffect(() => {
+    markdownCacheReference.current = null;
+  }, [markdownUrl]);
+
+  async function handleCopyMarkdown() {
+    let text = markdownCacheReference.current;
+    if (text === null) {
+      try {
+        const response = await fetch(markdownUrl);
+        if (!response.ok) return;
+        text = await response.text();
+        markdownCacheReference.current = text;
+      } catch {
+        return;
+      }
+    }
+    await copy(text, "md");
+  }
 
   const isCopiedMd = copiedKey === "md";
   const isCopiedPackage = copiedKey === "pkg";
@@ -33,7 +54,9 @@ export function DocsPageActions({
       {packageName && (
         <button
           type="button"
-          onClick={() => copy(formatInstallCommand(pm, packageName), "pkg")}
+          onClick={() => {
+            void copy(formatInstallCommand(pm, packageName), "pkg");
+          }}
           className="pk-docs-action-btn font-mono text-[var(--color-ink)]"
           title={isPt ? `Copiar comando de instalação (${pm})` : `Copy install command (${pm})`}
         >
@@ -49,7 +72,13 @@ export function DocsPageActions({
       )}
 
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-        <button type="button" onClick={() => copy(markdown, "md")} className="pk-docs-action-btn">
+        <button
+          type="button"
+          onClick={() => {
+            void handleCopyMarkdown();
+          }}
+          className="pk-docs-action-btn"
+        >
           {isCopiedMd ? (
             <Check className="size-3.5 text-[var(--color-accent)]" aria-hidden="true" />
           ) : (

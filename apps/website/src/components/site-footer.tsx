@@ -63,8 +63,8 @@ export function SiteFooter({
             </div>
             <p className="max-w-md text-sm" style={{ color: "var(--color-muted)" }}>
               {isPt
-                ? "Plugins essenciais para Payload 3 em produção."
-                : "Essential plugins for production Payload 3 apps."}
+                ? "Plugins modulares e open-source para aplicações Payload em produção."
+                : "Modular, open-source plugins for production Payload apps."}
             </p>
           </div>
 

@@ -44,13 +44,7 @@ const CODE_COPY = {
 function TitleIcon({ title, icon }: { title: string; icon?: ReactNode | string }) {
   const lower = title.toLowerCase();
   if (lower.endsWith(".ts") || lower.endsWith(".tsx") || lower.endsWith(".mts")) {
-    return (
-      <TypeScriptIcon
-        className="size-4 shrink-0"
-        style={{ color: "var(--color-accent)" }}
-        aria-hidden="true"
-      />
-    );
+    return <TypeScriptIcon className="size-4 shrink-0" aria-hidden="true" />;
   }
 
   if (typeof icon === "string") {
