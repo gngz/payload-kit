@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
+import { cleanMdxForLlms } from "@/lib/llms";
 import { source } from "@/lib/source";
 
 export const dynamic = "force-static";
@@ -37,7 +38,10 @@ export async function GET(
   }
 
   try {
-    const markdown = await readFile(resolvedPath, "utf8");
+    const raw = await readFile(resolvedPath, "utf8");
+    const body = cleanMdxForLlms(raw);
+    const description = page.data.description ? `\n\n> ${page.data.description}` : "";
+    const markdown = `# ${page.data.title}${description}\n\n${body}\n`;
     return new Response(markdown, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",

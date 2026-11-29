@@ -36,3 +36,24 @@ export default buildConfig({
 - Palavras-passe comuns e leetspeak: deteção offline de variantes como `P@ssw0rd123!`.
 - Padrões fracos: rejeita caracteres repetidos (`aaaa`), sequências (`1234`, `wxyz`), sequências de teclado QWERTY/AZERTY e blocos repetidos (`Ab1!Ab1!Ab1!`).
 - Dados pessoais: rejeita palavras-passe com o nome, nome de utilizador ou parte local do email, ignorando domínios partilhados.
+
+## Opções
+
+| Opção                   | Tipo                               | Omissão                         | Função                                                                |
+| ----------------------- | ---------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| `enabled`               | `boolean`                          | `true`                          | Ativa ou desativa o plugin                                            |
+| `collections`           | `string[]`                         | Todas as coleções `auth`        | Slugs das coleções de autenticação alvo                               |
+| `minLength`             | `number`                           | `12`                            | Comprimento mínimo da palavra-passe                                   |
+| `maxLength`             | `number`                           | `128`                           | Comprimento máximo (previne DoS de hashing)                           |
+| `requireLowercase`      | `boolean`                          | `true`                          | Exige pelo menos uma letra minúscula                                  |
+| `requireUppercase`      | `boolean`                          | `true`                          | Exige pelo menos uma letra maiúscula                                  |
+| `requireNumber`         | `boolean`                          | `true`                          | Exige pelo menos um dígito                                            |
+| `requireSpecialChar`    | `boolean`                          | `true`                          | Exige pelo menos um carácter não alfanumérico                         |
+| `rejectCommonPasswords` | `boolean`                          | `true`                          | Rejeita palavras-passe comuns e variantes leetspeak                   |
+| `rejectWeakPatterns`    | `boolean`                          | `true`                          | Rejeita repetições, sequências, padrões de teclado e blocos repetidos |
+| `rejectPersonalInfo`    | `boolean`                          | `true`                          | Rejeita nome, nome de utilizador ou parte local do email              |
+| `personalInfoFields`    | `readonly string[]`                | `["email", "name", "username"]` | Campos do documento inspecionados pela regra de dados pessoais        |
+| `extraRules`            | `readonly PasswordRule[]`          | —                               | Regras personalizadas acrescentadas após as regras base               |
+| `passwordRules`         | `readonly PasswordRule[]`          | —                               | Conjunto completo que substitui as regras base e `extraRules`         |
+| `defaultLocale`         | `string`                           | `"pt"`                          | Idioma de recurso para mensagens de erro de validação                 |
+| `resolveLocale`         | `(req?: PayloadRequest) => string` | —                               | Função personalizada para resolver o idioma a partir do pedido        |

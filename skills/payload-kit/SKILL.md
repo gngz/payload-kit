@@ -40,7 +40,7 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 
 - 18 sensitive fields (`password`, `hash`, `salt`, `totpSecret`, `apiKey`, `token`, `secret`, `clientSecret`, `accessToken`, `refreshToken`, `idToken`, and Payload auth internals) are stripped automatically via `DEFAULT_SENSITIVE_FIELDS`. Add custom sensitive fields to `globalExcludeFields` or per-collection `excludeFields`.
 - Audit log deletion defaults to `() => false` (immutable). Prune old records through `retention` (Payload Jobs Queue task `pruneAuditLogs`) or `POST /api/<collectionSlug>/prune`.
-- If `globals` is omitted, all globals in the Payload config are audited automatically.
+- If `collections` or `globals` is omitted, all collections or globals in the Payload config are audited automatically.
 
 ### `@payload-kit/password-policy`
 

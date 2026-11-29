@@ -23,3 +23,11 @@ export default buildConfig({
   },
 });
 ```
+
+## Options
+
+| Option        | Type                                    | Default     | Purpose                                                                    |
+| ------------- | --------------------------------------- | ----------- | -------------------------------------------------------------------------- |
+| `enabled`     | `boolean`                               | `true`      | Enable or disable the plugin                                               |
+| `languageKey` | `"pt" \| "pt-PT" \| string`             | `"pt"`      | Target key in `i18n.supportedLanguages` (use `"pt-PT"` for side-by-side)   |
+| `overrides`   | `DeepPartial<DefaultTranslationObject>` | `undefined` | Partial dictionary overrides deep-merged into the European Portuguese pack |

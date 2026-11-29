@@ -5,7 +5,7 @@ description: Collection-level Row-Level Security combinators and field-level acc
 
 ## Collection access combinators
 
-`or(...)`, `and(...)`, and `not(...)` compose boolean capability checks with Payload CMS `Where` Row-Level Security filters:
+`or(...)` and `and(...)` compose boolean capability checks with Payload CMS `Where` Row-Level Security filters. `not(...)` inverts boolean access rules (it throws a `TypeError` if the wrapped rule returns a `Where` object):
 
 ```ts title="collections/orders.ts"
 import type { CollectionConfig } from "payload";
@@ -27,27 +27,30 @@ export const Orders: CollectionConfig = {
 
 ## Field-level guards
 
-Protect sensitive fields with `fieldRequireCapability`, `fieldRequireRole`, `fieldOr`, and `fieldAnd`:
+Protect sensitive fields with `requireFieldCapability`, `requireFieldRole`, `requireFieldAuth`, `readOnlyField`, `systemOnlyField`, `fieldOr`, `fieldAnd`, and `fieldNot`:
 
 ```ts title="collections/users.ts"
-import { fieldRequireCapability } from "@payload-kit/rbac";
+import { requireFieldCapability } from "@payload-kit/rbac";
 
 {
   name: "role",
   type: "select",
   access: {
-    update: fieldRequireCapability("users:manage-roles"),
+    update: requireFieldCapability("users:manage-roles"),
   },
 }
 ```
 
 ## Available guards
 
-| Guard                               | Scope               | Behavior                                                  |
-| ----------------------------------- | ------------------- | --------------------------------------------------------- |
-| `requireAuth()`                     | Collection / Global | Allows any authenticated user                             |
-| `requireCapability(cap)`            | Collection / Global | Checks resolved capability (with wildcards & inheritance) |
-| `requireRole(role)`                 | Collection / Global | Checks user role directly                                 |
-| `anyone` / `nobody`                 | Collection / Global | Declarative allow-all / deny-all                          |
-| `or(...)` / `and(...)` / `not(...)` | Collection / Global | Logical combinators that work with RLS filters            |
-| `fieldRequireCapability(cap)`       | Field               | Boolean field access guard                                |
+| Guard                                               | Scope               | Behavior                                                  |
+| --------------------------------------------------- | ------------------- | --------------------------------------------------------- |
+| `requireAuth()`                                     | Collection / Global | Allows any authenticated user                             |
+| `requireCapability(cap)`                            | Collection / Global | Checks resolved capability (with wildcards & inheritance) |
+| `requireRole(role)`                                 | Collection / Global | Checks user role directly                                 |
+| `anyone` / `nobody`                                 | Collection / Global | Declarative allow-all / deny-all                          |
+| `or(...)` / `and(...)`                              | Collection / Global | Logical combinators that preserve RLS `Where` filters     |
+| `not(rule)`                                         | Collection / Global | Inverts a boolean access rule (throws on `Where` objects) |
+| `requireFieldCapability(cap)` / `requireFieldRole`  | Field               | Boolean field access guards                               |
+| `readOnlyField()` / `systemOnlyField()`             | Field               | Presets for immutable or server-only fields               |
+| `fieldOr(...)` / `fieldAnd(...)` / `fieldNot(rule)` | Field               | Boolean combinators for field access                      |

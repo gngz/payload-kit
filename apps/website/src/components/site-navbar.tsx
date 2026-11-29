@@ -6,7 +6,13 @@ import { useTheme } from "fumadocs-ui/provider/base";
 import { Check, ChevronDown, Globe, Menu, Moon, PanelLeft, Search, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { PayloadKitLogo } from "@/components/brand-icons";
 
@@ -73,9 +79,17 @@ function LanguageDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const containerReference = useRef<HTMLDivElement>(null);
+  const triggerReference = useRef<HTMLButtonElement>(null);
+  const itemReferences = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (!open) return;
+
+    const activeIndex = Math.max(
+      0,
+      locales.findIndex((item) => item.locale === locale),
+    );
+    itemReferences.current[activeIndex]?.focus();
 
     function onPointerDown(event: PointerEvent) {
       if (
@@ -87,7 +101,9 @@ function LanguageDropdown({
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerReference.current?.focus();
     }
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -96,11 +112,40 @@ function LanguageDropdown({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, locale, locales]);
+
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = itemReferences.current.indexOf(
+      document.activeElement as HTMLButtonElement | null,
+    );
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault();
+        itemReferences.current[(currentIndex + 1) % locales.length]?.focus();
+        break;
+      }
+      case "ArrowUp": {
+        event.preventDefault();
+        itemReferences.current[(currentIndex - 1 + locales.length) % locales.length]?.focus();
+        break;
+      }
+      case "Home": {
+        event.preventDefault();
+        itemReferences.current[0]?.focus();
+        break;
+      }
+      case "End": {
+        event.preventDefault();
+        itemReferences.current[locales.length - 1]?.focus();
+        break;
+      }
+    }
+  };
 
   return (
     <div ref={containerReference} className="pk-lang-menu">
       <button
+        ref={triggerReference}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
@@ -117,17 +162,26 @@ function LanguageDropdown({
       </button>
 
       {open && (
-        <div role="menu" aria-label={label} className="pk-lang-popover">
-          {locales.map((item) => {
+        <div
+          role="menu"
+          aria-label={label}
+          className="pk-lang-popover"
+          onKeyDown={handleMenuKeyDown}
+        >
+          {locales.map((item, index) => {
             const isActive = item.locale === locale;
             return (
               <button
                 key={item.locale}
+                ref={(element) => {
+                  itemReferences.current[index] = element;
+                }}
                 type="button"
                 role="menuitemradio"
                 aria-checked={isActive}
                 onClick={() => {
                   setOpen(false);
+                  triggerReference.current?.focus();
                   if (!isActive) onChange(item.locale);
                 }}
                 className="pk-lang-option"

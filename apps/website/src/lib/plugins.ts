@@ -51,7 +51,7 @@ export const PLUGIN_SPECS: readonly PluginSpec[] = [
     summaryEn:
       "OpenID Connect Discovery, PKCE S256, JWKS verification, verified-email linking, role mapping, and an RSC-safe Admin login button.",
     summaryPt:
-      "OpenID Connect Discovery, PKCE S256, verificação JWKS, associação apenas com email verificado, mapeamento de perfis e botão de login Admin compatível com RSC.",
+      "OpenID Connect Discovery, PKCE S256, verificação JWKS, associação apenas com email verificado, mapeamento de perfis e botão de início de sessão Admin compatível com RSC.",
     slug: "plugins/oidc",
     importRaw: 'import { oidcPlugin } from "@payload-kit/oidc";',
     configRaw: `    oidcPlugin({
@@ -96,7 +96,7 @@ export const PLUGIN_SPECS: readonly PluginSpec[] = [
     summaryEn:
       "Read-only audit-logs collection recording create, update, delete, login, and logout events with field diffs, secret redaction, and scheduled pruning.",
     summaryPt:
-      "Coleção audit-logs só de leitura que regista criação, edição, eliminação, login e logout com diffs de campos, ocultação de segredos e limpeza agendada.",
+      "Coleção audit-logs só de leitura que regista criação, edição, eliminação, início e fim de sessão com diffs de campos, ocultação de segredos e limpeza agendada.",
     slug: "plugins/audit-logs",
     importRaw: 'import { auditPlugin } from "@payload-kit/audit-logs";',
     configRaw: `    auditPlugin({

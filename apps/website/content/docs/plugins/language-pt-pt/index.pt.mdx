@@ -23,3 +23,11 @@ export default buildConfig({
   },
 });
 ```
+
+## Opções
+
+| Opção         | Tipo                                    | Predefinição | Função                                                                                   |
+| ------------- | --------------------------------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean`                               | `true`       | Ativa ou desativa o plugin                                                               |
+| `languageKey` | `"pt" \| "pt-PT" \| string`             | `"pt"`       | Chave em `i18n.supportedLanguages` (usa `"pt-PT"` para manter PT-BR e PT-PT lado a lado) |
+| `overrides`   | `DeepPartial<DefaultTranslationObject>` | `undefined`  | Overrides parciais fundidos em profundidade no dicionário de Português Europeu           |

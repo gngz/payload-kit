@@ -13,19 +13,42 @@ description: Hardening guarantees and full OidcPluginOptions reference.
 
 ## Options reference (`OidcPluginOptions`)
 
-| Option                      | Type                    | Default                                    | Description                                     |
-| --------------------------- | ----------------------- | ------------------------------------------ | ----------------------------------------------- |
-| `enabled`                   | `boolean`               | `true`                                     | Global plugin toggle                            |
-| `issuer`                    | `string`                | Required                                   | OIDC provider base URL                          |
-| `clientId`                  | `string`                | Required                                   | Registered OIDC client ID                       |
-| `clientSecret`              | `string`                | `undefined`                                | Optional client secret for confidential clients |
-| `scopes`                    | `string[]`              | `["openid", "profile", "email", "groups"]` | OAuth2/OIDC scopes requested                    |
-| `redirectUri`               | `string`                | `${serverURL}/api/sso/callback`            | Callback URL registered with the IdP            |
-| `userCollectionSlug`        | `string`                | `"users"`                                  | Auth collection slug                            |
-| `autoCreateUser`            | `boolean`               | `false`                                    | Auto-provision first-time SSO users             |
-| `allowedEmailDomains`       | `string[]`              | `undefined`                                | Allowlist of authorized email domains           |
-| `enableAdminSettingsGlobal` | `boolean`               | `false`                                    | Registers the `sso-settings` global             |
-| `adminGroup`                | `string`                | `"Administration"`                         | Sidebar group for `sso-settings`                |
-| `settingsAccess`            | `{ read?, update? }`    | Admin role check                           | Access control overrides for `sso-settings`     |
-| `ui`                        | `OidcUiOptions`         | `{ injection: "manual" }`                  | Login button injection, labels, icon, styles    |
-| `roleMapping`               | `OidcRoleMappingConfig` | `undefined`                                | Claim path, user field, map, or custom resolver |
+| Option                      | Type                               | Default                                    | Description                                     |
+| --------------------------- | ---------------------------------- | ------------------------------------------ | ----------------------------------------------- |
+| `enabled`                   | `boolean`                          | `true`                                     | Global plugin toggle                            |
+| `issuer`                    | `string`                           | Required                                   | OIDC provider base URL                          |
+| `clientId`                  | `string`                           | Required                                   | Registered OIDC client ID                       |
+| `clientSecret`              | `string`                           | `undefined`                                | Optional client secret for confidential clients |
+| `scopes`                    | `string[]`                         | `["openid", "profile", "email", "groups"]` | OAuth2/OIDC scopes requested                    |
+| `redirectUri`               | `string`                           | `${serverURL}/api/sso/callback`            | Callback URL registered with the IdP            |
+| `userCollectionSlug`        | `string`                           | `"users"`                                  | Auth collection slug                            |
+| `autoCreateUser`            | `boolean`                          | `false`                                    | Auto-provision first-time SSO users             |
+| `allowedEmailDomains`       | `string[]`                         | `undefined`                                | Allowlist of authorized email domains           |
+| `enableAdminSettingsGlobal` | `boolean`                          | `false`                                    | Registers the `sso-settings` global             |
+| `adminGroup`                | `string \| Record<string, string>` | `"Administration"`                         | Sidebar group for `sso-settings`                |
+| `settingsAccess`            | `{ read?, update? }`               | Admin role check                           | Access control overrides for `sso-settings`     |
+| `ui`                        | `OidcUiOptions`                    | `{ injection: "manual" }`                  | Login button injection, labels, icon, styles    |
+| `roleMapping`               | `OidcRoleMappingConfig`            | `undefined`                                | Claim path, user field, map, or custom resolver |
+
+### UI options (`OidcUiOptions`)
+
+| Option         | Type                                                     | Default                                         |
+| -------------- | -------------------------------------------------------- | ----------------------------------------------- |
+| `injection`    | `"manual" \| "beforeLogin" \| "afterLogin"`              | `"manual"`                                      |
+| `buttonLabel`  | `string \| Record<string, string>`                       | `{ pt: "Login com SSO", en: "Login with SSO" }` |
+| `showDivider`  | `boolean`                                                | `true`                                          |
+| `dividerText`  | `string \| Record<string, string>`                       | `{ pt: "ou", en: "or" }`                        |
+| `providerIcon` | `"lock" \| "user" \| "key" \| "shield" \| "fingerprint"` | `"lock"`                                        |
+| `className`    | `string`                                                 | `undefined`                                     |
+| `style`        | `Record<string, string \| number>`                       | `undefined`                                     |
+| `CustomButton` | `string`                                                 | `undefined` (Payload import map path)           |
+
+### Role mapping (`OidcRoleMappingConfig`)
+
+| Option             | Type                                                                      | Default     | Description                                                         |
+| ------------------ | ------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------- |
+| `claim`            | `string`                                                                  | `"groups"`  | Claim path (supports dot-notation such as `"realm_access.roles"`)   |
+| `userField`        | `string`                                                                  | `"role"`    | Single value or array field on the user collection                  |
+| `defaultRole`      | `string`                                                                  | `undefined` | Fallback when no group matches; omitting rejects unmapped new users |
+| `map`              | `Record<string, string>`                                                  | `undefined` | Maps IdP group names to Payload roles                               |
+| `resolveUserRoles` | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined` | Custom resolver returning user fields to merge                      |

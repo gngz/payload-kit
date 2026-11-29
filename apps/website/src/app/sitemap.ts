@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         languages: {
           en: `${SITE_URL}/en`,
           "pt-PT": `${SITE_URL}/pt`,
+          "x-default": `${SITE_URL}/en`,
         },
       },
     });
@@ -32,6 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
           languages: {
             en: `${SITE_URL}/en${subPath}`,
             "pt-PT": `${SITE_URL}/pt${subPath}`,
+            "x-default": `${SITE_URL}/en${subPath}`,
           },
         },
       });

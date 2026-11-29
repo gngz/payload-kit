@@ -102,7 +102,7 @@ function stripFrontmatter(raw: string): string {
   return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "");
 }
 
-function cleanMdxForLlms(raw: string): string {
+export function cleanMdxForLlms(raw: string): string {
   let content = stripFrontmatter(raw);
 
   // Convert <PackageInstall packages="..." /> to a bash install block

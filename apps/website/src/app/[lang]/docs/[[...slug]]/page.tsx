@@ -29,7 +29,7 @@ export default async function Page(properties: {
       full={page.data.full}
       breadcrumb={{ includeSeparator: true }}
       tableOfContent={{ style: "clerk" }}
-      tableOfContentPopover={{ enabled: false }}
+      tableOfContentPopover={{ style: "clerk" }}
       footer={{ children: <SiteFooter locale={lang} variant="docs" /> }}
     >
       <DocsTitle className="pk-docs-title">{page.data.title}</DocsTitle>

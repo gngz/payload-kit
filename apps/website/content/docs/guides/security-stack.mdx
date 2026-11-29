@@ -31,6 +31,7 @@ export default buildConfig({
     passwordPolicyPlugin({
       collections: ["users"],
       minLength: 12,
+      defaultLocale: "en",
     }),
     rbacPlugin({
       roles: {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type CSSProperties, useId, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from "react";
 
 export interface CatalogCategory {
   id: string;
@@ -31,6 +31,7 @@ export function PackageCatalog({
   const isPt = locale === "pt";
   const baseId = useId();
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const tabReferences = useRef<Array<HTMLButtonElement | null>>([]);
 
   const pluginsByCategory = Map.groupBy(plugins, (plugin) => plugin.categoryId);
 
@@ -56,6 +57,40 @@ export function PackageCatalog({
     "--col-docs": `"${isPt ? "Documentação" : "Docs"}"`,
   } as CSSProperties;
 
+  const selectTab = (index: number) => {
+    const nextTab = tabs[index];
+    if (!nextTab) return;
+    setActiveCategory(nextTab.id);
+    const button = tabReferences.current[index];
+    button?.focus();
+    button?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    switch (event.key) {
+      case "ArrowRight": {
+        event.preventDefault();
+        selectTab((index + 1) % tabs.length);
+        break;
+      }
+      case "ArrowLeft": {
+        event.preventDefault();
+        selectTab((index - 1 + tabs.length) % tabs.length);
+        break;
+      }
+      case "Home": {
+        event.preventDefault();
+        selectTab(0);
+        break;
+      }
+      case "End": {
+        event.preventDefault();
+        selectTab(tabs.length - 1);
+        break;
+      }
+    }
+  };
+
   return (
     <div className="flex flex-col gap-8">
       {/* Single-row horizontal scrollable category tablist (WCAG 1.4.1 underline indicator) */}
@@ -64,16 +99,21 @@ export function PackageCatalog({
         role="tablist"
         aria-label={isPt ? "Filtrar por categoria" : "Filter by category"}
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const isSelected = activeCategory === tab.id;
           return (
             <button
               key={tab.id}
+              ref={(element) => {
+                tabReferences.current[index] = element;
+              }}
               id={`${baseId}-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={isSelected}
+              tabIndex={isSelected ? 0 : -1}
               className="pk-cat-tab"
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
               onClick={(event) => {
                 setActiveCategory(tab.id);
                 event.currentTarget.scrollIntoView({

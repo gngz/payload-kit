@@ -38,14 +38,25 @@ export default buildConfig({
 
 ## Resumo de opções
 
-| Opção                 | Tipo                                                            | Predefinição            | Descrição                                       |
-| --------------------- | --------------------------------------------------------------- | ----------------------- | ----------------------------------------------- |
-| `enabled`             | `boolean`                                                       | `true`                  | Ativa ou desativa o plugin                      |
-| `collectionSlug`      | `string`                                                        | `"audit-logs"`          | Slug da coleção gerada                          |
-| `usersCollectionSlug` | `string`                                                        | `"users"`               | Slug da coleção de autenticação ligada a `user` |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Coleções monitorizadas                          |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Globais monitorizadas                           |
-| `trackAuth`           | `boolean`                                                       | `true`                  | Regista inícios e fins de sessão                |
-| `captureMetadata`     | `boolean`                                                       | `true`                  | Captura IP do cliente e User-Agent              |
-| `access`              | `{ read?, delete?, prune? }`                                    | apenas admin / imutável | Controlo de acesso da coleção e de `/prune`     |
-| `retention`           | `AuditRetentionOptions`                                         | `undefined`             | Limites de retenção e limpeza via Jobs Queue    |
+| Opção                 | Tipo                                                            | Predefinição            | Descrição                                             |
+| --------------------- | --------------------------------------------------------------- | ----------------------- | ----------------------------------------------------- |
+| `enabled`             | `boolean`                                                       | `true`                  | Ativa ou desativa o plugin                            |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`          | Slug da coleção gerada                                |
+| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`             | Grupo da barra lateral no painel Admin do Payload     |
+| `usersCollectionSlug` | `string`                                                        | `"users"`               | Slug da coleção de autenticação ligada a `user`       |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Coleções monitorizadas                                |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Globais monitorizadas                                 |
+| `trackAuth`           | `boolean`                                                       | `true`                  | Regista inícios e fins de sessão                      |
+| `globalExcludeFields` | `string[]`                                                      | lista sensível base     | Campos extra ocultados em todas as coleções e globais |
+| `captureMetadata`     | `boolean`                                                       | `true`                  | Captura IP do cliente e User-Agent                    |
+| `access`              | `{ read?, delete?, prune? }`                                    | apenas admin / imutável | Controlo de acesso da coleção e de `/prune`           |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`             | Limites de retenção e limpeza via Jobs Queue          |
+
+### Opções por coleção ou global (`AuditCollectionOptions`)
+
+| Opção           | Tipo       | Predefinição | Descrição                                                |
+| --------------- | ---------- | ------------ | -------------------------------------------------------- |
+| `trackDiff`     | `boolean`  | `true`       | Calcula diffs campo a campo nas atualizações             |
+| `trackSnapshot` | `boolean`  | `false`      | Guarda um snapshot higienizado do documento no evento    |
+| `excludeFields` | `string[]` | `undefined`  | Campos adicionais ocultados nesta coleção ou global      |
+| `includeFields` | `string[]` | `undefined`  | Lista de permissão: apenas estes campos entram nos diffs |

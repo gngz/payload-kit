@@ -17,9 +17,9 @@ Working rules for **payload-kit** (`@payload-kit/*`): a `pnpm` monorepo of indep
 
 Treat `apps/website` (Next.js 16 + Fumadocs, static export deployed to Cloudflare Pages) as part of the deliverable. Ship plugin changes with matching docs and catalog updates in the same turn:
 
-- **API, option, export, or behavior change in `packages/*`**: update the matching EN (`.mdx`) and PT-PT (`.pt.mdx`) pages under `apps/website/content/docs/plugins/<slug>/`, `apps/website/src/app/[lang]/(home)/page.tsx` (`PLUGIN_SPECS` snippets and exports if affected), the package's `README.md`, and `skills/payload-kit/references/<slug>.md` (plus `skills/payload-kit/SKILL.md` if a gotcha or plugin list entry changes).
+- **API, option, export, or behavior change in `packages/*`**: update the matching EN (`.mdx`) and PT-PT (`.pt.mdx`) pages under `apps/website/content/docs/plugins/<slug>/`, `apps/website/src/lib/plugins.ts` (`PLUGIN_SPECS` snippets and exports if affected), the package's `README.md`, and `skills/payload-kit/references/<slug>.md` (plus `skills/payload-kit/SKILL.md` if a gotcha or plugin list entry changes).
 - **New plugin or new category**:
-  1. Register the category (if new) in `CATEGORIES` and the plugin in `PLUGIN_SPECS` inside `apps/website/src/app/[lang]/(home)/page.tsx` (powers both `StackBuilder` and `PackageCatalog`).
+  1. Register the category (if new) in `CATEGORIES` and the plugin in `PLUGIN_SPECS` inside `apps/website/src/lib/plugins.ts` (powers both `StackBuilder` and `PackageCatalog`).
   2. Create a per-plugin folder `apps/website/content/docs/plugins/<slug>/` with `meta.json`, `meta.pt.json`, `index.mdx`, `index.pt.mdx`, and any topic subpages, then wire it into `apps/website/content/docs/meta.json`, `meta.pt.json`, `index.mdx`, and `index.pt.mdx`.
   3. Add `skills/payload-kit/references/<slug>.md` and add the plugin row and gotchas to `skills/payload-kit/SKILL.md`.
 - **LLM documentation endpoints**: `pnpm docs:build` statically emits `/llms.txt` and `/llms-full.txt` from the English docs via `apps/website/src/lib/llms.ts` (live at `https://payload-kit.pages.dev/llms.txt` and `https://payload-kit.pages.dev/llms-full.txt`).

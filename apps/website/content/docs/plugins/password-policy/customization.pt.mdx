@@ -11,11 +11,28 @@ Usa `extraRules` para adicionar validações específicas do projeto após as re
 passwordPolicyPlugin({
   extraRules: [
     {
-      id: "no-company-name",
       check: (password) => !password.toLowerCase().includes("acme"),
       messages: {
         en: "Password cannot contain the company name.",
         pt: "A palavra-passe não pode conter o nome da empresa.",
+      },
+    },
+  ],
+});
+```
+
+## Substituir todo o conjunto de regras
+
+Passa `passwordRules` para substituir todas as regras integradas (e `extraRules`) por um array `PasswordRule[]` próprio:
+
+```ts title="payload.config.ts"
+passwordPolicyPlugin({
+  passwordRules: [
+    {
+      check: (password) => password.length >= 16,
+      messages: {
+        en: "Use a passphrase of at least 16 characters.",
+        pt: "Usa uma frase-passe com pelo menos 16 caracteres.",
       },
     },
   ],

@@ -64,3 +64,16 @@ export const rbac = createRbac({
 // Register in payload.config.ts via rbac.plugin()
 // Reuse rbac.requireCapability("reports:view") and rbac.hasCapability(user, "reports:export")
 ```
+
+## Plugin options (`RbacPluginOptions`)
+
+| Option               | Type                | Default   | Purpose                                                                |
+| -------------------- | ------------------- | --------- | ---------------------------------------------------------------------- |
+| `roles`              | `RolesConfig`       | —         | Map of role names to `{ label?, capabilities, inherits? }`             |
+| `capabilities`       | `readonly string[]` | —         | Optional exhaustive capability catalog for documentation/validation    |
+| `defaultRole`        | `string`            | —         | Default role assigned to new users when syncing the user roles field   |
+| `superAdminRole`     | `string \| null`    | `"admin"` | Role that bypasses all capability checks (`null` disables the bypass)  |
+| `anonymousRole`      | `string \| null`    | —         | Optional role used for unauthenticated visitors in role/cap checkers   |
+| `userCollectionSlug` | `string`            | `"users"` | Slug of the user collection targeted by `syncUserRolesField`           |
+| `rolesFieldName`     | `string`            | `"role"`  | Field name on the user document storing the role or roles array        |
+| `syncUserRolesField` | `boolean`           | `false`   | Automatically syncs select options on the user collection's role field |

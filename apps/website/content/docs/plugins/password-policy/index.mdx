@@ -36,3 +36,24 @@ export default buildConfig({
 - Common passwords and leetspeak: offline matching catches variants such as `P@ssw0rd123!`.
 - Weak patterns: rejects repeated characters (`aaaa`), sequences (`1234`, `wxyz`), QWERTY/AZERTY keyboard runs, and repeated blocks (`Ab1!Ab1!Ab1!`).
 - Personal info: rejects passwords containing the user's name, username, or email local part while ignoring shared email domains.
+
+## Options
+
+| Option                  | Type                               | Default                         | Purpose                                                          |
+| ----------------------- | ---------------------------------- | ------------------------------- | ---------------------------------------------------------------- |
+| `enabled`               | `boolean`                          | `true`                          | Enable or disable the plugin                                     |
+| `collections`           | `string[]`                         | All `auth` collections          | Target auth collection slugs                                     |
+| `minLength`             | `number`                           | `12`                            | Minimum password length                                          |
+| `maxLength`             | `number`                           | `128`                           | Maximum password length (prevents hashing DoS)                   |
+| `requireLowercase`      | `boolean`                          | `true`                          | Require at least one lowercase letter                            |
+| `requireUppercase`      | `boolean`                          | `true`                          | Require at least one uppercase letter                            |
+| `requireNumber`         | `boolean`                          | `true`                          | Require at least one digit                                       |
+| `requireSpecialChar`    | `boolean`                          | `true`                          | Require at least one non-alphanumeric character                  |
+| `rejectCommonPasswords` | `boolean`                          | `true`                          | Reject common passwords and leetspeak variants                   |
+| `rejectWeakPatterns`    | `boolean`                          | `true`                          | Reject repeats, sequences, keyboard runs, and repeated blocks    |
+| `rejectPersonalInfo`    | `boolean`                          | `true`                          | Reject user name, username, or email local part                  |
+| `personalInfoFields`    | `readonly string[]`                | `["email", "name", "username"]` | Document fields checked by the personal-info rule                |
+| `extraRules`            | `readonly PasswordRule[]`          | —                               | Custom rules appended after the built-in rules                   |
+| `passwordRules`         | `readonly PasswordRule[]`          | —                               | Full custom ruleset replacing built-in rule flags & `extraRules` |
+| `defaultLocale`         | `string`                           | `"pt"`                          | Fallback locale for validation error messages                    |
+| `resolveLocale`         | `(req?: PayloadRequest) => string` | —                               | Custom locale resolver from request headers or cookies           |

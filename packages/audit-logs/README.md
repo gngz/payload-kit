@@ -39,19 +39,19 @@ export default buildConfig({
 
 ## Configuration options
 
-| Option                | Type                                                            | Default                           | Description                                                                                               |
-| :-------------------- | :-------------------------------------------------------------- | :-------------------------------- | :-------------------------------------------------------------------------------------------------------- |
-| `enabled`             | `boolean`                                                       | `true`                            | Enables or disables the plugin. When `false`, returns the config unchanged.                               |
-| `collectionSlug`      | `string`                                                        | `"audit-logs"`                    | Slug for the generated audit collection.                                                                  |
-| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`                       | Sidebar group in the Payload Admin panel.                                                                 |
-| `usersCollectionSlug` | `string`                                                        | `"users"`                         | Slug of the auth collection used for actor relations and auth hooks.                                      |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all collections                   | Collections to monitor. Per-collection options support `trackDiff`, `trackSnapshot`, and `excludeFields`. |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all globals                       | Globals to monitor.                                                                                       |
-| `trackAuth`           | `boolean`                                                       | `true`                            | Records `login` and `logout` events on `usersCollectionSlug`.                                             |
-| `captureMetadata`     | `boolean`                                                       | `true`                            | Captures client IP and `User-Agent` headers from the request.                                             |
-| `globalExcludeFields` | `string[]`                                                      | built-in sensitive list           | Additional field names redacted across all monitored collections and globals.                             |
-| `access`              | `{ read?, delete?, prune? }`                                    | admin-only read, immutable writes | Overrides access control for reading logs, deleting logs, and calling `/prune`.                           |
-| `retention`           | `AuditRetentionOptions`                                         | `undefined`                       | Log retention limits and optional Payload Jobs Queue task.                                                |
+| Option                | Type                                                            | Default                           | Description                                                                                                                |
+| :-------------------- | :-------------------------------------------------------------- | :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                                                       | `true`                            | Enables or disables the plugin. When `false`, returns the config unchanged.                                                |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`                    | Slug for the generated audit collection.                                                                                   |
+| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`                       | Sidebar group in the Payload Admin panel.                                                                                  |
+| `usersCollectionSlug` | `string`                                                        | `"users"`                         | Slug of the auth collection used for actor relations and auth hooks.                                                       |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all collections                   | Collections to monitor. Per-collection options support `trackDiff`, `trackSnapshot`, `excludeFields`, and `includeFields`. |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all globals                       | Globals to monitor.                                                                                                        |
+| `trackAuth`           | `boolean`                                                       | `true`                            | Records `login` and `logout` events on `usersCollectionSlug`.                                                              |
+| `captureMetadata`     | `boolean`                                                       | `true`                            | Captures client IP and `User-Agent` headers from the request.                                                              |
+| `globalExcludeFields` | `string[]`                                                      | built-in sensitive list           | Additional field names redacted across all monitored collections and globals.                                              |
+| `access`              | `{ read?, delete?, prune? }`                                    | admin-only read, immutable writes | Overrides access control for reading logs, deleting logs, and calling `/prune`.                                            |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`                       | Log retention limits and optional Payload Jobs Queue task.                                                                 |
 
 ## Retention and pruning
 

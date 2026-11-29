@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PayloadKitLogo } from "@/components/brand-icons";
+import { BASE_PATH } from "@/lib/site";
 
 export function SiteFooter({
   locale,
@@ -35,7 +36,7 @@ export function SiteFooter({
           >
             npm
           </a>
-          <a href="/llms.txt" className="pk-footer-link">
+          <a href={`${BASE_PATH}/llms.txt`} className="pk-footer-link">
             llms.txt
           </a>
         </div>
@@ -90,7 +91,7 @@ export function SiteFooter({
                 </Link>
               </li>
               <li>
-                <a href="/llms.txt" className="pk-footer-link">
+                <a href={`${BASE_PATH}/llms.txt`} className="pk-footer-link">
                   llms.txt
                 </a>
               </li>

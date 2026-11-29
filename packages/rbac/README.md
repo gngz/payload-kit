@@ -1,6 +1,6 @@
 # @payload-kit/rbac
 
-Role-Based Access Control (RBAC) and capability engine for Payload CMS. Maps business roles to atomic capabilities with inheritance, domain wildcards (`orders:*`, `*`), collection and field access guards, and logical combinators (`and`, `or`, `not`) that preserve Payload `Where` query constraints.
+Role-Based Access Control (RBAC) and capability engine for Payload CMS. Maps business roles to atomic capabilities with inheritance, domain wildcards (`orders:*`, `*`), collection and field access guards, and logical combinators (`and`, `or`, `not`) where `and`/`or` preserve Payload `Where` query constraints.
 
 ## Installation
 
@@ -47,7 +47,7 @@ export default buildConfig({
 
 ### 2. Protect collections
 
-Combinators (`or`, `and`, `not`) merge boolean capability checks with Payload Row-Level Security (`Where`) filters:
+Combinators (`or`, `and`) merge boolean capability checks with Payload Row-Level Security (`Where`) filters (`not` inverts boolean rules and throws a `TypeError` on `Where` clauses):
 
 ```ts
 import type { CollectionConfig } from "payload";
@@ -157,6 +157,17 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 ```
 
 ## API reference
+
+### Plugin options (`RbacPluginOptions`)
+
+- `roles`: Map of role names to `{ label?, capabilities, inherits? }`.
+- `capabilities`: Optional exhaustive list of valid capabilities.
+- `defaultRole`: Default role assigned when syncing the user roles field.
+- `superAdminRole`: Role that bypasses all capability checks (default `"admin"`; set to `null` to disable).
+- `anonymousRole`: Optional role for unauthenticated visitors in role/capability checkers.
+- `userCollectionSlug`: User collection slug for `syncUserRolesField` (default `"users"`).
+- `rolesFieldName`: Field name storing the user role(s) (default `"role"`).
+- `syncUserRolesField`: Syncs select options on the user collection's role field (default `false`).
 
 ### Role and capability checkers
 

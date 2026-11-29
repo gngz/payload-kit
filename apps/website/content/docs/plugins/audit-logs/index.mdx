@@ -38,14 +38,25 @@ export default buildConfig({
 
 ## Options summary
 
-| Option                | Type                                                            | Default                | Description                                     |
-| --------------------- | --------------------------------------------------------------- | ---------------------- | ----------------------------------------------- |
-| `enabled`             | `boolean`                                                       | `true`                 | Toggle plugin execution                         |
-| `collectionSlug`      | `string`                                                        | `"audit-logs"`         | Slug for the generated collection               |
-| `usersCollectionSlug` | `string`                                                        | `"users"`              | Auth collection slug linked to the `user` field |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                    | Monitored collections                           |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                    | Monitored globals                               |
-| `trackAuth`           | `boolean`                                                       | `true`                 | Log logins and logouts                          |
-| `captureMetadata`     | `boolean`                                                       | `true`                 | Capture client IP and User-Agent                |
-| `access`              | `{ read?, delete?, prune? }`                                    | admin-only / immutable | Access overrides for collection and `/prune`    |
-| `retention`           | `AuditRetentionOptions`                                         | `undefined`            | Retention limits and Payload Jobs Queue pruning |
+| Option                | Type                                                            | Default                 | Description                                       |
+| --------------------- | --------------------------------------------------------------- | ----------------------- | ------------------------------------------------- |
+| `enabled`             | `boolean`                                                       | `true`                  | Toggle plugin execution                           |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`          | Slug for the generated collection                 |
+| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`             | Sidebar group in the Payload Admin panel          |
+| `usersCollectionSlug` | `string`                                                        | `"users"`               | Auth collection slug linked to the `user` field   |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                     | Monitored collections                             |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                     | Monitored globals                                 |
+| `trackAuth`           | `boolean`                                                       | `true`                  | Log logins and logouts                            |
+| `globalExcludeFields` | `string[]`                                                      | built-in sensitive list | Extra field names redacted across all collections |
+| `captureMetadata`     | `boolean`                                                       | `true`                  | Capture client IP and User-Agent                  |
+| `access`              | `{ read?, delete?, prune? }`                                    | admin-only / immutable  | Access overrides for collection and `/prune`      |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`             | Retention limits and Payload Jobs Queue pruning   |
+
+### Per-collection and per-global options (`AuditCollectionOptions`)
+
+| Option          | Type       | Default     | Description                                                |
+| --------------- | ---------- | ----------- | ---------------------------------------------------------- |
+| `trackDiff`     | `boolean`  | `true`      | Compute before/after field diffs on updates                |
+| `trackSnapshot` | `boolean`  | `false`     | Store a sanitized document snapshot on each logged event   |
+| `excludeFields` | `string[]` | `undefined` | Additional field names redacted for this collection/global |
+| `includeFields` | `string[]` | `undefined` | Allowlist: only listed fields are included in diffs        |

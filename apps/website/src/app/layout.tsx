@@ -67,16 +67,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body className="flex min-h-screen flex-col">
-        <RootProvider
-          search={{
-            options: {
-              type: "static",
-              api: `${BASE_PATH}/api/search`,
-            },
-          }}
-        >
-          {children}
-        </RootProvider>
+        <RootProvider search={{ enabled: false }}>{children}</RootProvider>
       </body>
     </html>
   );
