@@ -144,7 +144,7 @@ export const SSO_ERROR_MESSAGES: Record<string, { en: string; pt: string }> = {
     en: "Your account is temporarily locked. Please try again later.",
   },
   sso_authorize_failed: {
-    pt: "Não foi possível iniciar a sessão com o provedor SSO.",
+    pt: "Não foi possível iniciar a sessão com o fornecedor SSO.",
     en: "Could not initiate authentication with the SSO provider.",
   },
   sso_callback_failed: {
@@ -152,11 +152,11 @@ export const SSO_ERROR_MESSAGES: Record<string, { en: string; pt: string }> = {
     en: "Failed to process SSO sign-in.",
   },
   sso_provider_error: {
-    pt: "O provedor de identidade devolveu um erro durante a autenticação.",
+    pt: "O fornecedor de identidade devolveu um erro durante a autenticação.",
     en: "The identity provider returned an error during authentication.",
   },
   access_denied: {
-    pt: "Acesso recusado pelo provedor de identidade.",
+    pt: "Acesso recusado pelo fornecedor de identidade.",
     en: "Access was denied by the identity provider.",
   },
 };

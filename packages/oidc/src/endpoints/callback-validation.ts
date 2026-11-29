@@ -92,7 +92,15 @@ export function validateCallbackRequest(
     throw new CallbackValidationError("sso_invalid_nonce", "Missing OIDC nonce.");
   }
 
-  const returnTo = cookies.get(COOKIE_RETURN_TO_NAME) || "/admin";
+  const rawReturnTo = cookies.get(COOKIE_RETURN_TO_NAME);
+  let returnTo = "/admin";
+  if (rawReturnTo) {
+    try {
+      returnTo = decodeURIComponent(rawReturnTo);
+    } catch {
+      returnTo = "/admin";
+    }
+  }
 
   return {
     code,

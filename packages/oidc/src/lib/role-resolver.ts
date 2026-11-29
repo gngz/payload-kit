@@ -50,9 +50,17 @@ function resolveFallbackRoleValue<TRole>(
   existingFieldValue: unknown,
   defaultRole: TRole | undefined,
   isArrayField: boolean,
+  hasConfiguredMap: boolean,
 ): TRole | TRole[] | undefined {
   if (matchedRoles.length > 0 && matchedRoles[0] !== undefined) {
     return isArrayField ? [...matchedRoles] : matchedRoles[0];
+  }
+
+  // When an explicit group-to-role map is active and defaultRole is configured,
+  // downgrade existing users who were removed from all mapped IdP groups so
+  // revoked privileges are not retained indefinitely.
+  if (hasConfiguredMap && defaultRole !== undefined) {
+    return isArrayField ? [defaultRole] : defaultRole;
   }
 
   if (isArrayField) {
@@ -123,11 +131,13 @@ export async function resolveUserRoleData<TRole = string>(
   const existingFieldValue = existingUser ? existingUser[userField] : undefined;
   const isArrayField = Array.isArray(existingFieldValue) || userField.endsWith("s");
 
+  const hasConfiguredMap = Object.keys(mappingTable).length > 0;
   const resolvedValue = resolveFallbackRoleValue(
     matchedRoles,
     existingFieldValue,
     defaultRole,
     isArrayField,
+    hasConfiguredMap,
   );
 
   return resolvedValue === undefined ? undefined : { [userField]: resolvedValue };

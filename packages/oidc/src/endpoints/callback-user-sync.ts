@@ -1,6 +1,8 @@
+import { randomInt } from "node:crypto";
+
 import type { PayloadRequest, Where } from "payload";
 
-import { generateRandomString, hashIdentifierSuffix } from "../lib/crypto";
+import { hashIdentifierSuffix } from "../lib/crypto";
 import { resolveUserRoleData } from "../lib/role-resolver";
 import type { ResolvedSsoRuntimeSettings } from "../lib/settings";
 import type { OidcUserClaims } from "../types";
@@ -122,6 +124,46 @@ function resolveNewAccountEmail(claims: OidcUserClaims): string {
   return `${sanitizedSubLocalPart}-${hashIdentifierSuffix(claims.sub)}@sso.local`;
 }
 
+const LOWERCASE_CHARS = "abcdefghijkmnopqrstuvwxyz";
+const UPPERCASE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const DIGIT_CHARS = "23456789";
+const SPECIAL_CHARS = "!@#$%^&*_-+=";
+const ALL_PASSWORD_CHARS = `${LOWERCASE_CHARS}${UPPERCASE_CHARS}${DIGIT_CHARS}${SPECIAL_CHARS}`;
+
+function pickRandomChar(alphabet: string): string {
+  return alphabet[randomInt(0, alphabet.length)]!;
+}
+
+/**
+Generates a high-entropy random password for auto-provisioned OIDC users that
+always satisfies strict password policies (mixed character classes and no
+3-character repeats).
+*/
+function generateProvisionedPassword(length = 32): string {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const chars: string[] = [
+      pickRandomChar(LOWERCASE_CHARS),
+      pickRandomChar(UPPERCASE_CHARS),
+      pickRandomChar(DIGIT_CHARS),
+      pickRandomChar(SPECIAL_CHARS),
+    ];
+    while (chars.length < length) {
+      chars.push(pickRandomChar(ALL_PASSWORD_CHARS));
+    }
+    for (let index = chars.length - 1; index > 0; index--) {
+      const swapIndex = randomInt(0, index + 1);
+      const currentChar = chars[index]!;
+      chars[index] = chars[swapIndex]!;
+      chars[swapIndex] = currentChar;
+    }
+    const candidate = chars.join("");
+    if (!/(.)\1\1/.test(candidate)) {
+      return candidate;
+    }
+  }
+  return `${pickRandomChar(UPPERCASE_CHARS)}${pickRandomChar(LOWERCASE_CHARS)}${pickRandomChar(DIGIT_CHARS)}${pickRandomChar(SPECIAL_CHARS)}${Array.from({ length: length - 4 }, () => pickRandomChar(ALL_PASSWORD_CHARS)).join("")}`;
+}
+
 function resolveDisplayName(claims: OidcUserClaims): string {
   return (
     claims.name ||
@@ -219,18 +261,25 @@ export async function syncOrProvisionUser(parameters: {
     );
   }
 
+  const collectionAuth = request.payload.collections?.[collectionSlug]?.config?.auth;
+  const isLocalStrategyDisabled =
+    typeof collectionAuth === "object" && Boolean(collectionAuth.disableLocalStrategy);
+
   const created = await request.payload.create({
     collection: collectionSlug,
     data: {
       email: resolveNewAccountEmail(claims),
       name: resolveDisplayName(claims),
-      password: generateRandomString(32),
+      ...(!isLocalStrategyDisabled && { password: generateProvisionedPassword() }),
       oidcSub: claims.sub,
       authProvider: "oidc",
       lastOidcLogin: new Date().toISOString(),
       ...(claims.email_verified && { _verified: true }),
       ...roleData,
     } as never,
+    context: {
+      skipPasswordPolicy: true,
+    },
     depth: 0,
     req: request,
     overrideAccess: true,

@@ -153,6 +153,35 @@ describe("Universal Role Resolver", () => {
       expect(result).toEqual({ role: "existing-custom-role" });
     });
 
+    it("should downgrade existing user to defaultRole when map is configured and user is removed from all mapped groups", async () => {
+      const claims: OidcUserClaims = {
+        sub: "ex-admin",
+        groups: ["unmapped-group"],
+      };
+
+      const existingUser = {
+        id: "456",
+        role: "admin",
+      };
+
+      const result = await resolveUserRoleData({
+        claims,
+        existingUser,
+        roleMapping: {
+          claim: "groups",
+          userField: "role",
+          defaultRole: "viewer",
+          map: {
+            "sso-admins": "admin",
+          },
+        },
+        payload: dummyPayload,
+        req: dummyRequest,
+      });
+
+      expect(result).toEqual({ role: "viewer" });
+    });
+
     it("should support array role fields (e.g. roles: string[])", async () => {
       const claims: OidcUserClaims = {
         sub: "user-4",

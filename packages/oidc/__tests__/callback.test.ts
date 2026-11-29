@@ -2,7 +2,12 @@
 import type { PayloadRequest } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { COOKIE_NONCE_NAME, COOKIE_STATE_NAME, COOKIE_VERIFIER_NAME } from "../src/constants";
+import {
+  COOKIE_NONCE_NAME,
+  COOKIE_RETURN_TO_NAME,
+  COOKIE_STATE_NAME,
+  COOKIE_VERIFIER_NAME,
+} from "../src/constants";
 import { createCallbackHandler } from "../src/endpoints/callback";
 import { signState } from "../src/lib/crypto";
 import type * as TokenModule from "../src/lib/token";
@@ -602,5 +607,103 @@ describe("OIDC createCallbackHandler", () => {
         }),
       }),
     );
+  });
+
+  it("should decode percent-encoded returnTo cookie and generate a strong password on autoCreateUser", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "new-sub-999",
+      email: "newuser@example.com",
+      email_verified: true,
+      name: "New User",
+      groups: ["admins"],
+    });
+
+    const createdUser = {
+      id: "new-user-1",
+      email: "newuser@example.com",
+      oidcSub: "new-sub-999",
+      role: "admin",
+      sessions: [],
+    };
+    const createMock = vi.fn().mockResolvedValue(createdUser);
+    const updateOneMock = vi.fn().mockResolvedValue(createdUser);
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-return-to", secret);
+    const encodedReturnTo = encodeURIComponent("/admin/collections/posts?page=2");
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections: createAuthCollectionsMock(),
+        db: { updateOne: updateOneMock },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        create: createMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123; ${COOKIE_RETURN_TO_NAME}=${encodedReturnTo}`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/admin/collections/posts?page=2");
+
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(createMock.mock.calls[0][0].context).toEqual({ skipPasswordPolicy: true });
+    const provisionedPassword = createMock.mock.calls[0][0].data.password as string;
+    expect(provisionedPassword.length).toBe(32);
+    expect(/[a-z]/.test(provisionedPassword)).toBe(true);
+    expect(/[A-Z]/.test(provisionedPassword)).toBe(true);
+    expect(/\d/.test(provisionedPassword)).toBe(true);
+    expect(/[^A-Za-z0-9]/.test(provisionedPassword)).toBe(true);
+    expect(/(.)\1\1/.test(provisionedPassword)).toBe(false);
+  });
+
+  it("should omit password when auth.disableLocalStrategy is true on autoCreateUser", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "sso-only-sub",
+      email: "ssoonly@example.com",
+      email_verified: true,
+      groups: ["admins"],
+    });
+
+    const createdUser = {
+      id: "sso-only-user",
+      email: "ssoonly@example.com",
+      oidcSub: "sso-only-sub",
+      role: "admin",
+      sessions: [],
+    };
+    const createMock = vi.fn().mockResolvedValue(createdUser);
+    const collections = createAuthCollectionsMock();
+    (collections.users.config.auth as Record<string, unknown>).disableLocalStrategy = true;
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-sso-only", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections,
+        db: { updateOne: vi.fn().mockResolvedValue(createdUser) },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        create: createMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(createMock.mock.calls[0][0].data).not.toHaveProperty("password");
   });
 });
