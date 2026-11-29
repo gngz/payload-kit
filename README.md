@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Docs](https://img.shields.io/badge/Docs-payload--kit.pages.dev-0f172a)](https://payload-kit.pages.dev)
 
-Modular ESM plugins for [Payload CMS v3](https://payloadcms.com). Read the full documentation in English and European Portuguese at [payload-kit.pages.dev](https://payload-kit.pages.dev).
+Modular ESM plugins for [Payload CMS](https://payloadcms.com). Read the full documentation in English and European Portuguese at [payload-kit.pages.dev](https://payload-kit.pages.dev).
 
 ## Packages
 
@@ -58,6 +58,16 @@ export default buildConfig({
   ],
 });
 ```
+
+## AI coding agents
+
+Install the `payload-kit` Agent Skill for Claude Code, Cursor, Codex, Antigravity, Copilot, or Windsurf:
+
+```bash
+npx skills add gngz/payload-kit
+```
+
+The documentation site also serves machine-readable English docs at [payload-kit.pages.dev/llms.txt](https://payload-kit.pages.dev/llms.txt) and [payload-kit.pages.dev/llms-full.txt](https://payload-kit.pages.dev/llms-full.txt).
 
 ## Development
 

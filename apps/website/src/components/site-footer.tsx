@@ -35,6 +35,9 @@ export function SiteFooter({
           >
             npm
           </a>
+          <a href="/llms.txt" className="pk-footer-link">
+            llms.txt
+          </a>
         </div>
 
         <p className="m-0">
@@ -85,6 +88,11 @@ export function SiteFooter({
                 <Link href={`/${locale}/docs/guides/security-stack`} className="pk-footer-link">
                   {isPt ? "Stack de segurança" : "Security stack"}
                 </Link>
+              </li>
+              <li>
+                <a href="/llms.txt" className="pk-footer-link">
+                  llms.txt
+                </a>
               </li>
             </ul>
           </div>

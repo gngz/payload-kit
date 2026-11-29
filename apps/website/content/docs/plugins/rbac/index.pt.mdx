@@ -46,3 +46,21 @@ if (hasCapability(user, "orders:update") || hasRole(user, "admin")) {
   // Autorizado
 }
 ```
+
+## Instância tipada e isolada (`createRbac`)
+
+Usa `createRbac` quando queres guards e verificadores tipados e ligados diretamente aos teus perfis, sem depender do registo global:
+
+```ts title="lib/rbac.ts"
+import { createRbac } from "@payload-kit/rbac";
+
+export const rbac = createRbac({
+  roles: {
+    viewer: { capabilities: ["reports:view"] },
+    editor: { capabilities: ["reports:*"], inherits: ["viewer"] },
+  },
+});
+
+// Regista em payload.config.ts com rbac.plugin()
+// Reutiliza rbac.requireCapability("reports:view") e rbac.hasCapability(user, "reports:export")
+```

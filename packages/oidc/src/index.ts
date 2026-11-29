@@ -1,5 +1,5 @@
 /**
-Universal OpenID Connect (OIDC) & SSO Plugin for Payload CMS 3.
+Universal OpenID Connect (OIDC) & SSO Plugin for Payload CMS.
 
 @packageDocumentation
 */

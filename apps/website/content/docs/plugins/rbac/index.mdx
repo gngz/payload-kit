@@ -46,3 +46,21 @@ if (hasCapability(user, "orders:update") || hasRole(user, "admin")) {
   // Authorized
 }
 ```
+
+## Isolated typed instance (`createRbac`)
+
+Use `createRbac` when you want typed guards and checkers bound directly to your roles without relying on the global registry:
+
+```ts title="lib/rbac.ts"
+import { createRbac } from "@payload-kit/rbac";
+
+export const rbac = createRbac({
+  roles: {
+    viewer: { capabilities: ["reports:view"] },
+    editor: { capabilities: ["reports:*"], inherits: ["viewer"] },
+  },
+});
+
+// Register in payload.config.ts via rbac.plugin()
+// Reuse rbac.requireCapability("reports:view") and rbac.hasCapability(user, "reports:export")
+```

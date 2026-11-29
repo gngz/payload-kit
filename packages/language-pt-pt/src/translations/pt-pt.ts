@@ -2,7 +2,7 @@ import type { Language } from "@payloadcms/translations";
 import { pt as defaultPt } from "@payloadcms/translations/languages/pt";
 
 /**
-Complete European Portuguese (`pt-PT`) translation dictionary for Payload CMS v3.
+Complete European Portuguese (`pt-PT`) translation dictionary for Payload CMS.
 
 @remarks
 Built upon the base structure of `@payloadcms/translations/languages/pt` (Brazilian Portuguese),

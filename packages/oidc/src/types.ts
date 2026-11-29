@@ -248,7 +248,7 @@ export interface OidcUiOptions {
   style?: Record<string, string | number>;
 
   /**
-  Custom React component path for the Payload 3 importMap.
+  Custom React component path for the Payload importMap.
   When provided, overrides the default login button completely.
   */
   CustomButton?: string;

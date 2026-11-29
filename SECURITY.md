@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security fixes are provided for the latest minor release of each `@payload-kit/*` package targeting Payload CMS v3.
+Security fixes are provided for the latest minor release of each `@payload-kit/*` package targeting Payload CMS.
 
 ## Reporting a Vulnerability
 

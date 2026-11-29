@@ -1,5 +1,5 @@
 /**
-European Portuguese (pt-PT) language plugin for Payload CMS v3.
+European Portuguese (pt-PT) language plugin for Payload CMS.
 
 @packageDocumentation
 */

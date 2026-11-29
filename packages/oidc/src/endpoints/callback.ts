@@ -18,7 +18,7 @@ import {
 Creates the OAuth2 / OIDC callback endpoint handler.
 
 @param options - Configured OIDC plugin options.
-@returns PayloadHandler conforming to Payload CMS 3 endpoints.
+@returns PayloadHandler conforming to Payload CMS endpoints.
 */
 export function createCallbackHandler(options: SanitizedOidcPluginOptions): PayloadHandler {
   return async (request: PayloadRequest): Promise<Response> => {

@@ -57,7 +57,7 @@ async function prewarmDiscovery(issuer: string): Promise<void> {
 }
 
 /**
-Universal OpenID Connect (OIDC) & SSO Plugin for Payload CMS 3.
+Universal OpenID Connect (OIDC) & SSO Plugin for Payload CMS.
 
 Provides:
 - OIDC Discovery and authorization code flow with RFC 7636 PKCE and `nonce` verification.

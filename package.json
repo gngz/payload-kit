@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Production-ready plugin suite for Payload CMS v3 (RBAC, OIDC SSO, Audit Logs, Password Policy, PT-PT)",
+  "description": "Production-ready plugin suite for Payload CMS (RBAC, OIDC SSO, Audit Logs, Password Policy, PT-PT)",
   "repository": {
     "type": "git",
     "url": "https://github.com/gngz/payload-kit.git"

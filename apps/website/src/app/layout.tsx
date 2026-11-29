@@ -58,6 +58,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <link
+          rel="alternate"
+          type="text/plain"
+          href={`${BASE_PATH}/llms.txt`}
+          title="LLM Documentation"
+        />
+      </head>
       <body className="flex min-h-screen flex-col">
         <RootProvider
           search={{
