@@ -3,16 +3,23 @@ name: Release
 on:
   push:
     branches: [main]
+    paths:
+      - "packages/**"
+      - ".changeset/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
       id-token: write
     steps:
       - uses: actions/checkout@v7
@@ -23,18 +30,29 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.13.1
+          node-version: 26
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create Release Pull Request or Publish to npm
-        uses: changesets/action@v2.1.2
-        with:
-          publish-script: pnpm release
-          version-script: pnpm version-packages
-          pr-title: "chore(release): version packages"
-          commit-message: "chore(release): version packages"
+      - name: Build, publish to npm, and create GitHub releases
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BEFORE_TAGS="$(git tag --list | sort)"
+          pnpm release
+          AFTER_TAGS="$(git tag --list | sort)"
+          NEW_TAGS="$(comm -13 <(printf '%s\n' "$BEFORE_TAGS") <(printf '%s\n' "$AFTER_TAGS"))"
+
+          if [ -n "$NEW_TAGS" ]; then
+            while IFS= read -r tag; do
+              [ -z "$tag" ] && continue
+              git push origin "$tag"
+              if [[ "$tag" == *-* ]]; then
+                gh release create "$tag" --title "$tag" --generate-notes --prerelease
+              else
+                gh release create "$tag" --title "$tag" --generate-notes
+              fi
+            done <<< "$NEW_TAGS"
+          fi
