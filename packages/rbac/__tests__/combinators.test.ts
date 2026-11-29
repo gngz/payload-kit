@@ -180,4 +180,28 @@ describe("RBAC: Combinators & Access Guards", () => {
       expect(guardAll(createMockArguments({ role: "customer" }))).toBe(false);
     });
   });
+
+  describe("short-circuit evaluation", () => {
+    it("and() short-circuits on false so subsequent rules can safely assume req.user exists", async () => {
+      let wasSecondRuleCalled = false;
+      const rule = and(requireAuth(), ({ req: { user } }) => {
+        wasSecondRuleCalled = true;
+        return { owner: { equals: (user as { id: string }).id } };
+      });
+
+      expect(await rule(createMockArguments(null))).toBe(false);
+      expect(wasSecondRuleCalled).toBe(false);
+    });
+
+    it("or() short-circuits on true without calling expensive fallback rules", async () => {
+      let wasFallbackCalled = false;
+      const rule = or(requireRole("admin"), () => {
+        wasFallbackCalled = true;
+        return { owner: { equals: "user-1" } };
+      });
+
+      expect(await rule(createMockArguments({ role: "admin" }))).toBe(true);
+      expect(wasFallbackCalled).toBe(false);
+    });
+  });
 });

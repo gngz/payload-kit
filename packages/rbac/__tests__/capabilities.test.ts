@@ -84,8 +84,10 @@ describe("RBAC: Capabilities", () => {
       expect(capsA.has("b:read")).toBe(true);
     });
 
-    it("returns empty set for non-existent role", () => {
+    it("returns empty set for non-existent role or Object.prototype keys", () => {
       expect(resolveRoleCapabilities("nonexistent", rolesConfig).size).toBe(0);
+      expect(resolveRoleCapabilities("constructor", rolesConfig).size).toBe(0);
+      expect(resolveRoleCapabilities("toString", rolesConfig).size).toBe(0);
     });
   });
 

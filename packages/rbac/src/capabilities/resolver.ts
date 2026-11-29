@@ -31,6 +31,10 @@ export function resolveRoleCapabilities<
   }
   visitedRoles.add(role);
 
+  if (!Object.hasOwn(rolesConfig, role)) {
+    return result;
+  }
+
   const definition = rolesConfig[role];
   if (!definition) {
     return result;

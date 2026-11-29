@@ -30,16 +30,16 @@ export function or<TData = unknown>(...rules: readonly Access<TData>[]): Access<
       return false;
     }
 
-    const results = await Promise.all(rules.map(async (rule) => rule(arguments_)));
-
-    // 1. Any rule granting full access overrides all constraints
-    if (results.includes(true)) {
-      return true;
-    }
-
-    // 2. Collect valid Where constraints
     const whereClauses: Where[] = [];
-    for (const resultItem of results) {
+    for (const rule of rules) {
+      const resultItem = await rule(arguments_);
+
+      // 1. Any rule granting full access short-circuits and overrides all constraints
+      if (resultItem === true) {
+        return true;
+      }
+
+      // 2. Collect valid Where constraints
       if (typeof resultItem === "object" && resultItem !== null) {
         whereClauses.push(resultItem);
       }
@@ -92,16 +92,16 @@ export function and<TData = unknown>(...rules: readonly Access<TData>[]): Access
       return true;
     }
 
-    const results = await Promise.all(rules.map(async (rule) => rule(arguments_)));
-
-    // 1. Any rule denying access blocks everything
-    if (results.includes(false)) {
-      return false;
-    }
-
-    // 2. Collect valid Where constraints
     const whereClauses: Where[] = [];
-    for (const resultItem of results) {
+    for (const rule of rules) {
+      const resultItem = await rule(arguments_);
+
+      // 1. Any rule denying access short-circuits immediately
+      if (resultItem === false) {
+        return false;
+      }
+
+      // 2. Collect valid Where constraints
       if (typeof resultItem === "object" && resultItem !== null) {
         whereClauses.push(resultItem);
       }

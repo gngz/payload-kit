@@ -26,7 +26,7 @@ export function hasRoleAccess<TRole extends string>(
   roles: readonly TRole[],
   options?: RoleCheckOptions,
 ): boolean {
-  return Boolean(user) && hasAnyRole(user as UserLike, roles, options);
+  return hasAnyRole(user as UserLike | null | undefined, roles, options);
 }
 
 /**
@@ -37,16 +37,12 @@ export function hasCapabilityAccess<TCapability extends string, TRole extends st
   capability: TCapability | readonly TCapability[],
   options?: RequireCapabilityOptions<TRole, TCapability>,
 ): boolean {
-  if (!user) {
-    return false;
-  }
-
   if (Array.isArray(capability)) {
     const mode = options?.mode ?? "any";
     return mode === "all"
-      ? hasAllCapabilities(user as UserLike, capability, options)
-      : hasAnyCapability(user as UserLike, capability, options);
+      ? hasAllCapabilities(user as UserLike | null | undefined, capability, options)
+      : hasAnyCapability(user as UserLike | null | undefined, capability, options);
   }
 
-  return hasCapability(user as UserLike, capability as TCapability, options);
+  return hasCapability(user as UserLike | null | undefined, capability as TCapability, options);
 }

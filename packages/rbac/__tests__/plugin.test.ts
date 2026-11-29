@@ -176,5 +176,31 @@ describe("RBAC: Plugin & Factory", () => {
 
       expect(typeof rbac.plugin()).toBe("function");
     });
+
+    it("propagates anonymousRole to checkers and access guards in createRbac", () => {
+      const rbac = createRbac({
+        roles: {
+          public: { capabilities: ["catalog:read"] },
+          editor: { capabilities: ["orders:delete"] },
+          admin: { capabilities: ["*"] },
+        },
+        anonymousRole: "public",
+      });
+
+      expect(rbac.resolveRoles(null)).toEqual(["public"]);
+      expect(rbac.hasRole(null, "public")).toBe(true);
+      expect(rbac.hasCapability(null, "catalog:read")).toBe(true);
+      expect(rbac.hasCapability(null, "orders:delete")).toBe(false);
+      expect(rbac.resolveUserCapabilities(null)).toEqual(new Set(["catalog:read"]));
+
+      expect(rbac.requireRole("public")({ req: { user: null } } as never)).toBe(true);
+      expect(rbac.requireRole("admin")({ req: { user: null } } as never)).toBe(false);
+      expect(rbac.requireCapability("catalog:read")({ req: { user: null } } as never)).toBe(true);
+      expect(rbac.requireCapability("orders:delete")({ req: { user: null } } as never)).toBe(false);
+      expect(rbac.requireFieldRole("public")({ req: { user: null } } as never)).toBe(true);
+      expect(rbac.requireFieldCapability("catalog:read")({ req: { user: null } } as never)).toBe(
+        true,
+      );
+    });
   });
 });

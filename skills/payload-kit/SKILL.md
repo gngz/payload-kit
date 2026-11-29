@@ -34,7 +34,7 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 
 - `and()` and `or()` compose both boolean rules and Payload `Where` filters. `not()` accepts boolean rules only and throws a `TypeError` if the wrapped rule returns a `Where` object.
 - Prefer `createRbac(options)` when you want typed guards bound directly to your roles and capabilities without relying on the global registry.
-- `superAdminRole` defaults to `"admin"` and bypasses capability checks; set `superAdminRole: null` to disable the bypass. `anonymousRole` defaults to `"public"`.
+- `superAdminRole` defaults to `"admin"` and bypasses capability checks; set `superAdminRole: null` to disable the bypass. `anonymousRole` defaults to `undefined` (fail-closed for unauthenticated requests).
 
 ### `@payload-kit/audit-logs`
 

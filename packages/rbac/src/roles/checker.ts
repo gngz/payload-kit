@@ -32,22 +32,26 @@ export function resolveUserRoles(
     return anonymousRole ? [anonymousRole] : [];
   }
 
-  // Check array representation first (e.g., user.roles)
-  const candidateArray = Array.isArray(user.roles)
-    ? user.roles
-    : Array.isArray(user[fieldName])
-      ? (user[fieldName] as unknown[])
-      : undefined;
-
-  if (candidateArray) {
-    return candidateArray
+  // Always inspect the configured fieldName first to prevent shadowing by unrelated properties
+  const configuredValue = user[fieldName];
+  if (Array.isArray(configuredValue)) {
+    return configuredValue
       .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
       .map((role) => role.trim());
   }
 
-  // Check singular representation (e.g., user.role or user[fieldName])
-  const singular = user[fieldName] ?? user.role;
-  return typeof singular === "string" && singular.trim().length > 0 ? [singular.trim()] : [];
+  if (typeof configuredValue === "string" && configuredValue.trim().length > 0) {
+    return [configuredValue.trim()];
+  }
+
+  // Fallback to default Payload conventions when the configured field is absent
+  if (Array.isArray(user.roles)) {
+    return user.roles
+      .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
+      .map((role) => role.trim());
+  }
+
+  return typeof user.role === "string" && user.role.trim().length > 0 ? [user.role.trim()] : [];
 }
 
 /**

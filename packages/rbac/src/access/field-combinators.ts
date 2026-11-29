@@ -33,8 +33,12 @@ export function fieldOr<TData extends TypeWithID = TypeWithID, TSiblingData = un
       return false;
     }
 
-    const results = await Promise.all(rules.map(async (rule) => rule(arguments_)));
-    return results.includes(true);
+    for (const rule of rules) {
+      if (await rule(arguments_)) {
+        return true;
+      }
+    }
+    return false;
   };
 }
 
@@ -71,8 +75,12 @@ export function fieldAnd<TData extends TypeWithID = TypeWithID, TSiblingData = u
       return true;
     }
 
-    const results = await Promise.all(rules.map(async (rule) => rule(arguments_)));
-    return !results.includes(false);
+    for (const rule of rules) {
+      if (!(await rule(arguments_))) {
+        return false;
+      }
+    }
+    return true;
   };
 }
 

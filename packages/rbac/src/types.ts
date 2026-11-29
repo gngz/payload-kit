@@ -78,7 +78,7 @@ export interface CapabilityCheckOptions<
   /**
   Name of the role representing unauthenticated/anonymous visitors.
   If provided and user is null/undefined, resolves capabilities from this role.
-  @default 'public'
+  @default undefined
   */
   readonly anonymousRole?: TRole | null;
 
@@ -102,7 +102,7 @@ export interface RoleCheckOptions {
   /**
   Name of the role representing unauthenticated/anonymous visitors.
   If provided and user is null/undefined, resolveUserRoles returns this role.
-  @default 'public'
+  @default undefined
   */
   readonly anonymousRole?: string | null;
 }
@@ -139,7 +139,7 @@ export interface RbacPluginOptions<
   /**
   Role representing unauthenticated/anonymous public visitors.
   When user is null/undefined, this role's capabilities are granted.
-  @default 'public'
+  @default undefined
   */
   readonly anonymousRole?: NoInfer<TRole> | null;
 

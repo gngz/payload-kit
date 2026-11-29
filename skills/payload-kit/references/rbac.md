@@ -57,7 +57,7 @@ You can also call `rbacPlugin(options)` directly in `payload.config.ts` and impo
 | `capabilities`       | `readonly TCapability[]`          | `undefined` | Optional exhaustive list of valid capabilities                          |
 | `defaultRole`        | `TRole`                           | `undefined` | Default role applied when `syncUserRolesField: true`                    |
 | `superAdminRole`     | `TRole \| null`                   | `"admin"`   | Role that bypasses capability checks; set `null` to disable             |
-| `anonymousRole`      | `TRole \| null`                   | `"public"`  | Role used when `user` is `null` or `undefined`                          |
+| `anonymousRole`      | `TRole \| null`                   | `undefined` | Optional role used when `user` is `null` or `undefined` (fail-closed)   |
 | `userCollectionSlug` | `string`                          | `"users"`   | Target user collection for `syncUserRolesField`                         |
 | `rolesFieldName`     | `string`                          | `"role"`    | User field storing a single role string or an array of roles            |
 | `syncUserRolesField` | `boolean`                         | `false`     | Syncs the `select` field options on the user collection with `roles`    |

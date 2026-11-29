@@ -113,7 +113,10 @@ export function createRbac<TRole extends string = string, TCapability extends st
     options,
     plugin: () => rbacPlugin(options),
     resolveRoles: (user: UserLike | null | undefined) =>
-      resolveUserRoles(user, options.rolesFieldName),
+      resolveUserRoles(user, {
+        rolesFieldName: options.rolesFieldName,
+        anonymousRole: options.anonymousRole,
+      }),
     hasRole: (
       user: UserLike | null | undefined,
       role: TRole | (string & {}),
@@ -121,6 +124,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       hasRole(user, role, {
         rolesFieldName: options.rolesFieldName,
+        anonymousRole: options.anonymousRole,
         ...checkOptions,
       }),
     hasAnyRole: (
@@ -130,6 +134,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       hasAnyRole(user, roles, {
         rolesFieldName: options.rolesFieldName,
+        anonymousRole: options.anonymousRole,
         ...checkOptions,
       }),
     hasAllRoles: (
@@ -139,6 +144,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       hasAllRoles(user, roles, {
         rolesFieldName: options.rolesFieldName,
+        anonymousRole: options.anonymousRole,
         ...checkOptions,
       }),
     hasCapability: (
@@ -149,6 +155,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
       hasCapability(user, capability, {
         roles: options.roles,
         superAdminRole: options.superAdminRole,
+        anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
         ...checkOptions,
       }),
@@ -160,6 +167,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
       hasAnyCapability(user, capabilities, {
         roles: options.roles,
         superAdminRole: options.superAdminRole,
+        anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
         ...checkOptions,
       }),
@@ -171,6 +179,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
       hasAllCapabilities(user, capabilities, {
         roles: options.roles,
         superAdminRole: options.superAdminRole,
+        anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
         ...checkOptions,
       }),
@@ -181,6 +190,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       requireRole<TRole, TData>(role, {
         rolesFieldName: options.rolesFieldName,
+        anonymousRole: options.anonymousRole,
         ...checkOptions,
       }),
     requireCapability: <TData = unknown>(
@@ -192,6 +202,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
       requireCapability<TCapability, TRole, TData>(capability, {
         roles: options.roles,
         superAdminRole: options.superAdminRole,
+        anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
         ...guardOptions,
       }),
@@ -202,6 +213,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       requireFieldRole<TRole, TData, TSiblingData>(role, {
         rolesFieldName: options.rolesFieldName,
+        anonymousRole: options.anonymousRole,
         ...checkOptions,
       }),
     requireFieldCapability: <TData extends TypeWithID = TypeWithID, TSiblingData = unknown>(
@@ -213,6 +225,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
       requireFieldCapability<TCapability, TRole, TData, TSiblingData>(capability, {
         roles: options.roles,
         superAdminRole: options.superAdminRole,
+        anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
         ...guardOptions,
       }),
@@ -227,6 +240,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
     resolveUserCapabilities: (user: UserLike | null | undefined) =>
       resolveUserCapabilities(user, {
         roles: options.roles,
+        anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
       }),
   };

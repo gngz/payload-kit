@@ -87,4 +87,13 @@ describe("RBAC: Role Checkers", () => {
       expect(hasAllRoles(null, ["admin"])).toBe(false);
     });
   });
+
+  describe("role field precedence and prototype safety", () => {
+    it("prioritizes configured rolesFieldName over unrelated user.roles property", () => {
+      const user = { appRole: "viewer", roles: ["admin"] };
+      expect(resolveUserRoles(user, { rolesFieldName: "appRole" })).toEqual(["viewer"]);
+      expect(hasRole(user, "admin", { rolesFieldName: "appRole" })).toBe(false);
+      expect(hasRole(user, "viewer", { rolesFieldName: "appRole" })).toBe(true);
+    });
+  });
 });
