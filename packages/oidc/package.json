@@ -58,7 +58,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "jose": "^6.0.0"
+    "jose": "^6.2.18"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.0.0",
