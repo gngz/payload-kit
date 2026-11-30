@@ -331,7 +331,7 @@ importers:
         specifier: ^3.0.0
         version: 3.94.2(graphql@16.15.0)(supports-color@7.2.0)(typescript@6.0.3)
       zod:
-        specifier: ^4.0.0
+        specifier: ^4.6.7
         version: 4.6.7
 
   packages/language-pt-pt:
