@@ -67,14 +67,20 @@ export const rbac = createRbac({
 
 ## Plugin options (`RbacPluginOptions`)
 
-| Option                        | Type                | Default   | Purpose                                                                    |
-| ----------------------------- | ------------------- | --------- | -------------------------------------------------------------------------- |
-| `roles`                       | `RolesConfig`       | —         | Map of role names to `{ label?, capabilities, inherits? }`                 |
-| `capabilities`                | `readonly string[]` | —         | Optional exhaustive capability catalog for documentation/validation        |
-| `defaultRole`                 | `string`            | —         | Default role assigned to new users when syncing the user roles field       |
-| `superAdminRole`              | `string \| null`    | —         | Optional role that bypasses all capability checks (opt-in; e.g. `"admin"`) |
-| `allowDirectUserCapabilities` | `boolean`           | `false`   | Opt-in to also evaluate `user.capabilities` directly on user documents     |
-| `anonymousRole`               | `string \| null`    | —         | Optional role used for unauthenticated visitors in role/cap checkers       |
-| `userCollectionSlug`          | `string`            | `"users"` | Slug of the user collection targeted by `syncUserRolesField`               |
-| `rolesFieldName`              | `string`            | `"role"`  | Field name on the user document storing the role or roles array            |
-| `syncUserRolesField`          | `boolean`           | `false`   | Automatically syncs select options on the user collection's role field     |
+| Option                        | Type                | Default  | Purpose                                                                                                    |
+| ----------------------------- | ------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `roles`                       | `RolesConfig`       | —        | Map of role names to `{ label?, capabilities, inherits? }`                                                 |
+| `capabilities`                | `readonly string[]` | —        | Optional exhaustive capability catalog for documentation/validation                                        |
+| `defaultRole`                 | `string`            | —        | Default role applied by `createRoleField` / `rbac.roleField()`                                             |
+| `superAdminRole`              | `string \| null`    | —        | Optional role that bypasses all capability checks (opt-in; e.g. `"admin"`)                                 |
+| `allowDirectUserCapabilities` | `boolean`           | `false`  | Opt-in to also evaluate `user.capabilities` directly on user documents                                     |
+| `anonymousRole`               | `string \| null`    | —        | Optional role used for unauthenticated visitors in role/cap checkers                                       |
+| `userCollectionSlug`          | `string`            | —        | Optional user collection slug enforced during runtime `user.collection` validation (fails closed when set) |
+| `rolesFieldName`              | `string`            | `"role"` | Field name on the user document storing the role or roles array                                            |
+
+<Callout type="info">
+  Add the role field explicitly anywhere in your users collection (`fields`, `tabs`, `row`, or
+  `sidebar`) with `rbac.roleField(overrides?)` (or standalone `createRoleField(options,
+  overrides?)`) — it ships with `options`, `defaultValue`, and write-protected
+  `access.create`/`access.update` out of the box.
+</Callout>

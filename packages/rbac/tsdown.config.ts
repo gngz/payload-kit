@@ -7,4 +7,7 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
+  deps: {
+    alwaysBundle: [/^@payload-kit\/internal-utils/],
+  },
 });

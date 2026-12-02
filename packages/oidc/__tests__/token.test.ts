@@ -335,6 +335,24 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
       ).rejects.toMatchObject({ code: "sso_invalid_nonce" });
     });
 
+    it("should reject an id_token missing the required exp claim (SEC-07)", async () => {
+      const tokenWithoutExp = await new SignJWT({ sub: "user-no-exp" })
+        .setProtectedHeader({ alg: "RS256", kid: "test-key-1" })
+        .setIssuer(issuer)
+        .setAudience(clientId)
+        .setIssuedAt()
+        .sign(privateKey);
+
+      await expect(
+        verifyIdToken({
+          idToken: tokenWithoutExp,
+          jwksUri,
+          expectedIssuer: issuer,
+          clientId,
+        }),
+      ).rejects.toMatchObject({ code: "sso_invalid_token" });
+    });
+
     it("should reject if sub is missing from claims", async () => {
       const idToken = await signTestIdToken({ email: "no-sub@example.com" });
 

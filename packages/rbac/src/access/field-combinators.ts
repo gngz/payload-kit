@@ -34,7 +34,7 @@ export function fieldOr<TData extends TypeWithID = TypeWithID, TSiblingData = un
     }
 
     for (const rule of rules) {
-      if (await rule(arguments_)) {
+      if ((await rule(arguments_)) === true) {
         return true;
       }
     }
@@ -76,7 +76,7 @@ export function fieldAnd<TData extends TypeWithID = TypeWithID, TSiblingData = u
     }
 
     for (const rule of rules) {
-      if (!(await rule(arguments_))) {
+      if ((await rule(arguments_)) !== true) {
         return false;
       }
     }
@@ -106,6 +106,11 @@ export function fieldNot<TData extends TypeWithID = TypeWithID, TSiblingData = u
 ): FieldAccess<TData, TSiblingData> {
   return async (arguments_: FieldAccessArgs<TData, TSiblingData>) => {
     const isResult = await rule(arguments_);
+    if (typeof isResult !== "boolean") {
+      throw new TypeError(
+        "[RBAC] fieldNot() combinator requires a boolean-returning FieldAccess rule.",
+      );
+    }
     return !isResult;
   };
 }

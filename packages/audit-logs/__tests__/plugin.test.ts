@@ -451,5 +451,269 @@ describe("payload-plugin-audit-logs", () => {
       const malformedResponse = (await pruneEndpoint.handler(malformedJsonRequest)) as Response;
       expect(malformedResponse.status).toBe(400);
     });
+
+    it("omits audit-logs.user relationship when actor belongs to another auth collection (SEC-05)", async () => {
+      const plugin = auditPlugin({
+        collections: {
+          orders: {},
+        },
+        globals: {
+          "site-settings": {},
+        },
+        usersCollectionSlug: "users",
+      });
+
+      const baseConfig = {
+        collections: [
+          { slug: "users", fields: [] },
+          { slug: "orders", fields: [] },
+        ],
+        globals: [{ slug: "site-settings", fields: [] }],
+      } as unknown as Config;
+
+      const config = await plugin(baseConfig);
+      const ordersCol = config.collections?.find((c) => c.slug === "orders");
+      const globalCol = config.globals?.find((g) => g.slug === "site-settings");
+
+      const afterChange = ordersCol?.hooks?.afterChange?.[0];
+      const afterDelete = ordersCol?.hooks?.afterDelete?.[0];
+      const globalAfterChange = globalCol?.hooks?.afterChange?.[0];
+
+      const createMock = vi.fn().mockResolvedValue({});
+      const customerRequest = {
+        user: { id: 1, email: "customer@example.com", collection: "customers" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await afterChange?.({
+        doc: { id: "ord-1", status: "paid" },
+        previousDoc: { id: "ord-1", status: "pending" },
+        operation: "update",
+        req: customerRequest,
+        context: {},
+      } as never);
+
+      await afterDelete?.({
+        doc: { id: "ord-1", status: "paid" },
+        id: "ord-1",
+        req: customerRequest,
+        context: {},
+      } as never);
+
+      await globalAfterChange?.({
+        doc: { maintenanceMode: true },
+        previousDoc: { maintenanceMode: false },
+        req: customerRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(3);
+      for (const call of createMock.mock.calls) {
+        expect(call[0].data.user).toBeUndefined();
+        expect(call[0].data.userEmail).toBe("customer@example.com");
+      }
+
+      // Matching usersCollectionSlug still links the relationship
+      createMock.mockClear();
+      const adminRequest = {
+        user: { id: 1, email: "admin@example.com", collection: "users" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await afterChange?.({
+        doc: { id: "ord-2", status: "shipped" },
+        previousDoc: { id: "ord-2", status: "paid" },
+        operation: "update",
+        req: adminRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock.mock.calls[0]?.[0].data.user).toBe(1);
+      expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("admin@example.com");
+
+      // Missing user.collection fails closed on the relationship link while keeping userEmail
+      createMock.mockClear();
+      const missingCollectionRequest = {
+        user: { id: 1, email: "untyped@example.com" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await afterChange?.({
+        doc: { id: "ord-3", status: "delivered" },
+        previousDoc: { id: "ord-3", status: "shipped" },
+        operation: "update",
+        req: missingCollectionRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock.mock.calls[0]?.[0].data.user).toBeUndefined();
+      expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("untyped@example.com");
+    });
+
+    it("enforces includeFields allowlist on create, delete, and global snapshots (SEC-12)", async () => {
+      const plugin = auditPlugin({
+        collections: {
+          customers: { includeFields: ["status", "plan"] },
+        },
+        globals: {
+          "billing-config": { includeFields: ["currency"], trackSnapshot: true },
+        },
+      });
+
+      const config = await plugin({
+        collections: [{ slug: "customers", fields: [] }],
+        globals: [{ slug: "billing-config", fields: [] }],
+      } as unknown as Config);
+
+      const customersCol = config.collections?.find((c) => c.slug === "customers");
+      const billingGlobal = config.globals?.find((g) => g.slug === "billing-config");
+      const createMock = vi.fn().mockResolvedValue({});
+      const req = {
+        user: { id: "admin-1", email: "admin@example.com", collection: "users" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await customersCol?.hooks?.afterChange?.[0]?.({
+        doc: { id: "c-1", status: "active", plan: "pro", nif: "123456789", iban: "PT500000" },
+        operation: "create",
+        req,
+        context: {},
+      } as never);
+
+      await customersCol?.hooks?.afterDelete?.[0]?.({
+        doc: { id: "c-1", status: "active", plan: "pro", nif: "123456789", iban: "PT500000" },
+        id: "c-1",
+        req,
+        context: {},
+      } as never);
+
+      await billingGlobal?.hooks?.afterChange?.[0]?.({
+        doc: { currency: "EUR", taxId: "PT999999999" },
+        previousDoc: { currency: "USD", taxId: "PT999999999" },
+        req,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(3);
+      expect(createMock.mock.calls[0]?.[0].data.snapshot).toEqual({
+        status: "active",
+        plan: "pro",
+      });
+      expect(createMock.mock.calls[1]?.[0].data.snapshot).toEqual({
+        status: "active",
+        plan: "pro",
+      });
+      expect(createMock.mock.calls[2]?.[0].data.snapshot).toEqual({
+        currency: "EUR",
+      });
+    });
+
+    it("records redacted audit entry when only sensitive fields change (SEC-22)", async () => {
+      const plugin = auditPlugin({
+        collections: {
+          users: {},
+        },
+      });
+
+      const config = await plugin({
+        collections: [{ slug: "users", fields: [] }],
+      } as unknown as Config);
+
+      const usersCol = config.collections?.find((c) => c.slug === "users");
+      const createMock = vi.fn().mockResolvedValue({});
+      const req = {
+        user: { id: "user-1", email: "user@example.com", collection: "users" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await usersCol?.hooks?.afterChange?.[0]?.({
+        doc: { id: "user-1", email: "user@example.com", hash: "new-secret-hash" },
+        previousDoc: { id: "user-1", email: "user@example.com", hash: "old-secret-hash" },
+        operation: "update",
+        req,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock.mock.calls[0]?.[0].data.changes).toEqual({
+        hash: { before: "[REDACTED]", after: "[REDACTED]" },
+      });
+      expect(JSON.stringify(createMock.mock.calls[0]?.[0].data)).not.toContain("secret-hash");
+    });
+
+    it("preserves numeric ID 0 and enforces usersCollectionSlug on afterLogin and afterLogout", async () => {
+      const plugin = auditPlugin({
+        trackAuth: true,
+        usersCollectionSlug: "users",
+      });
+
+      const config = await plugin({
+        collections: [{ slug: "users", auth: true, fields: [] }],
+      } as unknown as Config);
+
+      const usersCol = config.collections?.find((c) => c.slug === "users");
+      const afterLogin = usersCol?.hooks?.afterLogin?.[0];
+      const afterLogout = usersCol?.hooks?.afterLogout?.[0];
+
+      const createMock = vi.fn().mockResolvedValue({});
+      const baseReq = {
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      };
+
+      // Numeric ID 0 on matching collection preserves numeric relationship ID and stringified documentId
+      const zeroUser = { id: 0, email: "root@example.com", collection: "users" };
+      await afterLogin?.({
+        user: zeroUser,
+        req: baseReq as unknown as PayloadRequest,
+        context: {},
+      } as never);
+      await afterLogout?.({
+        req: { ...baseReq, user: zeroUser } as unknown as PayloadRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(2);
+      expect(createMock.mock.calls[0]?.[0].data).toMatchObject({
+        action: "login",
+        documentId: "0",
+        user: 0,
+        userEmail: "root@example.com",
+      });
+      expect(createMock.mock.calls[1]?.[0].data).toMatchObject({
+        action: "logout",
+        documentId: "0",
+        user: 0,
+        userEmail: "root@example.com",
+      });
+
+      // Foreign auth collection omits relationship ID while keeping display identifier
+      createMock.mockClear();
+      const foreignUser = { id: 7, name: "External Customer", collection: "customers" };
+      await afterLogin?.({
+        user: foreignUser,
+        req: baseReq as unknown as PayloadRequest,
+        context: {},
+      } as never);
+      await afterLogout?.({
+        req: { ...baseReq, user: foreignUser } as unknown as PayloadRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(2);
+      expect(createMock.mock.calls[0]?.[0].data.user).toBeUndefined();
+      expect(createMock.mock.calls[0]?.[0].data.documentId).toBe("7");
+      expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("External Customer");
+      expect(createMock.mock.calls[1]?.[0].data.user).toBeUndefined();
+      expect(createMock.mock.calls[1]?.[0].data.documentId).toBe("7");
+      expect(createMock.mock.calls[1]?.[0].data.userEmail).toBe("External Customer");
+    });
   });
 });

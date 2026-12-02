@@ -333,6 +333,43 @@ function isCommonPassword(password: string): boolean {
   return NORMALIZED_COMMON_PATTERNS.some((pattern) => normalized.includes(pattern));
 }
 
+function hasAtMostCodePoints(password: string, maxCodePoints: number): boolean {
+  // Each Unicode code point occupies 1 or 2 UTF-16 code units
+  if (password.length > maxCodePoints * 2) {
+    return false;
+  }
+  if (password.length <= maxCodePoints) {
+    return true;
+  }
+
+  let count = 0;
+  for (const _ of password) {
+    count += 1;
+    if (count > maxCodePoints) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasAtLeastCodePoints(password: string, minCodePoints: number): boolean {
+  if (minCodePoints <= 0) {
+    return true;
+  }
+  if (password.length < minCodePoints) {
+    return false;
+  }
+
+  let count = 0;
+  for (const _ of password) {
+    count += 1;
+    if (count >= minCodePoints) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
 Builds an ordered list of {@link PasswordRule}s from {@link PasswordPolicyOptions}.
 
@@ -354,19 +391,20 @@ export function buildPasswordRules(options: PasswordPolicyOptions = {}): Passwor
     extraRules = [],
   } = options;
 
+  // Enforce maxLength first so oversized passwords are rejected in O(1) before any iteration
   const rules: PasswordRule[] = [
     {
-      check: (password) => [...password].length >= minLength,
-      messages: {
-        pt: `A palavra-passe deve ter pelo menos ${minLength} caracteres.`,
-        en: `Password must be at least ${minLength} characters long.`,
-      },
-    },
-    {
-      check: (password) => [...password].length <= maxLength,
+      check: (password) => hasAtMostCodePoints(password, maxLength),
       messages: {
         pt: `A palavra-passe não pode exceder ${maxLength} caracteres.`,
         en: `Password must be at most ${maxLength} characters long.`,
+      },
+    },
+    {
+      check: (password) => hasAtLeastCodePoints(password, minLength),
+      messages: {
+        pt: `A palavra-passe deve ter pelo menos ${minLength} caracteres.`,
+        en: `Password must be at least ${minLength} characters long.`,
       },
     },
   ];

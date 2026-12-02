@@ -1,7 +1,7 @@
 import { type CollectionConfig, type Config, type PayloadRequest, ValidationError } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { passwordPolicyPlugin } from "../src";
+import { createPasswordField, passwordPolicyPlugin } from "../src";
 
 function makeConfig(collections: CollectionConfig[]): Config {
   return { collections } as Config;
@@ -192,5 +192,135 @@ describe("passwordPolicyPlugin", () => {
       req: { context: { skipPasswordPolicy: true } } as unknown as PayloadRequest,
     } as never);
     expect(fieldResult).toBe(true);
+  });
+
+  it("only merges req.user PII when updating the authenticated user's own document (SEC-10)", async () => {
+    const plugin = passwordPolicyPlugin({ defaultLocale: "en" });
+    const config = await plugin(makeConfig([{ slug: "users", auth: true, fields: [] }]));
+    const passwordField = config.collections?.[0]?.fields.find(
+      (field) => "name" in field && field.name === "password",
+    );
+
+    if (!passwordField || passwordField.type !== "text" || passwordField.hasMany) {
+      expect.unreachable("Expected password field");
+      return;
+    }
+
+    const adminUser = { id: "admin-1", email: "diogo@acme.pt", name: "Diogo Silva" };
+
+    // Admin updating ANOTHER user (id: "user-2") must NOT leak admin's PII ("diogo")
+    const otherUserResult = await passwordField.validate?.("Diogo#Strong99!", {
+      id: "user-2",
+      operation: "update",
+      data: { email: "maria@acme.pt" },
+      siblingData: { email: "maria@acme.pt" },
+      req: { user: adminUser, i18n: { language: "en" } } as unknown as PayloadRequest,
+    } as never);
+    expect(otherUserResult).toBe(true);
+
+    // Admin creating a new user must NOT leak admin's PII
+    const createUserResult = await passwordField.validate?.("Diogo#Strong99!", {
+      operation: "create",
+      data: { email: "maria@acme.pt" },
+      siblingData: { email: "maria@acme.pt" },
+      req: { user: adminUser, i18n: { language: "en" } } as unknown as PayloadRequest,
+    } as never);
+    expect(createUserResult).toBe(true);
+
+    // Admin updating their OWN password (id: "admin-1") DOES reject their own PII
+    const selfUpdateResult = await passwordField.validate?.("Diogo#Strong99!", {
+      id: "admin-1",
+      operation: "update",
+      data: {},
+      siblingData: {},
+      req: { user: adminUser, i18n: { language: "en" } } as unknown as PayloadRequest,
+    } as never);
+    expect(typeof selfUpdateResult).toBe("string");
+
+    // Admin (users #1) updating a DIFFERENT auth collection's document with the same integer ID (customers #1)
+    // must NOT treat it as a self-update or leak admin's PII
+    const multiAuthConfig = await plugin(
+      makeConfig([
+        { slug: "users", auth: true, fields: [] },
+        { slug: "customers", auth: true, fields: [] },
+      ]),
+    );
+    const customersPasswordField = multiAuthConfig.collections?.[1]?.fields.find(
+      (field) => "name" in field && field.name === "password",
+    );
+    if (
+      !customersPasswordField ||
+      customersPasswordField.type !== "text" ||
+      customersPasswordField.hasMany
+    ) {
+      expect.unreachable("Expected customers password field");
+      return;
+    }
+
+    const crossCollectionResult = await customersPasswordField.validate?.("Diogo#Strong99!", {
+      id: 1,
+      operation: "update",
+      data: { email: "maria@acme.pt" },
+      siblingData: { email: "maria@acme.pt" },
+      req: {
+        user: { id: 1, collection: "users", email: "diogo@acme.pt", name: "Diogo Silva" },
+        i18n: { language: "en" },
+      } as unknown as PayloadRequest,
+    } as never);
+    expect(crossCollectionResult).toBe(true);
+  });
+
+  it("supports createPasswordField inside layout containers without duplicating at the root (SEC-11)", async () => {
+    const policyOptions = { defaultLocale: "en" as const };
+    const plugin = passwordPolicyPlugin(policyOptions);
+    const config = await plugin(
+      makeConfig([
+        {
+          slug: "users",
+          auth: true,
+          fields: [
+            {
+              type: "tabs",
+              tabs: [
+                {
+                  label: "Security",
+                  fields: [
+                    {
+                      type: "row",
+                      fields: [createPasswordField(policyOptions, { label: "New Password" })],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+
+    const fields = config.collections?.[0]?.fields ?? [];
+    // Must not append a duplicate virtual password field at the top level
+    expect(fields).toHaveLength(1);
+
+    const tabsField = fields[0] as {
+      tabs: {
+        fields: {
+          fields: {
+            name: string;
+            label?: string;
+            validate?: (v: unknown, o: unknown) => unknown;
+          }[];
+        }[];
+      }[];
+    };
+    const nestedPasswordField = tabsField.tabs[0]?.fields[0]?.fields[0];
+    expect(nestedPasswordField?.name).toBe("password");
+    expect(nestedPasswordField?.label).toBe("New Password");
+    expect(
+      await nestedPasswordField?.validate?.("weak", {
+        data: { password: "weak" },
+        req: { i18n: { language: "en" } } as unknown as PayloadRequest,
+      }),
+    ).toContain("at least");
   });
 });

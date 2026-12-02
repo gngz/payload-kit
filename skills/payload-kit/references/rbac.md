@@ -33,8 +33,21 @@ export const rbac = createRbac({
   superAdminRole: "admin",
   anonymousRole: "public",
   rolesFieldName: "role",
-  syncUserRolesField: true,
 });
+```
+
+Place the write-protected role field in your users collection with `rbac.roleField(overrides?)` (or standalone `createRoleField(options, overrides?)`):
+
+```ts
+// src/collections/Users.ts
+import type { CollectionConfig } from "payload";
+import { rbac } from "../access/rbac";
+
+export const Users: CollectionConfig = {
+  slug: "users",
+  auth: true,
+  fields: [rbac.roleField({ admin: { position: "sidebar" } })],
+};
 ```
 
 ```ts
@@ -51,17 +64,18 @@ You can also call `rbacPlugin(options)` directly in `payload.config.ts` and impo
 
 ## Plugin options (`RbacPluginOptions<TRole, TCapability>`)
 
-| Option                        | Type                              | Default     | Notes                                                                   |
-| ----------------------------- | --------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| `roles`                       | `RolesConfig<TRole, TCapability>` | required    | Map of role keys to `{ capabilities, label?, description?, inherits? }` |
-| `capabilities`                | `readonly TCapability[]`          | `undefined` | Optional exhaustive list of valid capabilities                          |
-| `defaultRole`                 | `TRole`                           | `undefined` | Default role applied when `syncUserRolesField: true`                    |
-| `superAdminRole`              | `TRole \| null`                   | `undefined` | Optional role that bypasses capability checks (opt-in; e.g. `"admin"`)  |
-| `allowDirectUserCapabilities` | `boolean`                         | `false`     | Opt-in to evaluate `user.capabilities` directly on user records         |
-| `anonymousRole`               | `TRole \| null`                   | `undefined` | Optional role used when `user` is `null` or `undefined` (fail-closed)   |
-| `userCollectionSlug`          | `string`                          | `"users"`   | Target user collection for `syncUserRolesField`                         |
-| `rolesFieldName`              | `string`                          | `"role"`    | User field storing a single role string or an array of roles            |
-| `syncUserRolesField`          | `boolean`                         | `false`     | Syncs the `select` field options on the user collection with `roles`    |
+| Option                        | Type                              | Default     | Notes                                                                                             |
+| ----------------------------- | --------------------------------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `roles`                       | `RolesConfig<TRole, TCapability>` | required    | Map of role keys to `{ capabilities, label?, description?, inherits? }`                           |
+| `capabilities`                | `readonly TCapability[]`          | `undefined` | Optional exhaustive list of valid capabilities                                                    |
+| `defaultRole`                 | `TRole`                           | `undefined` | Default role applied by `createRoleField` / `rbac.roleField()`                                    |
+| `superAdminRole`              | `TRole \| null`                   | `undefined` | Optional role that bypasses capability checks (opt-in; e.g. `"admin"`)                            |
+| `allowDirectUserCapabilities` | `boolean`                         | `false`     | Opt-in to evaluate `user.capabilities` directly on user records                                   |
+| `anonymousRole`               | `TRole \| null`                   | `undefined` | Optional role used when `user` is `null` or `undefined` (fail-closed)                             |
+| `userCollectionSlug`          | `string`                          | `undefined` | Optional user collection slug enforced during runtime `user.collection` validation (fails closed) |
+| `rolesFieldName`              | `string`                          | `"role"`    | User field storing a single role string or an array of roles                                      |
+
+Place the role field explicitly anywhere in your users collection (`fields`, `tabs`, `row`, or `sidebar`) via `rbac.roleField(overrides?)` or standalone `createRoleField(options, overrides?)` — both apply default `access.create`/`access.update` protection automatically.
 
 Capability wildcards:
 
@@ -74,7 +88,7 @@ Capability wildcards:
 
 - `requireCapability(capabilityOrList, options?)` (`options.mode`: `"any"` | `"all"`)
 - `requireRole(roleOrList, options?)`
-- `requireAuth()`
+- `requireAuth(options?)` (`options?: AuthCheckOptions` with `userCollectionSlug`)
 - `allowAll` / `anyone`
 - `denyAll` / `nobody`
 
@@ -97,7 +111,7 @@ access: {
 
 ### Field-level guards and combinators
 
-- Guards: `requireFieldCapability`, `requireFieldRole`, `requireFieldAuth`, `allowField` / `anyoneField`, `denyField` / `nobodyField`, `readOnlyField`, `systemOnlyField`
+- Guards: `requireFieldCapability`, `requireFieldRole`, `requireFieldAuth(options?)`, `allowField` / `anyoneField`, `denyField` / `nobodyField`, `readOnlyField`, `systemOnlyField`
 - Combinators: `fieldAnd`, `fieldOr`, `fieldNot`
 
 ### Imperative checkers and registry helpers

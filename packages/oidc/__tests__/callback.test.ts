@@ -869,6 +869,48 @@ describe("OIDC createCallbackHandler", () => {
     const response = await handler(mockRequest);
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toContain("error=sso_unverified_email");
+    expect(mockRequest.payload.update).not.toHaveBeenCalled();
+  });
+
+  it("should not auto-create an unverified user when collection auth.verify is enabled (SEC-03 / SEC-06)", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "new-unverified-sub",
+      email: "new-unverified@example.com",
+      email_verified: "false" as unknown as boolean,
+      groups: ["admins"],
+    });
+
+    const collections = createAuthCollectionsMock();
+    (collections.users.config.auth as Record<string, unknown>).verify = true;
+
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      autoCreateUser: true,
+      requireVerifiedEmail: false,
+    });
+    const signedState = signState("state-verify-create", secret);
+
+    const mockCreate = vi.fn();
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections,
+        db: { updateOne: vi.fn() },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        create: mockCreate,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_unverified_email");
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it("should require __Host- prefixed temporary cookies on HTTPS deployments", async () => {

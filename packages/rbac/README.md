@@ -43,7 +43,7 @@ export default buildConfig({
 });
 ```
 
-`superAdminRole` defaults to `"admin"` and bypasses capability checks. Capability resolution runs in memory with no extra database queries and handles circular inheritance safely.
+`superAdminRole` is opt-in (`undefined` by default); set it explicitly (e.g. `"admin"`) to enable super-admin capability bypass. Capability resolution runs in memory with no extra database queries and handles circular inheritance safely.
 
 ### 2. Protect collections
 
@@ -162,12 +162,12 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 
 - `roles`: Map of role names to `{ label?, capabilities, inherits? }`.
 - `capabilities`: Optional exhaustive list of valid capabilities.
-- `defaultRole`: Default role assigned when syncing the user roles field.
-- `superAdminRole`: Role that bypasses all capability checks (default `"admin"`; set to `null` to disable).
+- `defaultRole`: Default role applied by `createRoleField` / `rbac.roleField()`.
+- `superAdminRole`: Optional role that bypasses all capability checks (opt-in; e.g. `"admin"`).
 - `anonymousRole`: Optional role for unauthenticated visitors in role/capability checkers.
-- `userCollectionSlug`: User collection slug for `syncUserRolesField` (default `"users"`).
+- `userCollectionSlug`: Optional user collection slug enforced during runtime `user.collection` validation (fails closed for other auth collections when set).
 - `rolesFieldName`: Field name storing the user role(s) (default `"role"`).
-- `syncUserRolesField`: Syncs select options on the user collection's role field (default `false`).
+- `createRoleField(options, overrides?)` / `rbac.roleField(overrides?)`: Field builder returning a write-protected `SelectField` that you can place anywhere in your users collection (`fields`, `tabs`, `row`, or `sidebar`).
 
 ### Role and capability checkers
 
@@ -182,7 +182,7 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 
 - `nobody` / `denyAll`: Always returns `false`.
 - `anyone` / `allowAll`: Always returns `true`.
-- `requireAuth()`: Requires an authenticated user.
+- `requireAuth(options?)`: Requires an authenticated user (accepts `AuthCheckOptions` with `userCollectionSlug`, failing closed for other auth collections when configured).
 - `requireRole(role | role[])`: Requires one of the listed roles.
 - `requireCapability(capability | capability[], options?)`: Requires matching capability.
 - `or(...rules)`: Returns `true` if any rule returns `true`, merges `Where` clauses with `{ or: [...] }`, or returns `false` if all deny.
@@ -195,7 +195,7 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 - `systemOnlyField()`: Returns `{ create: nobodyField, read: nobodyField, update: nobodyField }`.
 - `nobodyField` / `denyField`: Always returns `false`.
 - `anyoneField` / `allowField`: Always returns `true`.
-- `requireFieldAuth()`, `requireFieldRole(role | role[])`, `requireFieldCapability(capability | capability[], options?)`: Field-level equivalents of the collection guards.
+- `requireFieldAuth(options?)`, `requireFieldRole(role | role[])`, `requireFieldCapability(capability | capability[], options?)`: Field-level equivalents of the collection guards (`requireFieldAuth` accepts `AuthCheckOptions` for `userCollectionSlug` enforcement).
 - `fieldOr(...rules)`, `fieldAnd(...rules)`, `fieldNot(rule)`: Boolean combinators for field access.
 
 ## License

@@ -57,3 +57,10 @@ export default buildConfig({
 | `passwordRules`         | `readonly PasswordRule[]`          | —                               | Conjunto completo que substitui as regras base e `extraRules`         |
 | `defaultLocale`         | `string`                           | `"pt"`                          | Idioma de recurso para mensagens de erro de validação                 |
 | `resolveLocale`         | `(req?: PayloadRequest) => string` | —                               | Função personalizada para resolver o idioma a partir do pedido        |
+
+<Callout type="warn">
+  O plugin apenas anexa automaticamente o validador ao nível do campo `password` no topo da coleção.
+  Se colocares um campo `password` personalizado dentro de contentores de layout (`tabs`, `row` ou
+  `collapsible`), **tens de** criá-lo com `createPasswordField(policyOptions, overrides?)` para
+  garantir que o `resetPassword` e o painel Admin aplicam a mesma política sem duplicar o campo.
+</Callout>

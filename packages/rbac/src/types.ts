@@ -51,10 +51,23 @@ Generic representation of a user entity with potential role and capability assig
 export interface UserLike {
   readonly id?: string | number;
   readonly email?: string | null;
+  readonly collection?: string | null;
   readonly role?: string | null;
   readonly roles?: readonly (string | null | undefined)[] | null;
   readonly capabilities?: readonly string[] | null;
   readonly [key: string]: unknown;
+}
+
+/**
+Options used to customize authentication checks.
+*/
+export interface AuthCheckOptions {
+  /**
+  Restricts authentication to users belonging to the specified Payload auth collection slug
+  (matched against `user.collection`). Pass `null` to disable collection filtering even when
+  a global `userCollectionSlug` is configured.
+  */
+  readonly userCollectionSlug?: string | null;
 }
 
 /**
@@ -93,9 +106,17 @@ export interface CapabilityCheckOptions<
 
   /**
   Name of the field on the user object storing their role(s).
+  Pass `null` to use default `'role'`/`'roles'` lookup without inheriting global config.
   @default 'role'
   */
-  readonly rolesFieldName?: string;
+  readonly rolesFieldName?: string | null;
+
+  /**
+  Restricts evaluation to users belonging to the specified Payload auth collection slug
+  (matched against `user.collection`). Pass `null` to disable collection filtering even when
+  a global `userCollectionSlug` is configured.
+  */
+  readonly userCollectionSlug?: string | null;
 }
 
 /**
@@ -104,9 +125,10 @@ Options used to customize the behavior of role checks.
 export interface RoleCheckOptions {
   /**
   Name of the field on the user object storing their role(s).
+  Pass `null` to use default `'role'`/`'roles'` lookup without inheriting global config.
   @default 'role'
   */
-  readonly rolesFieldName?: string;
+  readonly rolesFieldName?: string | null;
 
   /**
   Name of the role representing unauthenticated/anonymous visitors.
@@ -114,6 +136,13 @@ export interface RoleCheckOptions {
   @default undefined
   */
   readonly anonymousRole?: string | null;
+
+  /**
+  Restricts evaluation to users belonging to the specified Payload auth collection slug
+  (matched against `user.collection`). Pass `null` to disable collection filtering even when
+  a global `userCollectionSlug` is configured.
+  */
+  readonly userCollectionSlug?: string | null;
 }
 
 /**
@@ -160,8 +189,9 @@ export interface RbacPluginOptions<
   readonly anonymousRole?: NoInfer<TRole> | null;
 
   /**
-  Slug of the user collection to integrate with.
-  @default 'users'
+  Slug of the user collection enforced during runtime `user.collection` validation.
+  When set, role, capability, and auth guards fail closed for users from other auth collections.
+  @default undefined
   */
   readonly userCollectionSlug?: string;
 
@@ -170,13 +200,6 @@ export interface RbacPluginOptions<
   @default 'role'
   */
   readonly rolesFieldName?: string;
-
-  /**
-  Whether to automatically synchronize the user collection's role field options
-  with the roles configured in this plugin.
-  @default false
-  */
-  readonly syncUserRolesField?: boolean;
 }
 
 /**

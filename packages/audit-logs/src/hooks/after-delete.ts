@@ -1,8 +1,9 @@
-import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
+import type { CollectionAfterDeleteHook } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
-import { extractRequestMetadata } from "../utils/metadata";
-import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
+import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeSnapshot } from "../utils/sanitize";
+import { recordAuditEntry } from "../utils/writer";
 
 /**
 Creates an `afterDelete` hook for a collection to automatically generate deletion audit logs.
@@ -21,8 +22,8 @@ export function createAuditAfterDeleteHook(
 ): CollectionAfterDeleteHook {
   const { collectionOptions = {}, pluginOptions = {} } = options;
   const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
+  const usersCollectionSlug = pluginOptions.usersCollectionSlug || "users";
   const isTrackSnapshot = collectionOptions.trackSnapshot !== false;
-  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
 
   const mergedExcludeFields = [
     ...(pluginOptions.globalExcludeFields || []),
@@ -36,44 +37,29 @@ export function createAuditAfterDeleteHook(
       return doc;
     }
 
-    try {
-      const user = req.user;
-      const userEmail =
-        typeof user === "object" && user !== null
-          ? ((user as { email?: string }).email ?? (user as { name?: string }).name ?? user.id)
-          : "System";
+    const userEmail = resolveAuditUserEmail(req.user);
+    const userRelationshipId = resolveAuditUserRelationshipId(req.user, usersCollectionSlug);
 
-      const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
-      const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
-      const metadata = isCaptureMetadata
-        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
-        : undefined;
+    const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
+    const snapshot = isTrackSnapshot
+      ? sanitizeSnapshot(doc, snapshotExcludeFields, collectionOptions.includeFields)
+      : undefined;
 
-      await req.payload.create({
-        collection: auditCollectionSlug as CollectionSlug,
-        overrideAccess: true,
-        req,
-        context: {
-          ...context,
-          skipAudit: true,
-        },
-        data: {
-          action: "delete",
-          collectionName: collectionSlug,
-          documentId: String(id),
-          summary,
-          user: user?.id ?? undefined,
-          userEmail,
-          snapshot: snapshot as Record<string, unknown> | undefined,
-          metadata,
-        },
-      });
-    } catch (error) {
-      req.payload.logger?.error?.(
-        { err: error },
-        `[AuditPlugin] Failed to record delete audit log for ${collectionSlug}: ${(error as Error).message}`,
-      );
-    }
+    await recordAuditEntry({
+      req,
+      context,
+      pluginOptions,
+      entry: {
+        action: "delete",
+        collectionName: collectionSlug,
+        documentId: String(id),
+        summary,
+        user: userRelationshipId,
+        userEmail,
+        snapshot: snapshot as Record<string, unknown> | undefined,
+      },
+      errorContext: `delete audit log for ${collectionSlug}`,
+    });
 
     return doc;
   };

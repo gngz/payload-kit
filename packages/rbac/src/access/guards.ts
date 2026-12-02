@@ -1,16 +1,21 @@
 import type { Access, AccessArgs } from "payload";
 
-import type { RoleCheckOptions } from "../types";
+import { isUserFromAllowedCollection } from "../roles/checker";
+import type { AuthCheckOptions, RoleCheckOptions, UserLike } from "../types";
 import { hasCapabilityAccess, hasRoleAccess, type RequireCapabilityOptions } from "./shared";
 
 export type { RequireCapabilityOptions } from "./shared";
 
-const checkAuthenticated: Access = ({ req: { user } }: AccessArgs) => Boolean(user);
+const checkAuthenticated: Access = ({ req: { user } }: AccessArgs) =>
+  isUserFromAllowedCollection(user as UserLike | null | undefined);
 
 /**
 Creates an access rule requiring that the requesting client is an authenticated user.
+When `userCollectionSlug` is configured (either in `options` or in the global RBAC config),
+only users from that auth collection are accepted.
 
-@returns A Payload Access function returning true if user is present, false otherwise.
+@param options - Optional authentication check overrides (e.g., `userCollectionSlug`).
+@returns A Payload Access function returning true if an eligible user is present, false otherwise.
 
 @example
 ```typescript
@@ -21,8 +26,11 @@ export const Orders = {
 };
 ```
 */
-export function requireAuth<TData = unknown>(): Access<TData> {
-  return checkAuthenticated as Access<TData>;
+export function requireAuth<TData = unknown>(options?: AuthCheckOptions): Access<TData> {
+  return options
+    ? ({ req: { user } }: AccessArgs<TData>) =>
+        isUserFromAllowedCollection(user as UserLike | null | undefined, options.userCollectionSlug)
+    : (checkAuthenticated as Access<TData>);
 }
 
 /**

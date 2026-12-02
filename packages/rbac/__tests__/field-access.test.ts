@@ -1,4 +1,4 @@
-import type { FieldAccessArgs, PayloadRequest, TypeWithID } from "payload";
+import type { FieldAccess, FieldAccessArgs, PayloadRequest, TypeWithID } from "payload";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -208,6 +208,17 @@ describe("RBAC: Field-Level Access Control", () => {
       expect(rules.create(mockArguments)).toBe(false);
       expect(rules.read(mockArguments)).toBe(false);
       expect(rules.update(mockArguments)).toBe(false);
+    });
+
+    it("enforces strict booleans in fieldOr, fieldAnd, and fieldNot (SEC-08)", async () => {
+      const mockArguments = createMockFieldArguments({ role: "editor" });
+      const whereLikeRule = (() => ({ owner: { equals: "1" } })) as unknown as FieldAccess;
+      const undefinedRule = (() => {}) as unknown as FieldAccess;
+
+      expect(await fieldOr(whereLikeRule)(mockArguments)).toBe(false);
+      expect(await fieldAnd(whereLikeRule)(mockArguments)).toBe(false);
+      await expect(fieldNot(undefinedRule)(mockArguments)).rejects.toThrow(TypeError);
+      await expect(fieldNot(whereLikeRule)(mockArguments)).rejects.toThrow(TypeError);
     });
   });
 });

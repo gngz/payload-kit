@@ -121,4 +121,49 @@ describe("buildPasswordRules & createPasswordValidator", () => {
     expect(validate("short", { locale: "constructor" })).toContain("8");
     expect(validate("short", { locale: "__proto__" })).toContain("8");
   });
+
+  it("rejects oversized passwords in O(1) before minLength and counts Unicode code points accurately (SEC-04)", () => {
+    const validate = createPasswordValidator(
+      buildPasswordRules({
+        minLength: 4,
+        maxLength: 10,
+        requireLowercase: false,
+        requireUppercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        rejectCommonPasswords: false,
+        rejectWeakPatterns: false,
+        rejectPersonalInfo: false,
+      }),
+    );
+
+    // 1 MB payload must be rejected cleanly via maxLength rule without OOM
+    const giantPassword = "a".repeat(1_000_000);
+    expect(validate(giantPassword, { locale: "en" })).toContain("at most 10");
+
+    // 10 astral emoji code points = 20 UTF-16 code units -> still within maxLength: 10
+    const tenEmojis = "🔒".repeat(10);
+    expect(tenEmojis.length).toBe(20);
+    expect(validate(tenEmojis, { locale: "en" })).toBe(true);
+
+    // 11 astral emoji code points -> exceeds maxLength: 10
+    expect(validate("🔒".repeat(11), { locale: "en" })).toContain("at most 10");
+
+    // 3 astral emoji code points = 6 UTF-16 code units -> still below minLength: 4
+    expect(validate("🔒".repeat(3), { locale: "en" })).toContain("at least 4");
+
+    // minLength: 0 accepts empty string without failing code-point loop
+    const zeroMinRules = buildPasswordRules({
+      minLength: 0,
+      maxLength: 10,
+      requireLowercase: false,
+      requireUppercase: false,
+      requireNumber: false,
+      requireSpecialChar: false,
+      rejectCommonPasswords: false,
+      rejectWeakPatterns: false,
+      rejectPersonalInfo: false,
+    });
+    expect(createPasswordValidator(zeroMinRules, "en")("")).toBe(true);
+  });
 });

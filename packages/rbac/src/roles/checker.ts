@@ -1,11 +1,35 @@
-import { getRbacConfig } from "../registry";
+import {
+  getOwnNonEmptyString,
+  getOwnString,
+  getOwnStringArray,
+  isRecord,
+} from "@payload-kit/internal-utils/guards";
+
+import { resolveEffectiveRoleOptions, resolveEffectiveUserCollectionSlug } from "../options";
 import type { RoleCheckOptions, UserLike } from "../types";
+
+/**
+Validates whether an authenticated user belongs to the expected Payload auth collection.
+When no `userCollectionSlug` is configured (`undefined` or `null`), any user object is accepted.
+When configured, fails closed unless `user.collection` matches the expected slug.
+*/
+export function isUserFromAllowedCollection(
+  user: UserLike | null | undefined,
+  userCollectionSlug?: string | null,
+): boolean {
+  if (!isRecord(user)) {
+    return false;
+  }
+
+  const expectedCollection = resolveEffectiveUserCollectionSlug(userCollectionSlug);
+  return !expectedCollection || getOwnString(user, "collection") === expectedCollection;
+}
 
 /**
 Extracts and normalizes the assigned roles of a user into an array of string identifiers.
 
 @param user - The user object to inspect, or null/undefined.
-@param rolesFieldName - Name of the field containing the role(s). Defaults to plugin config or `'role'`.
+@param optionsOrFieldName - Role check options or explicit field name containing the role(s). Defaults to plugin config or `'role'`.
 @returns An array of trimmed, non-empty role identifiers.
 
 @example
@@ -20,49 +44,45 @@ export function resolveUserRoles(
   optionsOrFieldName?: RoleCheckOptions | string,
 ): readonly string[] {
   const options = typeof optionsOrFieldName === "object" ? optionsOrFieldName : undefined;
-  if (!user || typeof user !== "object") {
-    const anonymousRole =
-      options?.anonymousRole === undefined ? getRbacConfig()?.anonymousRole : options.anonymousRole;
+  const effective = resolveEffectiveRoleOptions(options);
 
-    return anonymousRole ? [anonymousRole] : [];
+  if (!isRecord(user)) {
+    return effective.anonymousRole ? [effective.anonymousRole] : [];
+  }
+
+  if (!isUserFromAllowedCollection(user, effective.userCollectionSlug)) {
+    return [];
   }
 
   const explicitFieldName =
-    typeof optionsOrFieldName === "string"
-      ? optionsOrFieldName
-      : (options?.rolesFieldName ?? getRbacConfig()?.rolesFieldName);
+    typeof optionsOrFieldName === "string" ? optionsOrFieldName : effective.rolesFieldName;
   const fieldName = explicitFieldName ?? "role";
 
   // Always inspect the configured fieldName first to prevent shadowing by unrelated properties
-  const configuredValue = Object.hasOwn(user, fieldName) ? user[fieldName] : undefined;
-  if (Array.isArray(configuredValue)) {
-    return configuredValue
-      .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
-      .map((role) => role.trim());
+  const configuredArray = getOwnStringArray(user, fieldName);
+  if (configuredArray) {
+    return configuredArray;
   }
 
-  if (typeof configuredValue === "string" && configuredValue.trim().length > 0) {
-    return [configuredValue.trim()];
+  const configuredSingle = getOwnNonEmptyString(user, fieldName);
+  if (configuredSingle) {
+    return [configuredSingle.trim()];
   }
 
   // When a custom rolesFieldName was explicitly configured, never fall back to unrelated
   // `user.roles` / `user.role` fields (prevents privilege escalation when roles are cleared).
-  if (explicitFieldName) {
+  if (explicitFieldName !== null) {
     return [];
   }
 
   // Fallback to default Payload conventions when no custom rolesFieldName was configured
-  const fallbackRoles = Object.hasOwn(user, "roles") ? user.roles : undefined;
-  if (Array.isArray(fallbackRoles)) {
-    return fallbackRoles
-      .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
-      .map((role) => role.trim());
+  const fallbackRoles = getOwnStringArray(user, "roles");
+  if (fallbackRoles) {
+    return fallbackRoles;
   }
 
-  const fallbackRole = Object.hasOwn(user, "role") ? user.role : undefined;
-  return typeof fallbackRole === "string" && fallbackRole.trim().length > 0
-    ? [fallbackRole.trim()]
-    : [];
+  const fallbackRole = getOwnNonEmptyString(user, "role");
+  return fallbackRole ? [fallbackRole.trim()] : [];
 }
 
 /**

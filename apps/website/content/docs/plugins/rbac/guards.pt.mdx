@@ -43,14 +43,14 @@ import { requireFieldCapability } from "@payload-kit/rbac";
 
 ## Guards disponíveis
 
-| Guard                                               | Âmbito           | Comportamento                                              |
-| --------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
-| `requireAuth()`                                     | Coleção / Global | Permite qualquer utilizador autenticado                    |
-| `requireCapability(cap)`                            | Coleção / Global | Verifica capacidade resolvida (com wildcards e herança)    |
-| `requireRole(role)`                                 | Coleção / Global | Verifica diretamente o perfil do utilizador                |
-| `anyone` / `nobody`                                 | Coleção / Global | Regras declarativas de permissão total / bloqueio total    |
-| `or(...)` / `and(...)`                              | Coleção / Global | Combinadores lógicos que preservam filtros `Where` de RLS  |
-| `not(rule)`                                         | Coleção / Global | Inverte uma regra booleana (lança erro em objetos `Where`) |
-| `requireFieldCapability(cap)` / `requireFieldRole`  | Campo            | Guards booleanos para acesso a campos                      |
-| `readOnlyField()` / `systemOnlyField()`             | Campo            | Presets para campos só de leitura ou apenas do servidor    |
-| `fieldOr(...)` / `fieldAnd(...)` / `fieldNot(rule)` | Campo            | Combinadores booleanos para acesso a campos                |
+| Guard                                                                             | Âmbito           | Comportamento                                                                          |
+| --------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| `requireAuth(options?)`                                                           | Coleção / Global | Permite utilizadores autenticados (valida `userCollectionSlug` quando configurado)     |
+| `requireCapability(cap)`                                                          | Coleção / Global | Verifica capacidade resolvida (com wildcards e herança)                                |
+| `requireRole(role)`                                                               | Coleção / Global | Verifica diretamente o perfil do utilizador                                            |
+| `anyone` / `nobody`                                                               | Coleção / Global | Regras declarativas de permissão total / bloqueio total                                |
+| `or(...)` / `and(...)`                                                            | Coleção / Global | Combinadores lógicos que preservam filtros `Where` de RLS                              |
+| `not(rule)`                                                                       | Coleção / Global | Inverte uma regra booleana (lança erro em objetos `Where`)                             |
+| `requireFieldAuth(options?)` / `requireFieldRole` / `requireFieldCapability(cap)` | Campo            | Guards booleanos para acesso a campos (valida `userCollectionSlug` quando configurado) |
+| `readOnlyField()` / `systemOnlyField()`                                           | Campo            | Presets para campos só de leitura ou apenas do servidor                                |
+| `fieldOr(...)` / `fieldAnd(...)` / `fieldNot(rule)`                               | Campo            | Combinadores booleanos para acesso a campos                                            |

@@ -34,7 +34,7 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 
 - `and()` and `or()` compose both boolean rules and Payload `Where` filters. `not()` accepts boolean rules only and throws a `TypeError` if the wrapped rule returns a `Where` object.
 - Prefer `createRbac(options)` when you want typed guards bound directly to your roles and capabilities without relying on the global registry.
-- `superAdminRole` defaults to `"admin"` and bypasses capability checks; set `superAdminRole: null` to disable the bypass. `anonymousRole` defaults to `undefined` (fail-closed for unauthenticated requests).
+- `superAdminRole` is opt-in (`undefined` by default); set it explicitly (e.g. `superAdminRole: "admin"`) to enable super-admin capability bypass. `anonymousRole` defaults to `undefined` (fail-closed for unauthenticated requests).
 
 ### `@payload-kit/audit-logs`
 
@@ -60,4 +60,4 @@ Before finishing a plugin integration:
 
 1. Verify every imported symbol and option name against the matching file in `references/`.
 2. Run (or instruct the user to run) `payload generate:importmap` when `@payload-kit/oidc` Admin UI is enabled.
-3. Run (or instruct the user to run) `payload generate:types` when adding collections or globals (`@payload-kit/audit-logs`, `@payload-kit/oidc` with `enableAdminSettingsGlobal: true`, or `@payload-kit/rbac` with `syncUserRolesField: true`).
+3. Run (or instruct the user to run) `payload generate:types` when adding collections or globals (`@payload-kit/audit-logs`, `@payload-kit/oidc` with `enableAdminSettingsGlobal: true`, or adding `rbac.roleField()` / `createRoleField()` to your users collection).
