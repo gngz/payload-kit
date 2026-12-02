@@ -1,4 +1,4 @@
-import { readOnlyField } from "@payload-kit/rbac";
+import { or, readOnlyField } from "@payload-kit/rbac";
 import type { CollectionConfig } from "payload";
 
 import { rbac } from "../access/rbac";
@@ -10,7 +10,9 @@ export const Posts: CollectionConfig = {
   },
   access: {
     create: rbac.requireCapability("posts:create"),
-    read: rbac.requireCapability("posts:read"),
+    read: or(rbac.requireCapability("posts:read"), () => ({
+      status: { equals: "published" },
+    })),
     update: rbac.requireCapability("posts:update"),
     delete: rbac.requireRole("admin"),
   },
@@ -22,6 +24,18 @@ export const Posts: CollectionConfig = {
       label: { en: "Title", pt: "Título" },
     },
     {
+      name: "slug",
+      type: "text",
+      required: true,
+      unique: true,
+      access: readOnlyField(),
+    },
+    {
+      name: "excerpt",
+      type: "textarea",
+      label: { en: "Excerpt", pt: "Resumo" },
+    },
+    {
       name: "status",
       type: "select",
       defaultValue: "draft",
@@ -31,13 +45,13 @@ export const Posts: CollectionConfig = {
       ],
     },
     {
-      name: "slug",
-      type: "text",
-      access: readOnlyField(),
+      name: "publishedAt",
+      type: "date",
+      label: { en: "Published At", pt: "Data de Publicação" },
     },
     {
       name: "content",
-      type: "richText",
+      type: "textarea",
       label: { en: "Content", pt: "Conteúdo" },
     },
   ],
