@@ -26,11 +26,21 @@ export function resolveAuditUserRelationshipId(
     return undefined;
   }
 
-  if (Object.hasOwn(user, "collection") && user.collection !== usersCollectionSlug) {
+  const collection = getOwnProperty(user, "collection");
+  return collection === undefined || collection === usersCollectionSlug ? id : undefined;
+}
+
+/**
+Resolves the stringified identifier of an authenticated actor (preserving numeric `0`),
+or `undefined` when no valid ID is present.
+*/
+export function resolveAuditUserId(user: unknown): string | undefined {
+  if (!isRecord(user)) {
     return undefined;
   }
 
-  return id;
+  const id = getOwnProperty(user, "id");
+  return isIdValue(id) ? String(id) : undefined;
 }
 
 /**

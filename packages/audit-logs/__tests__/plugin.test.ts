@@ -627,5 +627,73 @@ describe("payload-plugin-audit-logs", () => {
       });
       expect(JSON.stringify(createMock.mock.calls[0]?.[0].data)).not.toContain("secret-hash");
     });
+
+    it("preserves numeric ID 0 and enforces usersCollectionSlug on afterLogin and afterLogout", async () => {
+      const plugin = auditPlugin({
+        trackAuth: true,
+        usersCollectionSlug: "users",
+      });
+
+      const config = await plugin({
+        collections: [{ slug: "users", auth: true, fields: [] }],
+      } as unknown as Config);
+
+      const usersCol = config.collections?.find((c) => c.slug === "users");
+      const afterLogin = usersCol?.hooks?.afterLogin?.[0];
+      const afterLogout = usersCol?.hooks?.afterLogout?.[0];
+
+      const createMock = vi.fn().mockResolvedValue({});
+      const baseReq = {
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      };
+
+      // Numeric ID 0 on matching collection preserves numeric relationship ID and stringified documentId
+      const zeroUser = { id: 0, email: "root@example.com", collection: "users" };
+      await afterLogin?.({
+        user: zeroUser,
+        req: baseReq as unknown as PayloadRequest,
+        context: {},
+      } as never);
+      await afterLogout?.({
+        req: { ...baseReq, user: zeroUser } as unknown as PayloadRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(2);
+      expect(createMock.mock.calls[0]?.[0].data).toMatchObject({
+        action: "login",
+        documentId: "0",
+        user: 0,
+        userEmail: "root@example.com",
+      });
+      expect(createMock.mock.calls[1]?.[0].data).toMatchObject({
+        action: "logout",
+        documentId: "0",
+        user: 0,
+        userEmail: "root@example.com",
+      });
+
+      // Foreign auth collection omits relationship ID while keeping display identifier
+      createMock.mockClear();
+      const foreignUser = { id: 7, name: "External Customer", collection: "customers" };
+      await afterLogin?.({
+        user: foreignUser,
+        req: baseReq as unknown as PayloadRequest,
+        context: {},
+      } as never);
+      await afterLogout?.({
+        req: { ...baseReq, user: foreignUser } as unknown as PayloadRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(2);
+      expect(createMock.mock.calls[0]?.[0].data.user).toBeUndefined();
+      expect(createMock.mock.calls[0]?.[0].data.documentId).toBe("7");
+      expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("External Customer");
+      expect(createMock.mock.calls[1]?.[0].data.user).toBeUndefined();
+      expect(createMock.mock.calls[1]?.[0].data.documentId).toBe("7");
+      expect(createMock.mock.calls[1]?.[0].data.userEmail).toBe("External Customer");
+    });
   });
 });
