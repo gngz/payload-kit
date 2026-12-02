@@ -47,6 +47,9 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit"
   },
+  "devDependencies": {
+    "@payload-kit/internal-utils": "workspace:*"
+  },
   "peerDependencies": {
     "payload": "^3.0.0"
   },

@@ -705,18 +705,55 @@ Os seguintes controlos da arquitetura base e das remediações anteriores foram 
 
 ---
 
+## Adoção de Type Guards Partilhados (`@payload-kit/internal-utils/guards`)
+
+Foi criado o módulo partilhado `internal/utils/src/guards.ts` (`@payload-kit/internal-utils/guards`), com zero dependências de runtime (incluído no bundle por `tsdown`), contendo: `isRecord`, `isNonEmptyString`, `isBoolean`, `isFiniteNumber`, `isPositiveInteger`, `isIdValue`, `getOwnProperty`, `getOwnString`, `getOwnNonEmptyString` e `getOwnStringArray`.
+
+### Já migrados
+
+- `internal/utils/src/admin-access.ts` (`isRecord`, `getOwnString`, `getOwnProperty`)
+- `packages/audit-logs/src/utils/actor.ts` (`isRecord`, `isIdValue`, `getOwnProperty`, `getOwnNonEmptyString`)
+- `packages/rbac/src/roles/checker.ts` (`isRecord`, `getOwnString`, `getOwnNonEmptyString`, `getOwnStringArray`)
+
+### Locais ainda por atualizar para os guards partilhados
+
+| Pacote            | Ficheiro e Linhas                                                     | Padrão Atual                                                                                                                             | Guard Recomendado                                                                                                                   | Relação `SEC-*` |
+| ----------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `rbac`            | `packages/rbac/src/access/combinators.ts:43, 106, 154`                | `typeof resultItem === "object" && resultItem !== null`; `typeof result === "boolean"`                                                   | `isRecord(resultItem)` (rejeita `Array`); `isBoolean(result)`                                                                       | `SEC-17`        |
+| `rbac`            | `packages/rbac/src/access/field-combinators.ts:108`                   | `!isResult` sem verificar booleano                                                                                                       | `isBoolean(isResult)`                                                                                                               | `SEC-08`        |
+| `rbac`            | `packages/rbac/src/capabilities/resolver.ts:34, 86, 90, 119`          | `!user \|\| typeof user !== "object"`, `Object.hasOwn`, `typeof cap === "string" && cap.trim().length > 0`                               | `isRecord(user)`, `getOwnProperty`, `getOwnStringArray(user, "capabilities")`                                                       | `SEC-17`        |
+| `oidc`            | `packages/oidc/src/lib/http.ts:222, 289, 292`                         | Helper duplicado `isRecord` (`Boolean(v) && typeof v === "object" && !Array.isArray(v)`); `typeof body.error === "string" && body.error` | Importar `isRecord` e `getOwnNonEmptyString` de `@payload-kit/internal-utils/guards`                                                | —               |
+| `oidc`            | `packages/oidc/src/lib/id-token-verifier.ts:112-143`                  | `typeof payload.iss !== "string" \|\| !payload.iss`; falta check de `exp`                                                                | `isNonEmptyString(payload.iss)` e `isFiniteNumber(payload.exp)`                                                                     | `SEC-07`        |
+| `oidc`            | `packages/oidc/src/lib/discovery.ts:141`                              | `typeof document.issuer !== "string" \|\| !document.issuer.trim()`                                                                       | `!isNonEmptyString(document.issuer)`                                                                                                | —               |
+| `oidc`            | `packages/oidc/src/lib/token.ts:75, 164, 199`                         | `typeof data.access_token !== "string" \|\| !data.access_token`, `typeof claims.sub !== "string"`                                        | `isNonEmptyString(...)`                                                                                                             | —               |
+| `oidc`            | `packages/oidc/src/lib/role-resolver.ts:20, 27, 113-121`              | `typeof current !== "object"`, `Object.hasOwn(current, segment)`, `Object.hasOwn(mappingTable, group)`                                   | `isRecord(current)`, `getOwnProperty(...)`                                                                                          | —               |
+| `oidc`            | `packages/oidc/src/lib/settings.ts:104`                               | `typeof globalDocument?.autoCreateUser === "boolean"`                                                                                    | `isBoolean(globalDocument?.autoCreateUser)`                                                                                         | —               |
+| `oidc`            | `packages/oidc/src/lib/crypto.ts:82, 137`                             | `!signedState \|\| typeof signedState !== "string"`, `typeof maxAge === "number"`                                                        | `isNonEmptyString(signedState)`, `isFiniteNumber(maxAge)`                                                                           | —               |
+| `oidc`            | `packages/oidc/src/endpoints/callback-user-sync.ts:77, 208, 273, 347` | `typeof collectionAuth === "object"`, `typeof existingUser.loginAttempts === "number"`                                                   | `isRecord(collectionAuth)`, `isFiniteNumber(...)`, `isNonEmptyString(...)`                                                          | —               |
+| `oidc`            | `packages/oidc/src/endpoints/callback-session.ts:44`                  | `typeof collectionConfig.auth === "object"`                                                                                              | `isRecord(collectionConfig.auth)`                                                                                                   | —               |
+| `audit-logs`      | `packages/audit-logs/src/utils/prune.ts:62, 85`                       | `typeof days === "number" && Number.isFinite(days) && days > 0`                                                                          | `isPositiveInteger(days)` / `isPositiveInteger(maxRecords)`                                                                         | `SEC-18`        |
+| `audit-logs`      | `packages/audit-logs/src/utils/client-ip.ts:56, 124`                  | `typeof rawIp !== "string"`, `typeof options.trustedHops === "number"`                                                                   | `isNonEmptyString(rawIp)`, `isPositiveInteger(options.trustedHops)`                                                                 | `SEC-14`        |
+| `audit-logs`      | `packages/audit-logs/src/plugin.ts:36, 41, 76, 81, 236`               | `collections && typeof collections === "object"`, `typeof options === "object"`, `typeof retention?.job === "object"`                    | `isRecord(...)`                                                                                                                     | —               |
+| `audit-logs`      | `packages/audit-logs/src/tasks/prune-task.ts:15`                      | `typeof retention?.job === "object"`                                                                                                     | `isRecord(retention?.job)`                                                                                                          | `SEC-18`        |
+| `audit-logs`      | `packages/audit-logs/src/utils/diff.ts:35`                            | `typeof a === "object" && a !== null && typeof b === "object" && b !== null`                                                             | `isRecord(a) && isRecord(b)` (atenção a arrays/Date)                                                                                | `SEC-13`        |
+| `password-policy` | `packages/password-policy/src/plugin.ts:23, 79, 88, 92, 158`          | `req?.user && typeof req.user === "object"`, `typeof value !== "string" \|\| value.length === 0`                                         | `isRecord(...)`, `isNonEmptyString(...)` _(adicionar `@payload-kit/internal-utils` em `devDependencies`)_                           | `SEC-10`        |
+| `password-policy` | `packages/password-policy/src/validator.ts:27, 30`                    | `Object.hasOwn(failedRule.messages, locale)`                                                                                             | `getOwnString(failedRule.messages, locale)`                                                                                         | —               |
+| `language-pt-pt`  | `packages/language-pt-pt/src/plugin.ts:29, 34-35`                     | `Object.hasOwn(target, key)`, `typeof sourceValue === "object" && typeof targetValue === "object"`                                       | `getOwnProperty`, `isRecord(sourceValue) && isRecord(targetValue)` _(adicionar `@payload-kit/internal-utils` em `devDependencies`)_ | `SEC-20`        |
+
+---
+
 ## Plano de Remediação Priorizado
 
-1. **P0 (Corrigir imediatamente — Severidade Alta)**:
-   - `SEC-01` e `SEC-02` (`rbac`): validar `user.collection` em runtime quando `userCollectionSlug` estiver configurado e isolar completamente as opções omitidas em `createRbac()`.
-   - `SEC-03` (`oidc`): validar `auth.verify` **antes** de `payload.update`/`payload.create` em `syncOrProvisionUser`.
-   - `SEC-04` (`password-policy`): colocar `maxLength` primeiro, adicionar pré-limite UTF-16 $O(1)$ e eliminar `[...password]` na contagem de _code points_.
-   - `SEC-05` (`audit-logs`): só associar `audit-logs.user` quando `user.collection === usersCollectionSlug`.
-2. **P1 (Corrigir antes da release — Severidade Média)**:
-   - `SEC-06` e `SEC-07` (`oidc`): `claims.email_verified === true` estrito e `exp` obrigatório em `verifyIdToken`.
-   - `SEC-08` e `SEC-09` (`rbac`): `fieldNot`/`fieldOr`/`fieldAnd` estritos; proteção de escrita por omissão e travessia recursiva em `syncUserRolesField`.
+1. **P0 (Concluído — Severidade Alta)**:
+   - ~~`SEC-01` e `SEC-02` (`rbac`)~~ — **Resolvido** (`d6994b5`).
+   - ~~`SEC-03` (`oidc`)~~ — **Resolvido** (`d6994b5`, juntamente com `SEC-06`).
+   - ~~`SEC-04` (`password-policy`)~~ — **Resolvido** (`d6994b5`).
+   - ~~`SEC-05` (`audit-logs`)~~ — **Resolvido** (`d6994b5`, juntamente com `SEC-28`).
+2. **P1 (Próximo — Severidade Média)**:
+   - `SEC-07` (`oidc`): exigir `isFiniteNumber(payload.exp)` em `verifyIdToken`.
+   - `SEC-08` e `SEC-09` (`rbac`): `fieldNot`/`fieldOr`/`fieldAnd` estritos com `isBoolean`; proteção de escrita por omissão e travessia recursiva em `syncUserRolesField`.
    - `SEC-10` e `SEC-11` (`password-policy`): restringir fallback de `req.user` ao próprio documento e percorrer campos de layout em `attachPasswordFieldValidator`.
    - `SEC-12`, `SEC-13` e `SEC-22` (`audit-logs`): respeitar `includeFields` em snapshots, limitar profundidade / tratar `Buffer` / proteger `"__proto__"` em `sanitizeValue`/`calculateDiff`, e registar alterações a campos sensíveis sem expor os segredos.
    - `SEC-23` (`CI/CD`): fixar GitHub Actions por SHA, fixar versão/digest do `semgrep/semgrep` e substituir `npx --yes wrangler@4` por dependência fixa em `pnpm-lock.yaml`.
 3. **P2 (Endurecimento contínuo — Baixa / Infra / Docs)**:
-   - `SEC-14` a `SEC-21` e `SEC-24` a `SEC-29`, incluindo `internal` no Semgrep em `.github/workflows/security.yml` e correção de `SECURITY.md`.
+   - `SEC-14` a `SEC-21`, `SEC-25`, `SEC-26`, `SEC-27` e `SEC-29`, incluindo `internal` no Semgrep em `.github/workflows/security.yml`, correção de `SECURITY.md` e conclusão da migração para `@payload-kit/internal-utils/guards`.

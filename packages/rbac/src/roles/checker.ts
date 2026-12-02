@@ -1,3 +1,10 @@
+import {
+  getOwnNonEmptyString,
+  getOwnString,
+  getOwnStringArray,
+  isRecord,
+} from "@payload-kit/internal-utils/guards";
+
 import { getRbacConfig } from "../registry";
 import type { RoleCheckOptions, UserLike } from "../types";
 
@@ -10,19 +17,14 @@ export function isUserFromAllowedCollection(
   user: UserLike | null | undefined,
   userCollectionSlug?: string | null,
 ): boolean {
-  if (!user || typeof user !== "object") {
+  if (!isRecord(user)) {
     return false;
   }
 
   const expectedCollection =
     userCollectionSlug === undefined ? getRbacConfig()?.userCollectionSlug : userCollectionSlug;
 
-  if (!expectedCollection) {
-    return true;
-  }
-
-  const actualCollection = Object.hasOwn(user, "collection") ? user.collection : undefined;
-  return typeof actualCollection === "string" && actualCollection === expectedCollection;
+  return !expectedCollection || getOwnString(user, "collection") === expectedCollection;
 }
 
 /**
@@ -44,7 +46,7 @@ export function resolveUserRoles(
   optionsOrFieldName?: RoleCheckOptions | string,
 ): readonly string[] {
   const options = typeof optionsOrFieldName === "object" ? optionsOrFieldName : undefined;
-  if (!user || typeof user !== "object") {
+  if (!isRecord(user)) {
     const anonymousRole =
       options?.anonymousRole === undefined ? getRbacConfig()?.anonymousRole : options.anonymousRole;
 
@@ -64,15 +66,14 @@ export function resolveUserRoles(
   const fieldName = explicitFieldName ?? "role";
 
   // Always inspect the configured fieldName first to prevent shadowing by unrelated properties
-  const configuredValue = Object.hasOwn(user, fieldName) ? user[fieldName] : undefined;
-  if (Array.isArray(configuredValue)) {
-    return configuredValue
-      .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
-      .map((role) => role.trim());
+  const configuredArray = getOwnStringArray(user, fieldName);
+  if (configuredArray) {
+    return configuredArray;
   }
 
-  if (typeof configuredValue === "string" && configuredValue.trim().length > 0) {
-    return [configuredValue.trim()];
+  const configuredSingle = getOwnNonEmptyString(user, fieldName);
+  if (configuredSingle) {
+    return [configuredSingle.trim()];
   }
 
   // When a custom rolesFieldName was explicitly configured, never fall back to unrelated
@@ -82,17 +83,13 @@ export function resolveUserRoles(
   }
 
   // Fallback to default Payload conventions when no custom rolesFieldName was configured
-  const fallbackRoles = Object.hasOwn(user, "roles") ? user.roles : undefined;
-  if (Array.isArray(fallbackRoles)) {
-    return fallbackRoles
-      .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
-      .map((role) => role.trim());
+  const fallbackRoles = getOwnStringArray(user, "roles");
+  if (fallbackRoles) {
+    return fallbackRoles;
   }
 
-  const fallbackRole = Object.hasOwn(user, "role") ? user.role : undefined;
-  return typeof fallbackRole === "string" && fallbackRole.trim().length > 0
-    ? [fallbackRole.trim()]
-    : [];
+  const fallbackRole = getOwnNonEmptyString(user, "role");
+  return fallbackRole ? [fallbackRole.trim()] : [];
 }
 
 /**

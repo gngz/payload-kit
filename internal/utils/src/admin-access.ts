@@ -1,3 +1,5 @@
+import { getOwnProperty, getOwnString, isRecord } from "./guards";
+
 /**
 Options for {@link isDefaultAdminUser}.
 */
@@ -26,26 +28,21 @@ auth collection.
 @returns `true` when the user holds the `"admin"` role within the expected collection.
 */
 export function isDefaultAdminUser(user: unknown, options: DefaultAdminUserOptions = {}): boolean {
-  if (!user || typeof user !== "object") {
+  if (!isRecord(user)) {
     return false;
   }
 
   const { expectedCollectionSlug = "users", rolesField } = options;
-  const record = user as Record<string, unknown>;
+  const userCollection = getOwnString(user, "collection");
 
-  if (
-    expectedCollectionSlug &&
-    typeof record.collection === "string" &&
-    record.collection !== expectedCollectionSlug
-  ) {
+  if (expectedCollectionSlug && userCollection && userCollection !== expectedCollectionSlug) {
     return false;
   }
 
   const candidate =
-    rolesField && Object.hasOwn(record, rolesField)
-      ? record[rolesField]
-      : ((Object.hasOwn(record, "role") ? record.role : undefined) ??
-        (Object.hasOwn(record, "roles") ? record.roles : undefined));
+    rolesField && Object.hasOwn(user, rolesField)
+      ? getOwnProperty(user, rolesField)
+      : (getOwnProperty(user, "role") ?? getOwnProperty(user, "roles"));
 
   return Array.isArray(candidate) ? candidate.includes("admin") : candidate === "admin";
 }

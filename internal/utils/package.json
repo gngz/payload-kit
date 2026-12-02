@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     "./admin-access": "./src/admin-access.ts",
+    "./guards": "./src/guards.ts",
     "./sanitize": "./src/sanitize.ts"
   },
   "scripts": {
