@@ -2,6 +2,7 @@ import type { Payload } from "payload";
 import type { ReactElement } from "react";
 
 import { ENDPOINT_AUTHORIZE_PATH, SSO_SETTINGS_GLOBAL_SLUG } from "../../constants";
+import { resolveApiRoute } from "../../lib/http";
 import { readSsoSettingsGlobal } from "../../lib/settings";
 
 import { OidcLoginButton, type OidcLoginButtonProperties } from "./index";
@@ -60,8 +61,12 @@ export async function OidcLoginButtonServer(
 ): Promise<ReactElement> {
   const { payload, buttonLabel } = properties;
   let resolvedLabel = buttonLabel;
+  let resolvedAuthorizeUrl = properties.authorizeUrl;
 
   if (payload) {
+    if (!resolvedAuthorizeUrl) {
+      resolvedAuthorizeUrl = `${resolveApiRoute(payload)}${ENDPOINT_AUTHORIZE_PATH}`;
+    }
     const endpoints = payload.config?.endpoints || [];
     const isOidcActive = endpoints.some((endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH);
 
@@ -91,7 +96,7 @@ export async function OidcLoginButtonServer(
   // `i18n`, `locale`, `permissions`, `params`, `searchParams`, `user`, and `payload` with functions.
   return (
     <OidcLoginButton
-      authorizeUrl={properties.authorizeUrl}
+      authorizeUrl={resolvedAuthorizeUrl}
       buttonLabel={resolvedLabel}
       buttonSize={properties.buttonSize}
       buttonStyle={properties.buttonStyle}

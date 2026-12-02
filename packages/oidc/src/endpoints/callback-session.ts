@@ -17,8 +17,15 @@ export async function createPayloadSessionResponse(parameters: {
   userCollectionSlug: string;
   initialUser: UserDocument;
   returnTo: string;
+  defaultReturnTo?: string;
 }): Promise<Response> {
-  const { request, userCollectionSlug, initialUser, returnTo } = parameters;
+  const {
+    request,
+    userCollectionSlug,
+    initialUser,
+    returnTo,
+    defaultReturnTo = "/admin",
+  } = parameters;
   let user = initialUser;
 
   const collectionsRecord = request.payload.collections as Record<
@@ -107,7 +114,7 @@ export async function createPayloadSessionResponse(parameters: {
     token,
   });
 
-  const safeReturnTo = isSafeReturnToUrl(returnTo) ? returnTo : "/admin";
+  const safeReturnTo = isSafeReturnToUrl(returnTo) ? returnTo : defaultReturnTo;
 
   const headers = new Headers();
   headers.set("Location", safeReturnTo);

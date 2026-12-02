@@ -238,6 +238,25 @@ export interface OidcUiOptions {
   providerIcon?: "lock" | "user" | "key" | "shield" | "fingerprint";
 
   /**
+  Official Payload button style variant.
+
+  @defaultValue `'secondary'`
+  */
+  buttonStyle?: "secondary" | "primary" | "subtle" | "transparent" | "none" | "pill";
+
+  /**
+  Official Payload button size.
+
+  @defaultValue `'large'`
+  */
+  buttonSize?: "large" | "medium" | "small";
+
+  /**
+  Custom authorization endpoint URL (defaults to `${routes.api}/sso/authorize`).
+  */
+  authorizeUrl?: string;
+
+  /**
   Optional custom CSS class name applied to the button container.
   */
   className?: string;
@@ -252,6 +271,28 @@ export interface OidcUiOptions {
   When provided, overrides the default login button completely.
   */
   CustomButton?: string;
+}
+
+/**
+Parameters passed to {@link OidcPluginOptions.mapUserClaims}.
+*/
+export interface OidcUserClaimsMapperParameters {
+  /**
+  Verified OIDC user claims.
+  */
+  claims: OidcUserClaims;
+  /**
+  Existing Payload user document when linking/updating, or `undefined` when creating a new user.
+  */
+  existingUser?: Record<string, unknown>;
+  /**
+  Active Payload CMS instance.
+  */
+  payload: Payload;
+  /**
+  Incoming Payload request.
+  */
+  req: PayloadRequest;
 }
 
 /**
@@ -319,6 +360,24 @@ export interface OidcPluginOptions<TRole = string> {
   If specified, users with unlisted email domains will be rejected.
   */
   allowedEmailDomains?: string[];
+
+  /**
+  Whether linking an incoming OIDC identity to an existing local user by email
+  requires `claims.email_verified === true`. Disable only for trusted enterprise
+  IdPs (such as Microsoft Entra ID or ADFS) that omit the `email_verified` claim.
+
+  @defaultValue `true`
+  */
+  requireVerifiedEmail?: boolean;
+
+  /**
+  Optional callback returning additional fields to merge into the user document
+  when auto-provisioning or syncing an OIDC user (e.g. required custom fields
+  like `department` or `firstName`).
+  */
+  mapUserClaims?: (
+    parameters: OidcUserClaimsMapperParameters,
+  ) => Promise<Record<string, unknown> | undefined> | Record<string, unknown> | undefined;
 
   /**
   UI configuration and aesthetic options for the login button.

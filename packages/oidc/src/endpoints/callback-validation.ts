@@ -43,6 +43,7 @@ Validates incoming callback query parameters and temporary security cookies.
 export function validateCallbackRequest(
   request: PayloadRequest,
   serverUrl: string,
+  defaultReturnTo = "/admin",
 ): CallbackRequestContext {
   const url = new URL(request.url || "/api/sso/callback", serverUrl);
   const errorParameter = url.searchParams.get("error");
@@ -93,12 +94,12 @@ export function validateCallbackRequest(
   }
 
   const rawReturnTo = cookies.get(COOKIE_RETURN_TO_NAME);
-  let returnTo = "/admin";
+  let returnTo = defaultReturnTo;
   if (rawReturnTo) {
     try {
       returnTo = decodeURIComponent(rawReturnTo);
     } catch {
-      returnTo = "/admin";
+      returnTo = defaultReturnTo;
     }
   }
 

@@ -13,6 +13,8 @@ import { getOidcDiscovery } from "../lib/discovery";
 import {
   appendTemporarySsoCookies,
   buildErrorRedirectResponse,
+  resolveAdminRoute,
+  resolveApiRoute,
   resolveRedirectUri,
   resolveSafeReturnTo,
   resolveServerUrl,
@@ -29,15 +31,17 @@ Creates the authorize endpoint handler for the OIDC plugin.
 export function createAuthorizeHandler(options: SanitizedOidcPluginOptions): PayloadHandler {
   return async (request: PayloadRequest): Promise<Response> => {
     const serverUrl = resolveServerUrl(request.payload);
+    const adminRoute = resolveAdminRoute(request.payload);
+    const apiRoute = resolveApiRoute(request.payload);
 
     try {
       const runtimeSettings = await resolveSsoRuntimeSettings(request.payload, options);
       if (!runtimeSettings.ssoEnabled) {
         request.payload.logger.warn?.({ msg: "OIDC authorize blocked because SSO is disabled" });
-        return buildErrorRedirectResponse(serverUrl, "sso_disabled", false);
+        return buildErrorRedirectResponse(serverUrl, "sso_disabled", false, adminRoute);
       }
 
-      const returnTo = resolveSafeReturnTo(request.url, serverUrl);
+      const returnTo = resolveSafeReturnTo(request.url, serverUrl, adminRoute);
 
       // 1. Query OIDC discovery document
       const discovery = await getOidcDiscovery(options.issuer);
@@ -49,7 +53,7 @@ export function createAuthorizeHandler(options: SanitizedOidcPluginOptions): Pay
       const nonce = generateRandomString(32);
 
       // 3. Determine redirect URI
-      const redirectUri = resolveRedirectUri(options, serverUrl);
+      const redirectUri = resolveRedirectUri(options, serverUrl, apiRoute);
 
       // 4. Construct provider authorization URL
       const authorizationUrl = new URL(discovery.authorization_endpoint);
@@ -68,7 +72,7 @@ export function createAuthorizeHandler(options: SanitizedOidcPluginOptions): Pay
       request.payload.logger.debug?.({
         msg: "OIDC authorize redirecting to identity provider",
         redirectUri,
-        hasReturnTo: returnTo !== "/admin",
+        hasReturnTo: returnTo !== adminRoute,
       });
 
       // 5. Build response with temporary security cookies
@@ -99,7 +103,7 @@ export function createAuthorizeHandler(options: SanitizedOidcPluginOptions): Pay
         err: error instanceof Error ? error.message : String(error),
       });
 
-      return buildErrorRedirectResponse(serverUrl, "sso_authorize_failed", false);
+      return buildErrorRedirectResponse(serverUrl, "sso_authorize_failed", false, adminRoute);
     }
   };
 }

@@ -35,5 +35,6 @@ export type {
   OidcRoleResolverParameters,
   OidcUiOptions,
   OidcUserClaims,
+  OidcUserClaimsMapperParameters,
   SsoSettingsDocument,
 } from "./types";

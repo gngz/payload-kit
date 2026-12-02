@@ -2,7 +2,13 @@ import type { PayloadHandler, PayloadRequest } from "payload";
 
 import { DEFAULT_AUTH_COLLECTION_SLUG } from "../constants";
 import { getOidcDiscovery } from "../lib/discovery";
-import { buildErrorRedirectResponse, resolveRedirectUri, resolveServerUrl } from "../lib/http";
+import {
+  buildErrorRedirectResponse,
+  resolveAdminRoute,
+  resolveApiRoute,
+  resolveRedirectUri,
+  resolveServerUrl,
+} from "../lib/http";
 import { resolveSsoRuntimeSettings } from "../lib/settings";
 import { exchangeCodeForTokens, OidcTokenError, resolveUserClaims } from "../lib/token";
 import type { SanitizedOidcPluginOptions } from "../types";
@@ -23,6 +29,8 @@ Creates the OAuth2 / OIDC callback endpoint handler.
 export function createCallbackHandler(options: SanitizedOidcPluginOptions): PayloadHandler {
   return async (request: PayloadRequest): Promise<Response> => {
     const serverUrl = resolveServerUrl(request.payload);
+    const adminRoute = resolveAdminRoute(request.payload);
+    const apiRoute = resolveApiRoute(request.payload);
     const userCollectionSlug = options.userCollectionSlug || DEFAULT_AUTH_COLLECTION_SLUG;
     const typedSlug = userCollectionSlug as "users";
 
@@ -30,18 +38,22 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
       const runtimeSettings = await resolveSsoRuntimeSettings(request.payload, options);
       if (!runtimeSettings.ssoEnabled) {
         request.payload.logger.warn?.({ msg: "OIDC callback blocked because SSO is disabled" });
-        return buildErrorRedirectResponse(serverUrl, "sso_disabled");
+        return buildErrorRedirectResponse(serverUrl, "sso_disabled", true, adminRoute);
       }
 
-      const { code, codeVerifier, nonce, returnTo } = validateCallbackRequest(request, serverUrl);
+      const { code, codeVerifier, nonce, returnTo } = validateCallbackRequest(
+        request,
+        serverUrl,
+        adminRoute,
+      );
 
       request.payload.logger.debug?.({
         msg: "OIDC callback request validated",
-        hasReturnTo: Boolean(returnTo && returnTo !== "/admin"),
+        hasReturnTo: Boolean(returnTo && returnTo !== adminRoute),
       });
 
       const discovery = await getOidcDiscovery(options.issuer);
-      const redirectUri = resolveRedirectUri(options, serverUrl);
+      const redirectUri = resolveRedirectUri(options, serverUrl, apiRoute);
 
       const tokens = await exchangeCodeForTokens({
         tokenEndpoint: discovery.token_endpoint,
@@ -77,6 +89,8 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         collectionSlug: typedSlug,
         claims,
         runtimeSettings,
+        requireVerifiedEmail: options.requireVerifiedEmail,
+        mapUserClaims: options.mapUserClaims,
       });
 
       request.payload.logger.debug?.({
@@ -90,6 +104,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         userCollectionSlug,
         initialUser: user,
         returnTo,
+        defaultReturnTo: adminRoute,
       });
 
       request.payload.logger.info?.({
@@ -106,7 +121,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
           code: error.code,
           reason: error.message,
         });
-        return buildErrorRedirectResponse(serverUrl, error.code);
+        return buildErrorRedirectResponse(serverUrl, error.code, true, adminRoute);
       }
 
       request.payload.logger.error({
@@ -114,7 +129,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         err: error instanceof Error ? error.message : String(error),
       });
 
-      return buildErrorRedirectResponse(serverUrl, "sso_callback_failed");
+      return buildErrorRedirectResponse(serverUrl, "sso_callback_failed", true, adminRoute);
     }
   };
 }

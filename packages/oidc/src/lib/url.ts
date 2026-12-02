@@ -29,11 +29,12 @@ export function isSafeReturnToUrl(path?: unknown): path is string {
 }
 
 /**
-Returns a sanitized internal redirect path, falling back to `'/admin'` if unsafe.
+Returns a sanitized internal redirect path, falling back to `fallback` (default `'/admin'`) if unsafe.
 
 @param path - Candidate returnTo path.
+@param fallback - Fallback path used when `path` is missing or unsafe.
 @returns Safe relative internal route.
 */
-export function sanitizeReturnToUrl(path?: unknown): string {
-  return isSafeReturnToUrl(path) ? path : "/admin";
+export function sanitizeReturnToUrl(path?: unknown, fallback = "/admin"): string {
+  return isSafeReturnToUrl(path) ? path : fallback;
 }

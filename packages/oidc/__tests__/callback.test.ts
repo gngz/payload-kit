@@ -706,4 +706,81 @@ describe("OIDC createCallbackHandler", () => {
     expect(createMock).toHaveBeenCalledTimes(1);
     expect(createMock.mock.calls[0][0].data).not.toHaveProperty("password");
   });
+
+  it("should respect custom config.routes.admin and config.routes.api", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const mockRequest = {
+      url: "http://localhost:3000/cms-api/sso/callback",
+      payload: {
+        config: {
+          serverURL: "http://localhost:3000",
+          routes: { admin: "/backoffice", api: "/cms-api" },
+        },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers(),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(
+      "http://localhost:3000/backoffice/login?error=sso_missing_code_or_state",
+    );
+  });
+
+  it("should support mapUserClaims and requireVerifiedEmail: false", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "entra-sub-1",
+      email: "corp@example.com",
+      name: "Corp User",
+      department: "Engineering",
+      groups: ["admins"],
+    });
+
+    const createdUser = {
+      id: "corp-user-1",
+      email: "corp@example.com",
+      oidcSub: "entra-sub-1",
+      department: "Engineering",
+      role: "admin",
+      sessions: [],
+    };
+    const createMock = vi.fn().mockResolvedValue(createdUser);
+
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      requireVerifiedEmail: false,
+      mapUserClaims: ({ claims }) => ({
+        department: typeof claims.department === "string" ? claims.department : "General",
+      }),
+    });
+    const signedState = signState("state-entra", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections: createAuthCollectionsMock(),
+        db: { updateOne: vi.fn().mockResolvedValue(createdUser) },
+        find: vi.fn().mockResolvedValue({ docs: [] }),
+        create: createMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          department: "Engineering",
+        }),
+      }),
+    );
+  });
 });

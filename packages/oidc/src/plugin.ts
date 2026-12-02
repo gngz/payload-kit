@@ -29,6 +29,15 @@ function buildLoginComponentEntry(options: OidcPluginOptions<unknown>): CustomCo
   if (options.ui?.providerIcon !== undefined) {
     clientProperties.providerIcon = options.ui.providerIcon;
   }
+  if (options.ui?.buttonStyle !== undefined) {
+    clientProperties.buttonStyle = options.ui.buttonStyle;
+  }
+  if (options.ui?.buttonSize !== undefined) {
+    clientProperties.buttonSize = options.ui.buttonSize;
+  }
+  if (options.ui?.authorizeUrl !== undefined) {
+    clientProperties.authorizeUrl = options.ui.authorizeUrl;
+  }
   if (options.ui?.className !== undefined) {
     clientProperties.className = options.ui.className;
   }

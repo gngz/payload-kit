@@ -104,9 +104,10 @@ function resolveLocalizedText(
   fallbackPt: string,
   fallbackEn: string,
 ): string {
-  if (!value) return locale === "en" ? fallbackEn : fallbackPt;
+  const fallback = locale === "en" ? fallbackEn : fallbackPt;
+  if (!value) return fallback;
   if (typeof value === "string") return value;
-  return value[locale] || value.pt || value.en || fallbackPt;
+  return value[locale] || value.en || value.pt || fallback;
 }
 
 /**
@@ -132,7 +133,7 @@ export function OidcLoginButton(properties: OidcLoginButtonProperties): ReactEle
   } = properties;
 
   const { i18n } = useTranslation();
-  const locale: "pt" | "en" = i18n.language?.toLowerCase().startsWith("en") ? "en" : "pt";
+  const locale: "pt" | "en" = i18n.language?.toLowerCase().startsWith("pt") ? "pt" : "en";
 
   const safeAuthorizeUrl = isSafeReturnToUrl(authorizeUrl) ? authorizeUrl : DEFAULT_AUTHORIZE_PATH;
 

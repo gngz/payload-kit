@@ -64,35 +64,40 @@ pnpm payload generate:importmap
 
 ## Plugin options (`OidcPluginOptions<TRole>`)
 
-| Option                      | Type                                 | Default                                    | Notes                                                                      |
-| --------------------------- | ------------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------- |
-| `enabled`                   | `boolean`                            | `true`                                     | Set to `false` to skip plugin registration                                 |
-| `issuer`                    | `string`                             | required when enabled                      | Base issuer URL; fetches `/.well-known/openid-configuration`               |
-| `clientId`                  | `string`                             | required when enabled                      | Registered OAuth2/OIDC client ID                                           |
-| `clientSecret`              | `string`                             | `undefined`                                | Optional for public PKCE clients                                           |
-| `scopes`                    | `string[]`                           | `["openid", "profile", "email", "groups"]` | Requested OAuth2 scopes                                                    |
-| `redirectUri`               | `string`                             | `${serverURL}/api/sso/callback`            | Must match the callback URL registered in the IdP                          |
-| `userCollectionSlug`        | `string`                             | `"users"`                                  | Auth collection to log into and provision                                  |
-| `autoCreateUser`            | `boolean`                            | `false`                                    | When `false`, only pre-existing users can sign in                          |
-| `allowedEmailDomains`       | `string[]`                           | `undefined`                                | Optional email domain allowlist                                            |
-| `ui`                        | `OidcUiOptions`                      | `undefined`                                | Admin login button placement and styling                                   |
-| `enableAdminSettingsGlobal` | `boolean`                            | `false`                                    | Registers the `sso-settings` Global for runtime toggles and group mappings |
-| `adminGroup`                | `string \| Record<string, string>`   | `"Administration"`                         | Sidebar group for `sso-settings`                                           |
-| `settingsAccess`            | `{ read?: Access; update?: Access }` | admin role check                           | Access overrides for `sso-settings`                                        |
-| `roleMapping`               | `OidcRoleMappingConfig<TRole>`       | `undefined`                                | IdP claim-to-role mapping or custom resolver                               |
+| Option                      | Type                                                                      | Default                                    | Notes                                                                      |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------- |
+| `enabled`                   | `boolean`                                                                 | `true`                                     | Set to `false` to skip plugin registration                                 |
+| `issuer`                    | `string`                                                                  | required when enabled                      | Base issuer URL; fetches `/.well-known/openid-configuration`               |
+| `clientId`                  | `string`                                                                  | required when enabled                      | Registered OAuth2/OIDC client ID                                           |
+| `clientSecret`              | `string`                                                                  | `undefined`                                | Optional for public PKCE clients                                           |
+| `scopes`                    | `string[]`                                                                | `["openid", "profile", "email", "groups"]` | Requested OAuth2 scopes                                                    |
+| `redirectUri`               | `string`                                                                  | `${serverURL}/api/sso/callback`            | Must match the callback URL registered in the IdP                          |
+| `userCollectionSlug`        | `string`                                                                  | `"users"`                                  | Auth collection to log into and provision                                  |
+| `autoCreateUser`            | `boolean`                                                                 | `false`                                    | When `false`, only pre-existing users can sign in                          |
+| `allowedEmailDomains`       | `string[]`                                                                | `undefined`                                | Optional email domain allowlist                                            |
+| `requireVerifiedEmail`      | `boolean`                                                                 | `true`                                     | Set `false` only for trusted IdPs omitting `email_verified`                |
+| `mapUserClaims`             | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`                                | Maps extra IdP claims into user fields on create/update                    |
+| `ui`                        | `OidcUiOptions`                                                           | `undefined`                                | Admin login button placement and styling                                   |
+| `enableAdminSettingsGlobal` | `boolean`                                                                 | `false`                                    | Registers the `sso-settings` Global for runtime toggles and group mappings |
+| `adminGroup`                | `string \| Record<string, string>`                                        | `"Administration"`                         | Sidebar group for `sso-settings`                                           |
+| `settingsAccess`            | `{ read?: Access; update?: Access }`                                      | admin role check                           | Access overrides for `sso-settings`                                        |
+| `roleMapping`               | `OidcRoleMappingConfig<TRole>`                                            | `undefined`                                | IdP claim-to-role mapping or custom resolver                               |
 
 ### `ui` (`OidcUiOptions`)
 
-| Option         | Type                                                     | Default                                         |
-| -------------- | -------------------------------------------------------- | ----------------------------------------------- |
-| `injection`    | `"manual" \| "beforeLogin" \| "afterLogin"`              | `"manual"`                                      |
-| `buttonLabel`  | `string \| Record<string, string>`                       | `{ pt: "Login com SSO", en: "Login with SSO" }` |
-| `showDivider`  | `boolean`                                                | `true`                                          |
-| `dividerText`  | `string \| Record<string, string>`                       | `{ pt: "ou", en: "or" }`                        |
-| `providerIcon` | `"lock" \| "user" \| "key" \| "shield" \| "fingerprint"` | `"lock"`                                        |
-| `className`    | `string`                                                 | `undefined`                                     |
-| `style`        | `Record<string, string \| number>`                       | `undefined`                                     |
-| `CustomButton` | `string`                                                 | `undefined` (Payload import map path)           |
+| Option         | Type                                                                        | Default                                         |
+| -------------- | --------------------------------------------------------------------------- | ----------------------------------------------- |
+| `injection`    | `"manual" \| "beforeLogin" \| "afterLogin"`                                 | `"manual"`                                      |
+| `buttonLabel`  | `string \| Record<string, string>`                                          | `{ pt: "Login com SSO", en: "Login with SSO" }` |
+| `showDivider`  | `boolean`                                                                   | `true`                                          |
+| `dividerText`  | `string \| Record<string, string>`                                          | `{ pt: "ou", en: "or" }`                        |
+| `providerIcon` | `"lock" \| "user" \| "key" \| "shield" \| "fingerprint"`                    | `"lock"`                                        |
+| `buttonStyle`  | `"secondary" \| "primary" \| "subtle" \| "transparent" \| "none" \| "pill"` | `"secondary"`                                   |
+| `buttonSize`   | `"large" \| "medium" \| "small"`                                            | `"large"`                                       |
+| `authorizeUrl` | `string`                                                                    | `${routes.api}/sso/authorize`                   |
+| `className`    | `string`                                                                    | `undefined`                                     |
+| `style`        | `Record<string, string \| number>`                                          | `undefined`                                     |
+| `CustomButton` | `string`                                                                    | `undefined` (Payload import map path)           |
 
 ### `roleMapping` (`OidcRoleMappingConfig<TRole>`)
 

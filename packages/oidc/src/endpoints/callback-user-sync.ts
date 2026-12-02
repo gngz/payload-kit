@@ -5,7 +5,7 @@ import type { PayloadRequest, Where } from "payload";
 import { hashIdentifierSuffix } from "../lib/crypto";
 import { resolveUserRoleData } from "../lib/role-resolver";
 import type { ResolvedSsoRuntimeSettings } from "../lib/settings";
-import type { OidcUserClaims } from "../types";
+import type { OidcPluginOptions, OidcUserClaims } from "../types";
 import { CallbackValidationError } from "./callback-validation";
 
 /**
@@ -24,6 +24,7 @@ async function findExistingUser(
   request: PayloadRequest,
   collectionSlug: "users",
   claims: OidcUserClaims,
+  shouldRequireVerifiedEmail = true,
 ): Promise<UserDocument | undefined> {
   const existingBySub = await request.payload.find({
     collection: collectionSlug,
@@ -47,8 +48,8 @@ async function findExistingUser(
     return undefined;
   }
 
-  // Prevent Account Takeover: Only link pre-existing local account if email is explicitly verified
-  if (claims.email_verified !== true) {
+  // Prevent Account Takeover: Only link pre-existing local account if email is verified (unless explicitly opted out)
+  if (shouldRequireVerifiedEmail && claims.email_verified !== true) {
     request.payload.logger.warn({
       msg: "Refusing to link existing local user because OIDC email is not verified",
       sub: claims.sub,
@@ -184,9 +185,23 @@ export async function syncOrProvisionUser(parameters: {
   collectionSlug: "users";
   claims: OidcUserClaims;
   runtimeSettings: ResolvedSsoRuntimeSettings;
+  requireVerifiedEmail?: boolean;
+  mapUserClaims?: OidcPluginOptions["mapUserClaims"];
 }): Promise<UserDocument> {
-  const { request, collectionSlug, claims, runtimeSettings } = parameters;
-  const existingUser = await findExistingUser(request, collectionSlug, claims);
+  const {
+    request,
+    collectionSlug,
+    claims,
+    runtimeSettings,
+    requireVerifiedEmail = true,
+    mapUserClaims,
+  } = parameters;
+  const existingUser = await findExistingUser(
+    request,
+    collectionSlug,
+    claims,
+    requireVerifiedEmail,
+  );
 
   if (existingUser) {
     assertAccountNotLocked(existingUser, claims.sub, request);
@@ -199,7 +214,17 @@ export async function syncOrProvisionUser(parameters: {
       req: request,
     });
 
+    const mappedUserData = mapUserClaims
+      ? await mapUserClaims({
+          claims,
+          existingUser,
+          payload: request.payload,
+          req: request,
+        })
+      : undefined;
+
     const updateData: Record<string, unknown> = {
+      ...mappedUserData,
       oidcSub: claims.sub,
       authProvider: "oidc",
       lastOidcLogin: new Date().toISOString(),
@@ -261,6 +286,15 @@ export async function syncOrProvisionUser(parameters: {
     );
   }
 
+  const mappedUserData = mapUserClaims
+    ? await mapUserClaims({
+        claims,
+        existingUser: undefined,
+        payload: request.payload,
+        req: request,
+      })
+    : undefined;
+
   const collectionAuth = request.payload.collections?.[collectionSlug]?.config?.auth;
   const isLocalStrategyDisabled =
     typeof collectionAuth === "object" && Boolean(collectionAuth.disableLocalStrategy);
@@ -271,6 +305,7 @@ export async function syncOrProvisionUser(parameters: {
       email: resolveNewAccountEmail(claims),
       name: resolveDisplayName(claims),
       ...(!isLocalStrategyDisabled && { password: generateProvisionedPassword() }),
+      ...mappedUserData,
       oidcSub: claims.sub,
       authProvider: "oidc",
       lastOidcLogin: new Date().toISOString(),

@@ -5,8 +5,9 @@ import {
   COOKIE_RETURN_TO_NAME,
   COOKIE_STATE_NAME,
   COOKIE_VERIFIER_NAME,
-  DEFAULT_CALLBACK_PATH,
   DEFAULT_FETCH_TIMEOUT_MS,
+  ENDPOINT_AUTHORIZE_PATH,
+  ENDPOINT_CALLBACK_PATH,
   KNOWN_SSO_ERROR_CODES,
 } from "../constants";
 import type { SanitizedOidcPluginOptions } from "../types";
@@ -31,17 +32,55 @@ export function resolveServerUrl(payload: Payload): string {
 }
 
 /**
+Resolves the normalized Payload Admin route prefix (defaults to `'/admin'`).
+
+@param payload - Active Payload instance.
+@returns Normalized Admin route prefix without trailing slashes (or `'/'`).
+*/
+export function resolveAdminRoute(payload: Payload): string {
+  const raw = payload.config?.routes?.admin?.trim();
+  if (!raw) {
+    return "/admin";
+  }
+  const normalized = raw.replace(/\/+$/, "");
+  if (!normalized) {
+    return "/";
+  }
+  return normalized.startsWith("/") ? normalized : `/${normalized}`;
+}
+
+/**
+Resolves the normalized Payload API route prefix (defaults to `'/api'`).
+
+@param payload - Active Payload instance.
+@returns Normalized API route prefix without trailing slashes (or `''` when root).
+*/
+export function resolveApiRoute(payload: Payload): string {
+  const raw = payload.config?.routes?.api?.trim();
+  if (!raw) {
+    return "/api";
+  }
+  const normalized = raw.replace(/\/+$/, "");
+  if (!normalized) {
+    return "";
+  }
+  return normalized.startsWith("/") ? normalized : `/${normalized}`;
+}
+
+/**
 Resolves the OIDC callback redirect URI from options or server configuration.
 
 @param options - Configured OIDC plugin options.
 @param serverUrl - Normalized server base URL.
+@param apiRoute - Normalized Payload API route prefix (defaults to `'/api'`).
 @returns Absolute OIDC callback redirect URI.
 */
 export function resolveRedirectUri(
   options: Pick<SanitizedOidcPluginOptions, "redirectUri">,
   serverUrl: string,
+  apiRoute = "/api",
 ): string {
-  return options.redirectUri || `${serverUrl}${DEFAULT_CALLBACK_PATH}`;
+  return options.redirectUri || `${serverUrl}${apiRoute}${ENDPOINT_CALLBACK_PATH}`;
 }
 
 /**
@@ -49,11 +88,16 @@ Extracts and validates an optional relative post-login destination from a reques
 
 @param rawUrl - Incoming request URL string.
 @param serverUrl - Normalized server base URL.
-@returns Sanitized internal return path, defaulting to `'/admin'`.
+@param defaultReturnTo - Fallback Admin route (defaults to `'/admin'`).
+@returns Sanitized internal return path, defaulting to `defaultReturnTo`.
 */
-export function resolveSafeReturnTo(rawUrl: string | undefined, serverUrl: string): string {
-  const parsedRequestUrl = new URL(rawUrl || "/api/sso/authorize", serverUrl);
-  return sanitizeReturnToUrl(parsedRequestUrl.searchParams.get("returnTo"));
+export function resolveSafeReturnTo(
+  rawUrl: string | undefined,
+  serverUrl: string,
+  defaultReturnTo = "/admin",
+): string {
+  const parsedRequestUrl = new URL(rawUrl || `/api${ENDPOINT_AUTHORIZE_PATH}`, serverUrl);
+  return sanitizeReturnToUrl(parsedRequestUrl.searchParams.get("returnTo"), defaultReturnTo);
 }
 
 /**
@@ -116,9 +160,11 @@ export function buildErrorRedirectResponse(
   serverUrl: string,
   errorCode: string,
   shouldClearCookies = true,
+  adminRoute = "/admin",
 ): Response {
   const safeErrorCode = sanitizeSsoErrorCode(errorCode);
-  const target = new URL(`/admin/login?error=${encodeURIComponent(safeErrorCode)}`, serverUrl);
+  const loginPath = adminRoute === "/" ? "/login" : `${adminRoute.replace(/\/+$/, "")}/login`;
+  const target = new URL(`${loginPath}?error=${encodeURIComponent(safeErrorCode)}`, serverUrl);
   const headers = new Headers();
   headers.set("Location", target.href);
   headers.set("Cache-Control", "no-store");
