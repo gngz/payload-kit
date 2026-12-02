@@ -70,6 +70,32 @@ function isUpdatingOwnDocument(
   return !actorCollection || !targetCollection || actorCollection === targetCollection;
 }
 
+type PasswordFieldOverrides = Partial<
+  Omit<Extract<TextField, { hasMany?: false }>, "name" | "type" | "hasMany">
+>;
+
+function resolvePasswordPolicy(options: PasswordPolicyPluginOptions) {
+  const { defaultLocale = "pt", resolveLocale, passwordRules, ...policyOptions } = options;
+  const rules = passwordRules ?? buildPasswordRules(policyOptions);
+  const validate = createPasswordValidator(rules, defaultLocale);
+  return { defaultLocale, resolveLocale, validate };
+}
+
+function buildDefaultPasswordField(
+  validatePassword: TextFieldSingleValidation,
+  overrides?: PasswordFieldOverrides,
+): TextField {
+  return {
+    hidden: true,
+    virtual: true,
+    ...overrides,
+    name: "password",
+    type: "text",
+    hasMany: false,
+    validate: combinePasswordValidators(validatePassword, overrides?.validate),
+  };
+}
+
 /**
 Creates a pre-configured Payload `password` field with the password policy validator attached.
 Use this factory when placing a custom `password` field inside layout containers
@@ -81,22 +107,11 @@ Use this factory when placing a custom `password` field inside layout containers
 */
 export function createPasswordField(
   options: PasswordPolicyPluginOptions = {},
-  overrides?: Partial<Omit<Extract<TextField, { hasMany?: false }>, "name" | "type" | "hasMany">>,
+  overrides?: PasswordFieldOverrides,
 ): TextField {
-  const { defaultLocale = "pt", resolveLocale, passwordRules, ...policyOptions } = options;
-  const rules = passwordRules ?? buildPasswordRules(policyOptions);
-  const validate = createPasswordValidator(rules, defaultLocale);
+  const { defaultLocale, resolveLocale, validate } = resolvePasswordPolicy(options);
   const validatePassword = createPasswordFieldValidator(validate, defaultLocale, resolveLocale);
-
-  return {
-    hidden: true,
-    virtual: true,
-    ...overrides,
-    name: "password",
-    type: "text",
-    hasMany: false,
-    validate: combinePasswordValidators(validatePassword, overrides?.validate),
-  };
+  return buildDefaultPasswordField(validatePassword, overrides);
 }
 
 function attachPasswordFieldValidator(
@@ -121,21 +136,7 @@ function attachPasswordFieldValidator(
   const hasNestedPasswordField = flattenTopLevelFields(fields).some(
     (field) => "name" in field && field.name === "password",
   );
-  if (hasNestedPasswordField) {
-    return fields;
-  }
-
-  return [
-    ...fields,
-    {
-      name: "password",
-      type: "text",
-      hasMany: false,
-      hidden: true,
-      virtual: true,
-      validate: validatePassword,
-    },
-  ];
+  return hasNestedPasswordField ? fields : [...fields, buildDefaultPasswordField(validatePassword)];
 }
 
 function createPasswordFieldValidator(
@@ -181,17 +182,8 @@ validator (covering `create`, `update`, and `resetPassword`).
 @returns A Payload {@link Plugin}.
 */
 export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}): Plugin {
-  const {
-    enabled = true,
-    collections: targetCollections,
-    passwordRules,
-    defaultLocale = "pt",
-    resolveLocale,
-    ...policyOptions
-  } = options;
-
-  const rules = passwordRules ?? buildPasswordRules(policyOptions);
-  const validate = createPasswordValidator(rules, defaultLocale);
+  const { enabled = true, collections: targetCollections } = options;
+  const { defaultLocale, resolveLocale, validate } = resolvePasswordPolicy(options);
   const targetSlugs = targetCollections ? new Set(targetCollections) : undefined;
 
   return (incomingConfig: Config): Config => {
