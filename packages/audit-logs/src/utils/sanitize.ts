@@ -50,7 +50,15 @@ export const DEFAULT_INTERNAL_FIELDS: readonly string[] = [
 
 const MAX_SANITIZE_DEPTH = 32;
 const MAX_SANITIZE_NODES = 10_000;
-const FORBIDDEN_SANITIZE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+Property keys that must never be copied into sanitized audit payloads or diffs.
+*/
+export const FORBIDDEN_SANITIZE_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
 
 interface SanitizeState {
   visitedNodes: number;

@@ -27,7 +27,7 @@ export function resolveAuditUserRelationshipId(
   }
 
   const collection = getOwnProperty(user, "collection");
-  return collection === undefined || collection === usersCollectionSlug ? id : undefined;
+  return collection === usersCollectionSlug ? id : undefined;
 }
 
 /**

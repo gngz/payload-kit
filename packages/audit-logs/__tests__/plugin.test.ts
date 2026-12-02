@@ -533,6 +533,26 @@ describe("payload-plugin-audit-logs", () => {
       expect(createMock).toHaveBeenCalledTimes(1);
       expect(createMock.mock.calls[0]?.[0].data.user).toBe(1);
       expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("admin@example.com");
+
+      // Missing user.collection fails closed on the relationship link while keeping userEmail
+      createMock.mockClear();
+      const missingCollectionRequest = {
+        user: { id: 1, email: "untyped@example.com" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await afterChange?.({
+        doc: { id: "ord-3", status: "delivered" },
+        previousDoc: { id: "ord-3", status: "shipped" },
+        operation: "update",
+        req: missingCollectionRequest,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock.mock.calls[0]?.[0].data.user).toBeUndefined();
+      expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("untyped@example.com");
     });
 
     it("enforces includeFields allowlist on create, delete, and global snapshots (SEC-12)", async () => {

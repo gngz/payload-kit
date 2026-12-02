@@ -29,7 +29,7 @@ export function isUserFromAllowedCollection(
 Extracts and normalizes the assigned roles of a user into an array of string identifiers.
 
 @param user - The user object to inspect, or null/undefined.
-@param rolesFieldName - Name of the field containing the role(s). Defaults to plugin config or `'role'`.
+@param optionsOrFieldName - Role check options or explicit field name containing the role(s). Defaults to plugin config or `'role'`.
 @returns An array of trimmed, non-empty role identifiers.
 
 @example

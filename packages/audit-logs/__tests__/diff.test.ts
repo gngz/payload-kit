@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateDiff } from "../src/utils/diff";
+import { calculateDiff, resolveUpdateAuditDiff } from "../src/utils/diff";
 
 describe("calculateDiff", () => {
   it("should return an empty diff when both documents are identical", () => {
@@ -108,13 +108,51 @@ describe("calculateDiff", () => {
     });
   });
 
-  it("handles __proto__ own keys safely without mutating diff prototype (SEC-13)", () => {
-    const previous = JSON.parse('{"__proto__":{"a":1}}') as Record<string, unknown>;
-    const current = JSON.parse('{"__proto__":{"a":2}}') as Record<string, unknown>;
+  it("strips forbidden prototype keys (__proto__, constructor, prototype) safely (SEC-13)", () => {
+    const previous = JSON.parse(
+      '{"__proto__":{"a":1},"constructor":{"b":1},"prototype":{"c":1}}',
+    ) as Record<string, unknown>;
+    const current = JSON.parse(
+      '{"__proto__":{"a":2},"constructor":{"b":2},"prototype":{"c":2}}',
+    ) as Record<string, unknown>;
 
     const diff = calculateDiff(previous, current);
 
     expect(Object.getPrototypeOf(diff)).toBe(Object.prototype);
-    expect(Object.keys(diff)).toContain("__proto__");
+    expect(Object.keys(diff)).toEqual([]);
+  });
+});
+
+describe("resolveUpdateAuditDiff", () => {
+  it("records [REDACTED] for custom excludeFields when only excluded fields change (SEC-22)", () => {
+    const previous = { title: "Order", stripeSecret: "sk_old", updatedAt: "2026-01-01" };
+    const current = { title: "Order", stripeSecret: "sk_new", updatedAt: "2026-01-02" };
+
+    const diff = resolveUpdateAuditDiff(previous, current, {
+      excludeFields: ["stripeSecret"],
+    });
+
+    expect(diff).toEqual({
+      stripeSecret: { before: "[REDACTED]", after: "[REDACTED]" },
+    });
+  });
+
+  it("respects includeFields allowlist when checking redacted sensitive fields", () => {
+    const previous = { title: "Order", password: "old" };
+    const current = { title: "Order", password: "new" };
+
+    expect(
+      resolveUpdateAuditDiff(previous, current, {
+        includeFields: ["title"],
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveUpdateAuditDiff(previous, current, {
+        includeFields: ["title", "password"],
+      }),
+    ).toEqual({
+      password: { before: "[REDACTED]", after: "[REDACTED]" },
+    });
   });
 });

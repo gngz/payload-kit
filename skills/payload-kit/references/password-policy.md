@@ -74,7 +74,7 @@ Pass `context: { skipPasswordPolicy: true }` on Local API calls (such as seed sc
 
 ## Additional exports
 
-- `createPasswordField(options?, overrides?)`: Field factory for placing a policy-validated `password` field inside layout containers (`tabs`, `row`, `collapsible`) without bypassing `resetPassword` validation.
+- `createPasswordField(options?, overrides?)`: **Required** when placing a custom `password` field inside layout containers (`tabs`, `row`, `collapsible`), because the plugin does not auto-attach its field validator to nested fields (without it, `resetPassword` bypasses policy validation).
 - `buildPasswordRules`, `validatePassword`, `createPasswordValidator`
 - `DEFAULT_PASSWORD_RULES`, `PASSWORD_MIN_LENGTH` (`12`), `PASSWORD_MAX_LENGTH` (`128`)
 - Types: `PasswordLocale`, `PasswordPolicyOptions`, `PasswordPolicyPluginOptions`, `PasswordRule`, `PasswordRuleContext`

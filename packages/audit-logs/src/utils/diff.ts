@@ -1,5 +1,10 @@
 import type { AuditDiff } from "../types";
-import { DEFAULT_INTERNAL_FIELDS, DEFAULT_SENSITIVE_FIELDS, sanitizeDataWithSet } from "./sanitize";
+import {
+  DEFAULT_INTERNAL_FIELDS,
+  DEFAULT_SENSITIVE_FIELDS,
+  FORBIDDEN_SANITIZE_KEYS,
+  sanitizeDataWithSet,
+} from "./sanitize";
 
 /**
 Options for calculating differences between two documents.
@@ -43,30 +48,12 @@ function isEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
-function setSafeDiffEntry(
-  diff: AuditDiff,
-  key: string,
-  entry: { before: unknown; after: unknown },
-): void {
-  if (key === "__proto__") {
-    Object.defineProperty(diff, key, {
-      value: entry,
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    });
-    return;
-  }
-
-  diff[key] = entry;
-}
-
 /**
 Calculates the delta between two document representations, producing a granular map
 of changes with sensitive and internal fields filtered out.
 
-@param previousDoc - The document state prior to modification.
-@param currentDoc - The document state after modification.
+@param previousDocument - The document state prior to modification.
+@param currentDocument - The document state after modification.
 @param options - Configuration options controlling exclusions and inclusions.
 @returns An {@link AuditDiff} record representing all modified fields, or an empty object if identical.
 */
@@ -92,7 +79,7 @@ export function calculateDiff(
   const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
 
   for (const key of allKeys) {
-    if (allExcludedLower.has(key.toLowerCase())) {
+    if (FORBIDDEN_SANITIZE_KEYS.has(key) || allExcludedLower.has(key.toLowerCase())) {
       continue;
     }
 
@@ -109,36 +96,53 @@ export function calculateDiff(
       continue;
     }
 
-    setSafeDiffEntry(diff, key, {
+    diff[key] = {
       before: sanitizedPrevious,
       after: sanitizedCurrent,
-    });
+    };
   }
 
   return diff;
 }
 
-const DEFAULT_SENSITIVE_FIELDS_LOWER = new Set(
-  DEFAULT_SENSITIVE_FIELDS.map((field) => field.toLowerCase()),
+const DEFAULT_INTERNAL_FIELDS_LOWER = new Set(
+  DEFAULT_INTERNAL_FIELDS.map((field) => field.toLowerCase()),
 );
 
 /**
-Detects top-level sensitive fields (from {@link DEFAULT_SENSITIVE_FIELDS}) whose values
-changed between `previousDocument` and `currentDocument`, returning only their field names
-so security-critical updates (e.g. password changes, API key rotations, TOTP updates) are
-still audited without recording secret values.
+Detects top-level sensitive or explicitly excluded fields whose values changed
+between `previousDocument` and `currentDocument`, returning only their field names
+so security-critical updates (e.g. password changes, API key rotations, TOTP updates)
+are still audited without recording secret values.
 */
 export function getChangedSensitiveFields(
   previousDocument: Record<string, unknown> | undefined,
   currentDocument: Record<string, unknown> | undefined,
+  options: DiffOptions = {},
 ): string[] {
   const previous = previousDocument || {};
   const current = currentDocument || {};
   const changed: string[] = [];
 
+  const sensitiveLower = new Set(
+    [...DEFAULT_SENSITIVE_FIELDS, ...(options.excludeFields || [])].map((field) =>
+      field.toLowerCase(),
+    ),
+  );
+  const includeSet = options.includeFields ? new Set(options.includeFields) : undefined;
+
   const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
   for (const key of allKeys) {
-    if (!DEFAULT_SENSITIVE_FIELDS_LOWER.has(key.toLowerCase())) {
+    const lowerKey = key.toLowerCase();
+    if (
+      FORBIDDEN_SANITIZE_KEYS.has(key) ||
+      DEFAULT_INTERNAL_FIELDS_LOWER.has(lowerKey) ||
+      !sensitiveLower.has(lowerKey)
+    ) {
+      continue;
+    }
+
+    if (includeSet && !includeSet.has(key)) {
       continue;
     }
 
@@ -167,7 +171,11 @@ export function resolveUpdateAuditDiff(
     return diff;
   }
 
-  const changedSensitiveFields = getChangedSensitiveFields(previousDocument, currentDocument);
+  const changedSensitiveFields = getChangedSensitiveFields(
+    previousDocument,
+    currentDocument,
+    options,
+  );
   return changedSensitiveFields.length === 0
     ? null
     : Object.fromEntries(

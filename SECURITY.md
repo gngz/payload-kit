@@ -51,7 +51,7 @@ Several security properties depend on how your Payload application and infrastru
 
 - **Protect role fields**: ensure your users collection restricts write access (`access.create` / `access.update`) on the role field so non-admin users cannot escalate their own roles.
 - **Direct user capabilities**: `allowDirectUserCapabilities` defaults to `false`. Only enable it if the `capabilities` field on your users collection is strictly admin-only.
-- **Super-admin bypass**: `superAdminRole` defaults to `"admin"` and bypasses capability checks. Set `superAdminRole: null` if you want `"admin"` to be governed solely by explicit capabilities.
+- **Super-admin bypass**: `superAdminRole` is disabled (`undefined`) by default so no role bypasses capability checks unless you explicitly opt in (e.g., `superAdminRole: "admin"`).
 
 ### `@payload-kit/audit-logs`
 
