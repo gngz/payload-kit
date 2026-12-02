@@ -113,6 +113,17 @@ function sanitizeValue(
 }
 
 /**
+Internal helper that deeply sanitizes a value using a pre-normalized lowercase
+set of excluded field names, avoiding repeated `Set` allocations in hot loops.
+*/
+export function sanitizeDataWithSet(
+  value: unknown,
+  normalizedExcluded: ReadonlySet<string>,
+): unknown {
+  return sanitizeValue(value, normalizedExcluded, new WeakSet<object>(), 0, { visitedNodes: 0 });
+}
+
+/**
 Deeply sanitizes a value by stripping out sensitive keys from objects and arrays
 using case-insensitive key matching.
 
@@ -125,7 +136,7 @@ export function sanitizeData(
   excludedFields: readonly string[] | string[] = DEFAULT_SENSITIVE_FIELDS,
 ): unknown {
   const normalizedExcluded = new Set(excludedFields.map((field) => field.toLowerCase()));
-  return sanitizeValue(value, normalizedExcluded, new WeakSet<object>(), 0, { visitedNodes: 0 });
+  return sanitizeDataWithSet(value, normalizedExcluded);
 }
 
 /**

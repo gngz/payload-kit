@@ -1,5 +1,5 @@
 import type { AuditDiff } from "../types";
-import { DEFAULT_INTERNAL_FIELDS, DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "./sanitize";
+import { DEFAULT_INTERNAL_FIELDS, DEFAULT_SENSITIVE_FIELDS, sanitizeDataWithSet } from "./sanitize";
 
 /**
 Options for calculating differences between two documents.
@@ -102,8 +102,8 @@ export function calculateDiff(
 
     // Sanitize nested sensitive keys BEFORE comparing so changes limited to
     // redacted nested fields do not leak via empty before/after diffs.
-    const sanitizedPrevious = sanitizeData(previous[key], allExcludedList);
-    const sanitizedCurrent = sanitizeData(current[key], allExcludedList);
+    const sanitizedPrevious = sanitizeDataWithSet(previous[key], allExcludedLower);
+    const sanitizedCurrent = sanitizeDataWithSet(current[key], allExcludedLower);
 
     if (isEqual(sanitizedPrevious, sanitizedCurrent)) {
       continue;

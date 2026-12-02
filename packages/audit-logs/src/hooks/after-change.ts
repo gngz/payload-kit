@@ -1,10 +1,10 @@
-import type { CollectionAfterChangeHook, CollectionSlug } from "payload";
+import type { CollectionAfterChangeHook } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
 import { resolveUpdateAuditDiff } from "../utils/diff";
-import { extractRequestMetadata } from "../utils/metadata";
 import { DEFAULT_SENSITIVE_FIELDS, sanitizeSnapshot } from "../utils/sanitize";
+import { recordAuditEntry } from "../utils/writer";
 
 /**
 Creates an `afterChange` hook for a collection to automatically generate audit logs.
@@ -26,7 +26,6 @@ export function createAuditAfterChangeHook(
   const usersCollectionSlug = pluginOptions.usersCollectionSlug || "users";
   const isTrackDiff = collectionOptions.trackDiff !== false;
   const isTrackSnapshot = Boolean(collectionOptions.trackSnapshot);
-  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
 
   const mergedExcludeFields = [
     ...(pluginOptions.globalExcludeFields || []),
@@ -40,68 +39,51 @@ export function createAuditAfterChangeHook(
       return doc;
     }
 
-    try {
-      const user = req.user;
-      const userEmail = resolveAuditUserEmail(user);
-      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
+    const userEmail = resolveAuditUserEmail(req.user);
+    const userRelationshipId = resolveAuditUserRelationshipId(req.user, usersCollectionSlug);
 
-      const changes =
-        isTrackDiff && operation === "update"
-          ? resolveUpdateAuditDiff(previousDoc, doc, {
-              excludeFields: mergedExcludeFields,
-              includeFields: collectionOptions.includeFields,
-            })
-          : undefined;
-
-      if (changes === null) {
-        return doc;
-      }
-
-      const changedFieldNames = changes ? Object.keys(changes) : [];
-      const summary =
-        operation === "create"
-          ? `Created ${collectionSlug} (${String(doc.id)}) by ${userEmail}`
-          : `Updated ${collectionSlug} (${String(doc.id)}) by ${userEmail}${
-              changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
-            }`;
-
-      const shouldCaptureSnapshot =
-        isTrackSnapshot || (operation === "create" && collectionOptions.trackSnapshot !== false);
-      const snapshot = shouldCaptureSnapshot
-        ? sanitizeSnapshot(doc, snapshotExcludeFields, collectionOptions.includeFields)
+    const changes =
+      isTrackDiff && operation === "update"
+        ? resolveUpdateAuditDiff(previousDoc, doc, {
+            excludeFields: mergedExcludeFields,
+            includeFields: collectionOptions.includeFields,
+          })
         : undefined;
 
-      const metadata = isCaptureMetadata
-        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
-        : undefined;
-
-      await req.payload.create({
-        collection: auditCollectionSlug as CollectionSlug,
-        overrideAccess: true,
-        req,
-        context: {
-          ...context,
-          skipAudit: true,
-        },
-        data: {
-          action: operation === "create" ? "create" : "update",
-          collectionName: collectionSlug,
-          documentId: String(doc.id),
-          summary,
-          user: userRelationshipId,
-          userEmail,
-          changes: changes as Record<string, unknown> | undefined,
-          snapshot: snapshot as Record<string, unknown> | undefined,
-          metadata,
-        },
-      });
-    } catch (error) {
-      // Non-blocking fallback to guarantee primary business transactions succeed
-      req.payload.logger?.error?.(
-        { err: error },
-        `[AuditPlugin] Failed to record ${operation} audit log for ${collectionSlug}: ${(error as Error).message}`,
-      );
+    if (changes === null) {
+      return doc;
     }
+
+    const changedFieldNames = changes ? Object.keys(changes) : [];
+    const summary =
+      operation === "create"
+        ? `Created ${collectionSlug} (${String(doc.id)}) by ${userEmail}`
+        : `Updated ${collectionSlug} (${String(doc.id)}) by ${userEmail}${
+            changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
+          }`;
+
+    const shouldCaptureSnapshot =
+      isTrackSnapshot || (operation === "create" && collectionOptions.trackSnapshot !== false);
+    const snapshot = shouldCaptureSnapshot
+      ? sanitizeSnapshot(doc, snapshotExcludeFields, collectionOptions.includeFields)
+      : undefined;
+
+    await recordAuditEntry({
+      req,
+      context,
+      pluginOptions,
+      entry: {
+        action: operation === "create" ? "create" : "update",
+        collectionName: collectionSlug,
+        documentId: String(doc.id),
+        summary,
+        user: userRelationshipId,
+        userEmail,
+        changes: changes as Record<string, unknown> | undefined,
+        snapshot: snapshot as Record<string, unknown> | undefined,
+      },
+      errorContext: `${operation} audit log for ${collectionSlug}`,
+    });
 
     return doc;
   };

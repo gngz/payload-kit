@@ -1,10 +1,10 @@
-import type { CollectionSlug, GlobalAfterChangeHook } from "payload";
+import type { GlobalAfterChangeHook } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
 import { resolveUpdateAuditDiff } from "../utils/diff";
-import { extractRequestMetadata } from "../utils/metadata";
 import { DEFAULT_SENSITIVE_FIELDS, sanitizeSnapshot } from "../utils/sanitize";
+import { recordAuditEntry } from "../utils/writer";
 
 /**
 Creates an `afterChange` hook for a Payload global configuration to track global setting modifications.
@@ -22,11 +22,9 @@ export function createAuditGlobalAfterChangeHook(
   } = {},
 ): GlobalAfterChangeHook {
   const { globalOptions = {}, pluginOptions = {} } = options;
-  const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
   const usersCollectionSlug = pluginOptions.usersCollectionSlug || "users";
   const isTrackDiff = globalOptions.trackDiff !== false;
   const isTrackSnapshot = Boolean(globalOptions.trackSnapshot);
-  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
 
   const mergedExcludeFields = [
     ...(pluginOptions.globalExcludeFields || []),
@@ -39,60 +37,45 @@ export function createAuditGlobalAfterChangeHook(
       return doc;
     }
 
-    try {
-      const user = req.user;
-      const userEmail = resolveAuditUserEmail(user);
-      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
+    const userEmail = resolveAuditUserEmail(req.user);
+    const userRelationshipId = resolveAuditUserRelationshipId(req.user, usersCollectionSlug);
 
-      const changes = isTrackDiff
-        ? resolveUpdateAuditDiff(previousDoc, doc, {
-            excludeFields: mergedExcludeFields,
-            includeFields: globalOptions.includeFields,
-          })
-        : undefined;
+    const changes = isTrackDiff
+      ? resolveUpdateAuditDiff(previousDoc, doc, {
+          excludeFields: mergedExcludeFields,
+          includeFields: globalOptions.includeFields,
+        })
+      : undefined;
 
-      if (changes === null) {
-        return doc;
-      }
-
-      const changedFieldNames = changes ? Object.keys(changes) : [];
-      const summary = `Updated global settings '${globalSlug}' by ${userEmail}${
-        changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
-      }`;
-
-      const snapshot = isTrackSnapshot
-        ? sanitizeSnapshot(doc, snapshotExcludeFields, globalOptions.includeFields)
-        : undefined;
-      const metadata = isCaptureMetadata
-        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
-        : undefined;
-
-      await req.payload.create({
-        collection: auditCollectionSlug as CollectionSlug,
-        overrideAccess: true,
-        req,
-        context: {
-          ...context,
-          skipAudit: true,
-        },
-        data: {
-          action: "update",
-          collectionName: `global:${globalSlug}`,
-          documentId: globalSlug,
-          summary,
-          user: userRelationshipId,
-          userEmail,
-          changes: changes as Record<string, unknown> | undefined,
-          snapshot: snapshot as Record<string, unknown> | undefined,
-          metadata,
-        },
-      });
-    } catch (error) {
-      req.payload.logger?.error?.(
-        { err: error },
-        `[AuditPlugin] Failed to record global audit log for ${globalSlug}: ${(error as Error).message}`,
-      );
+    if (changes === null) {
+      return doc;
     }
+
+    const changedFieldNames = changes ? Object.keys(changes) : [];
+    const summary = `Updated global settings '${globalSlug}' by ${userEmail}${
+      changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
+    }`;
+
+    const snapshot = isTrackSnapshot
+      ? sanitizeSnapshot(doc, snapshotExcludeFields, globalOptions.includeFields)
+      : undefined;
+
+    await recordAuditEntry({
+      req,
+      context,
+      pluginOptions,
+      entry: {
+        action: "update",
+        collectionName: `global:${globalSlug}`,
+        documentId: globalSlug,
+        summary,
+        user: userRelationshipId,
+        userEmail,
+        changes: changes as Record<string, unknown> | undefined,
+        snapshot: snapshot as Record<string, unknown> | undefined,
+      },
+      errorContext: `global audit log for ${globalSlug}`,
+    });
 
     return doc;
   };

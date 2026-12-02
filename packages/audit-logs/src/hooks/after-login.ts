@@ -1,4 +1,4 @@
-import type { CollectionConfig, CollectionSlug } from "payload";
+import type { CollectionConfig } from "payload";
 
 import type { AuditPluginOptions } from "../types";
 import {
@@ -6,7 +6,7 @@ import {
   resolveAuditUserId,
   resolveAuditUserRelationshipId,
 } from "../utils/actor";
-import { extractRequestMetadata } from "../utils/metadata";
+import { recordAuditEntry } from "../utils/writer";
 
 /**
 Type definition for the collection `afterLogin` lifecycle hook.
@@ -26,48 +26,29 @@ export function createAuditAfterLoginHook(
   usersCollectionSlug: string,
   pluginOptions: AuditPluginOptions = {},
 ): AuditAfterLoginHook {
-  const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
-  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
-
   return async ({ user, req, context }) => {
     if (context?.skipAudit) {
       return user;
     }
 
-    try {
-      const userEmail = resolveAuditUserEmail(user, "Unknown User");
-      const userId = resolveAuditUserId(user);
-      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
+    const userEmail = resolveAuditUserEmail(user, "Unknown User");
+    const userId = resolveAuditUserId(user);
+    const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
-      const metadata = isCaptureMetadata
-        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
-        : undefined;
-      const summary = `User ${userEmail} logged in successfully`;
-
-      await req.payload.create({
-        collection: auditCollectionSlug as CollectionSlug,
-        overrideAccess: true,
-        req,
-        context: {
-          ...context,
-          skipAudit: true,
-        },
-        data: {
-          action: "login",
-          collectionName: usersCollectionSlug,
-          documentId: userId ?? "unknown",
-          summary,
-          user: userRelationshipId,
-          userEmail,
-          metadata,
-        },
-      });
-    } catch (error) {
-      req.payload.logger?.error?.(
-        { err: error },
-        `[AuditPlugin] Failed to record login audit log: ${(error as Error).message}`,
-      );
-    }
+    await recordAuditEntry({
+      req,
+      context,
+      pluginOptions,
+      entry: {
+        action: "login",
+        collectionName: usersCollectionSlug,
+        documentId: userId ?? "unknown",
+        summary: `User ${userEmail} logged in successfully`,
+        user: userRelationshipId,
+        userEmail,
+      },
+      errorContext: "login audit log",
+    });
 
     return user;
   };

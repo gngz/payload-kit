@@ -1,4 +1,4 @@
-import type { CollectionConfig, CollectionSlug } from "payload";
+import type { CollectionConfig } from "payload";
 
 import type { AuditPluginOptions } from "../types";
 import {
@@ -6,7 +6,7 @@ import {
   resolveAuditUserId,
   resolveAuditUserRelationshipId,
 } from "../utils/actor";
-import { extractRequestMetadata } from "../utils/metadata";
+import { recordAuditEntry } from "../utils/writer";
 
 /**
 Type definition for the collection `afterLogout` lifecycle hook.
@@ -26,52 +26,28 @@ export function createAuditAfterLogoutHook(
   usersCollectionSlug: string,
   pluginOptions: AuditPluginOptions = {},
 ): AuditAfterLogoutHook {
-  const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
-  const isCaptureMetadata = pluginOptions.captureMetadata !== false;
-
   return async ({ req, context }) => {
-    if (context?.skipAudit) {
+    if (context?.skipAudit || !req.user) {
       return;
     }
 
-    try {
-      const user = req.user;
-      if (!user) {
-        return;
-      }
+    const userEmail = resolveAuditUserEmail(req.user, "User");
+    const userId = resolveAuditUserId(req.user);
+    const userRelationshipId = resolveAuditUserRelationshipId(req.user, usersCollectionSlug);
 
-      const userEmail = resolveAuditUserEmail(user, "User");
-      const userId = resolveAuditUserId(user);
-      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
-
-      const metadata = isCaptureMetadata
-        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
-        : undefined;
-      const summary = `User ${userEmail} logged out`;
-
-      await req.payload.create({
-        collection: auditCollectionSlug as CollectionSlug,
-        overrideAccess: true,
-        req,
-        context: {
-          ...context,
-          skipAudit: true,
-        },
-        data: {
-          action: "logout",
-          collectionName: usersCollectionSlug,
-          documentId: userId ?? "unknown",
-          summary,
-          user: userRelationshipId,
-          userEmail,
-          metadata,
-        },
-      });
-    } catch (error) {
-      req.payload.logger?.error?.(
-        { err: error },
-        `[AuditPlugin] Failed to record logout audit log: ${(error as Error).message}`,
-      );
-    }
+    await recordAuditEntry({
+      req,
+      context,
+      pluginOptions,
+      entry: {
+        action: "logout",
+        collectionName: usersCollectionSlug,
+        documentId: userId ?? "unknown",
+        summary: `User ${userEmail} logged out`,
+        user: userRelationshipId,
+        userEmail,
+      },
+      errorContext: "logout audit log",
+    });
   };
 }
