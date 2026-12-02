@@ -7,6 +7,7 @@ export {
   buildDatabaseUri,
   createIsolatedDatabase,
   dropIsolatedDatabase,
+  executeSql,
   getBasePostgresUri,
   type IsolatedDatabase,
   TEST_POSTGRES_URI_ENV,

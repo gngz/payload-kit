@@ -5,7 +5,7 @@ import {
   createTestPayload,
   type TestPayloadContext,
 } from "../../../internal/test-utils/src/index.js";
-import { passwordPolicyPlugin } from "../src/index.js";
+import { createPasswordField, passwordPolicyPlugin } from "../src/index.js";
 
 const STRONG_PASSWORD_A = "K9#mP2!vQ8$xL4@n";
 const STRONG_PASSWORD_B = "R7$tW3!zB6#cN9@q";
@@ -251,5 +251,48 @@ describe("@payload-kit/password-policy integration", () => {
       },
     });
     expect(member.id).toBeDefined();
+  });
+
+  it("enforces policy when createPasswordField is placed inside a tabs layout", async () => {
+    const tabbedUsers: CollectionConfig = {
+      slug: "users",
+      auth: true,
+      fields: [
+        {
+          type: "tabs",
+          tabs: [
+            {
+              label: "Security",
+              fields: [createPasswordField()],
+            },
+          ],
+        },
+      ],
+    };
+
+    const ctx = await createTestPayload({
+      collections: [tabbedUsers],
+      plugins: [passwordPolicyPlugin()],
+    });
+    contexts.push(ctx);
+
+    await expect(
+      ctx.payload.create({
+        collection: "users",
+        data: {
+          email: "tabbed@example.com",
+          password: "weak",
+        },
+      }),
+    ).rejects.toThrow();
+
+    const created = await ctx.payload.create({
+      collection: "users",
+      data: {
+        email: "tabbed@example.com",
+        password: STRONG_PASSWORD_A,
+      },
+    });
+    expect(created.id).toBeDefined();
   });
 });

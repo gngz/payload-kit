@@ -290,4 +290,121 @@ describe("@payload-kit/oidc integration", () => {
     expect(callbackRes.status).toBe(302);
     expect(callbackRes.headers.get("location")).toContain("error=");
   });
+
+  it("links an existing user and syncs their mapped role on callback", async () => {
+    const idp = await startMockOidcServer();
+    servers.push(idp);
+
+    idp.setNextClaims({
+      sub: "oidc-existing-1",
+      email: "existing@example.com",
+      name: "Existing User",
+      groups: ["admins"],
+    });
+
+    const ctx = await createTestPayload({
+      collections: [USERS_COLLECTION],
+      plugins: [
+        oidcPlugin({
+          issuer: idp.issuer,
+          clientId: "test-client-id",
+          clientSecret: "test-client-secret",
+          redirectUri: "http://localhost:3000/api/auth/oidc/callback",
+          autoCreateUser: false,
+          roleMapping: {
+            claim: "groups",
+            defaultRole: "viewer",
+            map: {
+              admins: "admin",
+              editors: "editor",
+            },
+          },
+        }),
+      ],
+    });
+    contexts.push(ctx);
+
+    const existing = await ctx.payload.create({
+      collection: "users",
+      data: {
+        email: "existing@example.com",
+        password: "K9#mP2!vQ8$xL4@n",
+        role: "viewer",
+      },
+    });
+
+    const authorizeEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH,
+    );
+    const callbackEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_CALLBACK_PATH,
+    );
+
+    const authorizeReq = await createLocalReq(
+      { req: { url: "http://localhost:3000/api/auth/oidc/authorize?returnTo=/admin" } },
+      ctx.payload,
+    );
+    const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
+    const idpRedirect = new URL(authorizeRes.headers.get("location")!);
+    const state = idpRedirect.searchParams.get("state")!;
+    const nonce = idpRedirect.searchParams.get("nonce")!;
+    idp.setNextNonce(nonce);
+
+    const callbackReq = await createLocalReq(
+      {
+        req: {
+          url: `http://localhost:3000/api/auth/oidc/callback?code=mock-code&state=${encodeURIComponent(state)}`,
+          headers: new Headers({ cookie: extractCookieHeader(authorizeRes) }),
+        },
+      },
+      ctx.payload,
+    );
+    const callbackRes = await callbackEndpoint!.handler(callbackReq);
+    expect(callbackRes.status).toBe(302);
+    expect(callbackRes.headers.get("location")).toBe("/admin");
+
+    const updated = await ctx.payload.findByID({
+      collection: "users",
+      id: existing.id,
+    });
+    expect(updated.role).toBe("admin");
+
+    const count = await ctx.payload.count({ collection: "users" });
+    expect(count.totalDocs).toBe(1);
+  });
+
+  it("respects runtime sso-settings global when SSO is disabled", async () => {
+    const idp = await startMockOidcServer();
+    servers.push(idp);
+
+    const ctx = await createTestPayload({
+      collections: [USERS_COLLECTION],
+      plugins: [
+        oidcPlugin({
+          issuer: idp.issuer,
+          clientId: "test-client-id",
+          clientSecret: "test-client-secret",
+          redirectUri: "http://localhost:3000/api/auth/oidc/callback",
+          enableAdminSettingsGlobal: true,
+        }),
+      ],
+    });
+    contexts.push(ctx);
+
+    await ctx.payload.updateGlobal({
+      slug: "sso-settings",
+      data: { enabled: false },
+    });
+
+    const authorizeEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH,
+    );
+    const authorizeReq = await createLocalReq(
+      { req: { url: "http://localhost:3000/api/auth/oidc/authorize" } },
+      ctx.payload,
+    );
+    const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
+    expect(authorizeRes.status).toBe(302);
+    expect(authorizeRes.headers.get("location")).toContain("error=sso_disabled");
+  });
 });

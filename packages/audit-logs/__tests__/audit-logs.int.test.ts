@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   createTestPayload,
+  executeSql,
   type TestPayloadContext,
 } from "../../../internal/test-utils/src/index.js";
 import { auditPlugin, pruneAuditLogs } from "../src/index.js";
@@ -207,5 +208,51 @@ describe("@payload-kit/audit-logs integration", () => {
     const remaining = await ctx.payload.find({ collection: "audit-logs" });
     expect(remaining.totalDocs).toBe(1);
     expect(remaining.docs[0]?.documentId).toBe("recent-1");
+  });
+
+  it("prunes audit logs older than the configured days threshold", async () => {
+    const ctx = await createTestPayload({
+      collections: [ARTICLES_COLLECTION],
+      plugins: [auditPlugin({ collections: ["articles"] })],
+    });
+    contexts.push(ctx);
+
+    await ctx.payload.create({
+      collection: "audit-logs",
+      data: {
+        action: "create",
+        collectionName: "articles",
+        documentId: "old-by-age",
+        summary: "Old entry",
+      },
+    });
+
+    await ctx.payload.create({
+      collection: "audit-logs",
+      data: {
+        action: "create",
+        collectionName: "articles",
+        documentId: "fresh-by-age",
+        summary: "Fresh entry",
+      },
+    });
+
+    // Backdate the first record's created_at directly in PostgreSQL
+    await executeSql(
+      ctx.connectionString,
+      "UPDATE audit_logs SET created_at = NOW() - INTERVAL '45 days' WHERE document_id = $1",
+      ["old-by-age"],
+    );
+
+    const result = await pruneAuditLogs({
+      payload: ctx.payload,
+      days: 30,
+    });
+
+    expect(result.deletedCount).toBe(1);
+
+    const remaining = await ctx.payload.find({ collection: "audit-logs" });
+    expect(remaining.totalDocs).toBe(1);
+    expect(remaining.docs[0]?.documentId).toBe("fresh-by-age");
   });
 });

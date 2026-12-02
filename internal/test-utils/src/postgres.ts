@@ -109,3 +109,24 @@ export async function dropIsolatedDatabase(databaseName: string, baseUri?: strin
     await client.end();
   }
 }
+
+/**
+Executes a parameterized SQL statement against a test PostgreSQL database.
+
+@param connectionString Target PostgreSQL connection URI.
+@param sql Parameterized SQL query string.
+@param values Optional query parameter values.
+*/
+export async function executeSql(
+  connectionString: string,
+  sql: string,
+  values?: unknown[],
+): Promise<void> {
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    await client.query(sql, values);
+  } finally {
+    await client.end();
+  }
+}
