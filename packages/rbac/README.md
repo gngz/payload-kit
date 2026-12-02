@@ -43,7 +43,7 @@ export default buildConfig({
 });
 ```
 
-`superAdminRole` defaults to `"admin"` and bypasses capability checks. Capability resolution runs in memory with no extra database queries and handles circular inheritance safely.
+`superAdminRole` is opt-in (`undefined` by default); set it explicitly (e.g. `"admin"`) to enable super-admin capability bypass. Capability resolution runs in memory with no extra database queries and handles circular inheritance safely.
 
 ### 2. Protect collections
 
@@ -182,7 +182,7 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 
 - `nobody` / `denyAll`: Always returns `false`.
 - `anyone` / `allowAll`: Always returns `true`.
-- `requireAuth()`: Requires an authenticated user.
+- `requireAuth(options?)`: Requires an authenticated user (accepts `AuthCheckOptions` with `userCollectionSlug`, failing closed for other auth collections when configured).
 - `requireRole(role | role[])`: Requires one of the listed roles.
 - `requireCapability(capability | capability[], options?)`: Requires matching capability.
 - `or(...rules)`: Returns `true` if any rule returns `true`, merges `Where` clauses with `{ or: [...] }`, or returns `false` if all deny.
@@ -195,7 +195,7 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 - `systemOnlyField()`: Returns `{ create: nobodyField, read: nobodyField, update: nobodyField }`.
 - `nobodyField` / `denyField`: Always returns `false`.
 - `anyoneField` / `allowField`: Always returns `true`.
-- `requireFieldAuth()`, `requireFieldRole(role | role[])`, `requireFieldCapability(capability | capability[], options?)`: Field-level equivalents of the collection guards.
+- `requireFieldAuth(options?)`, `requireFieldRole(role | role[])`, `requireFieldCapability(capability | capability[], options?)`: Field-level equivalents of the collection guards (`requireFieldAuth` accepts `AuthCheckOptions` for `userCollectionSlug` enforcement).
 - `fieldOr(...rules)`, `fieldAnd(...rules)`, `fieldNot(rule)`: Boolean combinators for field access.
 
 ## License

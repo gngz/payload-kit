@@ -88,7 +88,7 @@ Capability wildcards:
 
 - `requireCapability(capabilityOrList, options?)` (`options.mode`: `"any"` | `"all"`)
 - `requireRole(roleOrList, options?)`
-- `requireAuth()`
+- `requireAuth(options?)` (`options?: AuthCheckOptions` with `userCollectionSlug`)
 - `allowAll` / `anyone`
 - `denyAll` / `nobody`
 
@@ -111,7 +111,7 @@ access: {
 
 ### Field-level guards and combinators
 
-- Guards: `requireFieldCapability`, `requireFieldRole`, `requireFieldAuth`, `allowField` / `anyoneField`, `denyField` / `nobodyField`, `readOnlyField`, `systemOnlyField`
+- Guards: `requireFieldCapability`, `requireFieldRole`, `requireFieldAuth(options?)`, `allowField` / `anyoneField`, `denyField` / `nobodyField`, `readOnlyField`, `systemOnlyField`
 - Combinators: `fieldAnd`, `fieldOr`, `fieldNot`
 
 ### Imperative checkers and registry helpers

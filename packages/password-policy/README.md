@@ -1,6 +1,6 @@
 # @payload-kit/password-policy
 
-Password policy plugin for Payload CMS. Enforces composable, localized password rules on `auth` collections through a `beforeValidate` hook.
+Password policy plugin for Payload CMS. Enforces composable, localized password rules on `auth` collections through both a `beforeValidate` hook and a `password` field validator (covering `create`, `update`, and `resetPassword`).
 
 ## Installation
 
@@ -57,11 +57,12 @@ export default buildConfig({
 - Weak-pattern detection catches 3+ identical consecutive characters, 4+ sequential letters or digits, QWERTY and AZERTY keyboard runs, and blocks repeated 3 or more times.
 - The personal-info check ignores email domains (preventing false positives on shared company domains) and tokens shorter than 4 characters.
 - Validation runs only when a password is created, changed, or reset; existing stored credentials are left untouched.
+- If you place a custom `password` field inside layout containers (`tabs`, `row`, or `collapsible`), use `createPasswordField(options, overrides?)` so `resetPassword` and the Admin UI enforce the exact same policy.
 - `defaultLocale` defaults to `"pt"`. Set `defaultLocale: "en"` for English-first projects.
 
 ## Exports
 
-`passwordPolicyPlugin`, `buildPasswordRules`, `createPasswordValidator`, `validatePassword`, `DEFAULT_PASSWORD_RULES`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, and types `PasswordLocale`, `PasswordPolicyOptions`, `PasswordPolicyPluginOptions`, `PasswordRule`, `PasswordRuleContext`.
+`passwordPolicyPlugin`, `createPasswordField`, `buildPasswordRules`, `createPasswordValidator`, `validatePassword`, `DEFAULT_PASSWORD_RULES`, `PASSWORD_MIN_LENGTH`, `PASSWORD_MAX_LENGTH`, and types `PasswordLocale`, `PasswordPolicyOptions`, `PasswordPolicyPluginOptions`, `PasswordRule`, `PasswordRuleContext`.
 
 ## License
 

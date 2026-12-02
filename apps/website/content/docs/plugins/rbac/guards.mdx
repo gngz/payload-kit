@@ -43,14 +43,14 @@ import { requireFieldCapability } from "@payload-kit/rbac";
 
 ## Available guards
 
-| Guard                                               | Scope               | Behavior                                                  |
-| --------------------------------------------------- | ------------------- | --------------------------------------------------------- |
-| `requireAuth()`                                     | Collection / Global | Allows any authenticated user                             |
-| `requireCapability(cap)`                            | Collection / Global | Checks resolved capability (with wildcards & inheritance) |
-| `requireRole(role)`                                 | Collection / Global | Checks user role directly                                 |
-| `anyone` / `nobody`                                 | Collection / Global | Declarative allow-all / deny-all                          |
-| `or(...)` / `and(...)`                              | Collection / Global | Logical combinators that preserve RLS `Where` filters     |
-| `not(rule)`                                         | Collection / Global | Inverts a boolean access rule (throws on `Where` objects) |
-| `requireFieldCapability(cap)` / `requireFieldRole`  | Field               | Boolean field access guards                               |
-| `readOnlyField()` / `systemOnlyField()`             | Field               | Presets for immutable or server-only fields               |
-| `fieldOr(...)` / `fieldAnd(...)` / `fieldNot(rule)` | Field               | Boolean combinators for field access                      |
+| Guard                                                                             | Scope               | Behavior                                                                    |
+| --------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| `requireAuth(options?)`                                                           | Collection / Global | Allows authenticated users (enforces `userCollectionSlug` when configured)  |
+| `requireCapability(cap)`                                                          | Collection / Global | Checks resolved capability (with wildcards & inheritance)                   |
+| `requireRole(role)`                                                               | Collection / Global | Checks user role directly                                                   |
+| `anyone` / `nobody`                                                               | Collection / Global | Declarative allow-all / deny-all                                            |
+| `or(...)` / `and(...)`                                                            | Collection / Global | Logical combinators that preserve RLS `Where` filters                       |
+| `not(rule)`                                                                       | Collection / Global | Inverts a boolean access rule (throws on `Where` objects)                   |
+| `requireFieldAuth(options?)` / `requireFieldRole` / `requireFieldCapability(cap)` | Field               | Boolean field access guards (enforces `userCollectionSlug` when configured) |
+| `readOnlyField()` / `systemOnlyField()`                                           | Field               | Presets for immutable or server-only fields                                 |
+| `fieldOr(...)` / `fieldAnd(...)` / `fieldNot(rule)`                               | Field               | Boolean combinators for field access                                        |
