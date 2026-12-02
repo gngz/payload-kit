@@ -1,8 +1,10 @@
 import {
   type Config,
   type Field,
+  flattenTopLevelFields,
   type PayloadRequest,
   type Plugin,
+  type TextField,
   type TextFieldSingleValidation,
   ValidationError,
 } from "payload";
@@ -25,40 +27,93 @@ function resolveRequestLocale(
   return normalized || defaultLocale;
 }
 
+function combinePasswordValidators(
+  policyValidate: TextFieldSingleValidation,
+  existingValidate?: TextFieldSingleValidation,
+): TextFieldSingleValidation {
+  if (!existingValidate) {
+    return policyValidate;
+  }
+
+  return async (value, options) => {
+    const policyResult = policyValidate(value, options);
+    return policyResult === true ? existingValidate(value, options) : policyResult;
+  };
+}
+
+function isUpdatingOwnDocument(
+  userRecord: Record<string, unknown> | undefined,
+  fieldOptions: Parameters<TextFieldSingleValidation>[1],
+): boolean {
+  const targetId = fieldOptions?.id;
+  const actorId = userRecord?.id;
+  return (
+    fieldOptions?.operation === "update" &&
+    targetId !== undefined &&
+    targetId !== null &&
+    actorId !== undefined &&
+    actorId !== null &&
+    String(actorId) === String(targetId)
+  );
+}
+
+/**
+Creates a pre-configured Payload `password` field with the password policy validator attached.
+Use this factory when placing a custom `password` field inside layout containers
+(`tabs`, `row`, or `collapsible`) so `resetPassword` and Admin UI share the exact same policy.
+
+@param options - Password policy options (rules, locale, etc.).
+@param overrides - Optional Payload `TextField` overrides (e.g. `admin`, `label`, `validate`).
+@returns A Payload `TextField` named `"password"`.
+*/
+export function createPasswordField(
+  options: PasswordPolicyPluginOptions = {},
+  overrides?: Partial<Omit<Extract<TextField, { hasMany?: false }>, "name" | "type" | "hasMany">>,
+): TextField {
+  const { defaultLocale = "pt", resolveLocale, passwordRules, ...policyOptions } = options;
+  const rules = passwordRules ?? buildPasswordRules(policyOptions);
+  const validate = createPasswordValidator(rules, defaultLocale);
+  const validatePassword = createPasswordFieldValidator(validate, defaultLocale, resolveLocale);
+
+  return {
+    hidden: true,
+    virtual: true,
+    ...overrides,
+    name: "password",
+    type: "text",
+    hasMany: false,
+    validate: combinePasswordValidators(validatePassword, overrides?.validate),
+  };
+}
+
 function attachPasswordFieldValidator(
   fields: Field[],
   validatePassword: TextFieldSingleValidation,
 ): Field[] {
-  let hasPasswordField = false;
+  const existingTopLevelIndex = fields.findIndex(
+    (field) =>
+      "name" in field && field.name === "password" && field.type === "text" && !field.hasMany,
+  );
 
-  const updatedFields: Field[] = fields.map((field): Field => {
-    if ("name" in field && field.name === "password" && field.type === "text" && !field.hasMany) {
-      hasPasswordField = true;
-      const existingValidate = field.validate;
-      const combinedValidate: TextFieldSingleValidation = async (value, options) => {
-        const policyResult = validatePassword(value, options);
-        if (policyResult !== true) {
-          return policyResult;
-        }
-        if (existingValidate) {
-          return existingValidate(value, options);
-        }
-        return true;
-      };
-      return {
-        ...field,
-        validate: combinedValidate,
-      };
-    }
-    return field;
-  });
+  if (existingTopLevelIndex !== -1) {
+    return fields.map((field, index) =>
+      index === existingTopLevelIndex && field.type === "text" && !field.hasMany
+        ? { ...field, validate: combinePasswordValidators(validatePassword, field.validate) }
+        : field,
+    );
+  }
 
-  if (hasPasswordField) {
-    return updatedFields;
+  // If the user already placed a `password` field inside layout containers (e.g. via `createPasswordField`),
+  // avoid appending a duplicate virtual field at the root.
+  const hasNestedPasswordField = flattenTopLevelFields(fields).some(
+    (field) => "name" in field && field.name === "password",
+  );
+  if (hasNestedPasswordField) {
+    return fields;
   }
 
   return [
-    ...updatedFields,
+    ...fields,
     {
       name: "password",
       type: "text",
@@ -88,12 +143,13 @@ function createPasswordFieldValidator(
       req?.user && typeof req.user === "object"
         ? (req.user as unknown as Record<string, unknown>)
         : undefined;
+    const isSelfUpdate = isUpdatingOwnDocument(userRecord, fieldOptions);
     const siblingData =
       fieldOptions?.siblingData && typeof fieldOptions.siblingData === "object"
         ? (fieldOptions.siblingData as Record<string, unknown>)
         : undefined;
     const mergedData = {
-      ...userRecord,
+      ...(isSelfUpdate && userRecord),
       ...siblingData,
       ...(fieldOptions?.data as Record<string, unknown> | undefined),
       password: value,

@@ -3,7 +3,7 @@ import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
 import { extractRequestMetadata } from "../utils/metadata";
-import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeSnapshot } from "../utils/sanitize";
 
 /**
 Creates an `afterDelete` hook for a collection to automatically generate deletion audit logs.
@@ -44,7 +44,9 @@ export function createAuditAfterDeleteHook(
       const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
       const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
-      const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
+      const snapshot = isTrackSnapshot
+        ? sanitizeSnapshot(doc, snapshotExcludeFields, collectionOptions.includeFields)
+        : undefined;
       const metadata = isCaptureMetadata
         ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
         : undefined;

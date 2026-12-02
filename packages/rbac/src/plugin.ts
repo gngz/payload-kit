@@ -1,8 +1,13 @@
-import type { Config, Field, Plugin, SelectField, TypeWithID } from "payload";
+import type { Config, Field, FieldAccess, Plugin, SelectField, TypeWithID } from "payload";
 
 import { and, not, or } from "./access/combinators";
 import { fieldAnd, fieldNot, fieldOr } from "./access/field-combinators";
-import { requireFieldAuth, requireFieldCapability, requireFieldRole } from "./access/field-guards";
+import {
+  nobodyField,
+  requireFieldAuth,
+  requireFieldCapability,
+  requireFieldRole,
+} from "./access/field-guards";
 import { requireAuth, requireCapability, requireRole } from "./access/guards";
 import { hasAllCapabilities, hasAnyCapability, hasCapability } from "./capabilities/checker";
 import { doesMatchCapability } from "./capabilities/matcher";
@@ -41,6 +46,49 @@ export default buildConfig({
 });
 ```
 */
+/**
+Builds a write-protected Payload `select` field for user roles, ready to be placed
+anywhere in your users collection (`fields`, `tabs`, `row`, or `sidebar`).
+
+Defaults `access.create` and `access.update` to `superAdminRole` (or `nobodyField`
+when no `superAdminRole` is configured), while preserving any custom access overrides.
+
+@param options - RBAC plugin options defining roles, default role, and field name.
+@param overrides - Optional Payload `SelectField` overrides (e.g. `admin`, `hasMany`, `label`, `access`).
+@returns A configured Payload `SelectField`.
+*/
+export function createRoleField<TRole extends string = string, TCapability extends string = string>(
+  options: RbacPluginOptions<TRole, TCapability>,
+  overrides?: Partial<Omit<SelectField, "name" | "type">>,
+): SelectField {
+  const rolesFieldName = options.rolesFieldName ?? "role";
+
+  const roleOptions = Object.entries(options.roles).map(([roleKey, roleDefinition]) => ({
+    label: (roleDefinition as { label?: string | Record<string, string> }).label ?? roleKey,
+    value: roleKey,
+  }));
+
+  const defaultWriteAccess: FieldAccess = options.superAdminRole
+    ? requireFieldRole(options.superAdminRole, {
+        rolesFieldName: options.rolesFieldName ?? null,
+        userCollectionSlug: options.userCollectionSlug ?? null,
+      })
+    : nobodyField;
+
+  return {
+    ...overrides,
+    name: rolesFieldName,
+    type: "select",
+    options: roleOptions,
+    defaultValue: overrides?.defaultValue ?? options.defaultRole,
+    access: {
+      ...overrides?.access,
+      create: overrides?.access?.create ?? defaultWriteAccess,
+      update: overrides?.access?.update ?? defaultWriteAccess,
+    },
+  } as SelectField;
+}
+
 export function rbacPlugin<TRole extends string = string, TCapability extends string = string>(
   options: RbacPluginOptions<TRole, TCapability>,
 ): Plugin {
@@ -56,28 +104,35 @@ export function rbacPlugin<TRole extends string = string, TCapability extends st
 
     const userCollectionSlug = options.userCollectionSlug ?? "users";
     const rolesFieldName = options.rolesFieldName ?? "role";
-
-    const roleOptions = Object.entries(options.roles).map(([roleKey, roleDefinition]) => ({
-      label: (roleDefinition as { label?: string | Record<string, string> }).label ?? roleKey,
-      value: roleKey,
-    }));
+    const overrides = options.roleFieldOverrides;
 
     config.collections = config.collections.map((collection) => {
       if (collection.slug !== userCollectionSlug) {
         return collection;
       }
 
-      const updatedFields = collection.fields.map((field: Field) => {
-        if ("name" in field && field.name === rolesFieldName && field.type === "select") {
-          const selectField = field as SelectField;
-          return {
-            ...selectField,
-            options: roleOptions,
-            defaultValue: options.defaultRole ?? selectField.defaultValue,
-          };
-        }
-        return field;
-      });
+      const existingIndex = collection.fields.findIndex(
+        (field) => "name" in field && field.name === rolesFieldName && field.type === "select",
+      );
+      const existingField =
+        existingIndex === -1 ? undefined : (collection.fields[existingIndex] as SelectField);
+
+      const mergedOverrides: Partial<Omit<SelectField, "name" | "type">> = {
+        ...existingField,
+        ...overrides,
+        defaultValue: overrides?.defaultValue ?? options.defaultRole ?? existingField?.defaultValue,
+        access: {
+          ...existingField?.access,
+          ...overrides?.access,
+        },
+      };
+
+      const roleField = createRoleField(options, mergedOverrides);
+
+      const updatedFields: Field[] =
+        existingIndex === -1
+          ? [...collection.fields, roleField]
+          : collection.fields.map((field, index) => (index === existingIndex ? roleField : field));
 
       return {
         ...collection,
@@ -121,6 +176,8 @@ export function createRbac<TRole extends string = string, TCapability extends st
   return {
     options,
     plugin: () => rbacPlugin(options),
+    roleField: (overrides?: Partial<Omit<SelectField, "name" | "type">>) =>
+      createRoleField(options, overrides),
     resolveRoles: (user: UserLike | null | undefined) =>
       resolveUserRoles(user, {
         rolesFieldName: isolatedRolesFieldName,

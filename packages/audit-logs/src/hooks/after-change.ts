@@ -2,9 +2,9 @@ import type { CollectionAfterChangeHook, CollectionSlug } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
-import { calculateDiff } from "../utils/diff";
+import { resolveUpdateAuditDiff } from "../utils/diff";
 import { extractRequestMetadata } from "../utils/metadata";
-import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeSnapshot } from "../utils/sanitize";
 
 /**
 Creates an `afterChange` hook for a collection to automatically generate audit logs.
@@ -45,20 +45,19 @@ export function createAuditAfterChangeHook(
       const userEmail = resolveAuditUserEmail(user);
       const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
-      const diff =
+      const changes =
         isTrackDiff && operation === "update"
-          ? calculateDiff(previousDoc, doc, {
+          ? resolveUpdateAuditDiff(previousDoc, doc, {
               excludeFields: mergedExcludeFields,
               includeFields: collectionOptions.includeFields,
             })
           : undefined;
 
-      // If updating and diff tracking is enabled, but no tracked fields changed, skip unnecessary logging
-      if (operation === "update" && isTrackDiff && diff && Object.keys(diff).length === 0) {
+      if (changes === null) {
         return doc;
       }
 
-      const changedFieldNames = diff ? Object.keys(diff) : [];
+      const changedFieldNames = changes ? Object.keys(changes) : [];
       const summary =
         operation === "create"
           ? `Created ${collectionSlug} (${String(doc.id)}) by ${userEmail}`
@@ -68,7 +67,9 @@ export function createAuditAfterChangeHook(
 
       const shouldCaptureSnapshot =
         isTrackSnapshot || (operation === "create" && collectionOptions.trackSnapshot !== false);
-      const snapshot = shouldCaptureSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
+      const snapshot = shouldCaptureSnapshot
+        ? sanitizeSnapshot(doc, snapshotExcludeFields, collectionOptions.includeFields)
+        : undefined;
 
       const metadata = isCaptureMetadata
         ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
@@ -89,7 +90,7 @@ export function createAuditAfterChangeHook(
           summary,
           user: userRelationshipId,
           userEmail,
-          changes: diff as Record<string, unknown> | undefined,
+          changes: changes as Record<string, unknown> | undefined,
           snapshot: snapshot as Record<string, unknown> | undefined,
           metadata,
         },

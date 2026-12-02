@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { requireFieldAuth } from "../src/access/field-guards";
 import { requireAuth } from "../src/access/guards";
 import { hasCapability } from "../src/capabilities/checker";
-import { createRbac, rbacPlugin } from "../src/plugin";
+import { createRbac, createRoleField, rbacPlugin } from "../src/plugin";
 import { getRbacConfig, resetRbacConfig } from "../src/registry";
 import { hasRole, resolveUserRoles } from "../src/roles/checker";
+
+const canCustomUpdate = () => true;
 
 describe("RBAC: Plugin & Factory", () => {
   beforeEach(() => {
@@ -130,6 +132,96 @@ describe("RBAC: Plugin & Factory", () => {
         { label: { en: "Reviewer", pt: "Revisor" }, value: "reviewer" },
       ]);
       expect(roleField.defaultValue).toBe("reviewer");
+    });
+
+    it("creates the root role field with default write protection and applies roleFieldOverrides (SEC-09)", async () => {
+      const plugin = rbacPlugin({
+        roles: {
+          admin: { capabilities: ["*"] },
+          member: { capabilities: ["posts:read"] },
+        },
+        superAdminRole: "admin",
+        defaultRole: "member",
+        userCollectionSlug: "users",
+        syncUserRolesField: true,
+        roleFieldOverrides: {
+          admin: { position: "sidebar" },
+          access: { update: canCustomUpdate },
+        },
+      });
+
+      const usersCollection: CollectionConfig = {
+        slug: "users",
+        fields: [{ name: "email", type: "email" }],
+      };
+
+      const result = await plugin({ collections: [usersCollection] } as Config);
+      const roleField = result.collections?.[0]?.fields.find(
+        (field) => "name" in field && field.name === "role",
+      ) as SelectField | undefined;
+
+      expect(roleField?.type).toBe("select");
+      expect(roleField?.options).toEqual([
+        { label: "admin", value: "admin" },
+        { label: "member", value: "member" },
+      ]);
+      expect(roleField?.defaultValue).toBe("member");
+      expect(roleField?.admin?.position).toBe("sidebar");
+
+      // Custom update override is preserved, while missing create guard defaults to superAdminRole
+      expect(roleField?.access?.update).toBe(canCustomUpdate);
+      expect(
+        roleField?.access?.create?.({
+          req: { user: { role: "member", collection: "users" } },
+        } as never),
+      ).toBe(false);
+      expect(
+        roleField?.access?.create?.({
+          req: { user: { role: "admin", collection: "users" } },
+        } as never),
+      ).toBe(true);
+    });
+
+    it("builds a write-protected role field via createRoleField and rbac.roleField()", () => {
+      const rbac = createRbac({
+        roles: {
+          admin: { capabilities: ["*"], label: "Admin" },
+          editor: { capabilities: ["posts:write"], label: "Editor" },
+        },
+        superAdminRole: "admin",
+        defaultRole: "editor",
+        userCollectionSlug: "users",
+      });
+
+      const field = rbac.roleField({ admin: { position: "sidebar" } });
+      expect(field.name).toBe("role");
+      expect(field.type).toBe("select");
+      expect(field.defaultValue).toBe("editor");
+      expect(field.admin?.position).toBe("sidebar");
+      expect(field.options).toEqual([
+        { label: "Admin", value: "admin" },
+        { label: "Editor", value: "editor" },
+      ]);
+      expect(
+        field.access?.update?.({
+          req: { user: { role: "editor", collection: "users" } },
+        } as never),
+      ).toBe(false);
+      expect(
+        field.access?.update?.({
+          req: { user: { role: "admin", collection: "users" } },
+        } as never),
+      ).toBe(true);
+
+      // Standalone createRoleField without superAdminRole defaults write access to nobodyField
+      const lockedField = createRoleField({
+        roles: { member: { capabilities: [] } },
+      });
+      expect(
+        lockedField.access?.create?.({
+          req: { user: { role: "admin", collection: "users" } },
+        } as never),
+      ).toBe(false);
     });
   });
 

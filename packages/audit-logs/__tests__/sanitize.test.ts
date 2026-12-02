@@ -116,4 +116,44 @@ describe("sanitizeData", () => {
     expect(sanitized.second).toEqual({ label: "ok" });
     expect(sanitized.self).toBe("[Circular]");
   });
+
+  it("caps nesting depth, binary buffers, diamond DAG traversal, and prototype keys (SEC-13)", () => {
+    // 1. Deeply nested object stops at MAX_SANITIZE_DEPTH without stack overflow
+    let deep: Record<string, unknown> = { leaf: "ok" };
+    for (let index = 0; index < 100; index += 1) {
+      deep = { nested: deep };
+    }
+    const sanitizedDeep = sanitizeData(deep) as Record<string, unknown>;
+    expect(JSON.stringify(sanitizedDeep)).toContain("[MaxDepth]");
+
+    // 2. Binary views are collapsed to "[Binary]" instead of byte-by-byte expansion
+    const sanitizedBinary = sanitizeData({
+      buf: Buffer.from("secret-bytes"),
+      u8: new Uint8Array([1, 2, 3]),
+      ab: new ArrayBuffer(4),
+    }) as Record<string, unknown>;
+    expect(sanitizedBinary).toEqual({
+      buf: "[Binary]",
+      u8: "[Binary]",
+      ab: "[Binary]",
+    });
+
+    // 3. Diamond DAG of depth 25 (would be 2^25 = 33M visits without node budget) finishes quickly
+    let dag: Record<string, unknown> = { v: 1 };
+    for (let index = 0; index < 25; index += 1) {
+      dag = { left: dag, right: dag };
+    }
+    const sanitizedDag = sanitizeData(dag);
+    expect(JSON.stringify(sanitizedDag)).toContain("[Truncated]");
+
+    // 4. Prototype keys are stripped without mutating Object.prototype or output's prototype
+    const protoPayload = JSON.parse('{"__proto__":{"polluted":true},"safe":"ok"}') as Record<
+      string,
+      unknown
+    >;
+    const sanitizedProto = sanitizeData(protoPayload) as Record<string, unknown>;
+    expect(sanitizedProto).toEqual({ safe: "ok" });
+    expect(Object.getPrototypeOf(sanitizedProto)).toBe(Object.prototype);
+    expect((sanitizedProto as { polluted?: boolean }).polluted).toBeUndefined();
+  });
 });

@@ -43,6 +43,24 @@ function isEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
+function setSafeDiffEntry(
+  diff: AuditDiff,
+  key: string,
+  entry: { before: unknown; after: unknown },
+): void {
+  if (key === "__proto__") {
+    Object.defineProperty(diff, key, {
+      value: entry,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+    return;
+  }
+
+  diff[key] = entry;
+}
+
 /**
 Calculates the delta between two document representations, producing a granular map
 of changes with sensitive and internal fields filtered out.
@@ -87,13 +105,75 @@ export function calculateDiff(
     const sanitizedPrevious = sanitizeData(previous[key], allExcludedList);
     const sanitizedCurrent = sanitizeData(current[key], allExcludedList);
 
-    if (!isEqual(sanitizedPrevious, sanitizedCurrent)) {
-      diff[key] = {
-        before: sanitizedPrevious,
-        after: sanitizedCurrent,
-      };
+    if (isEqual(sanitizedPrevious, sanitizedCurrent)) {
+      continue;
     }
+
+    setSafeDiffEntry(diff, key, {
+      before: sanitizedPrevious,
+      after: sanitizedCurrent,
+    });
   }
 
   return diff;
+}
+
+const DEFAULT_SENSITIVE_FIELDS_LOWER = new Set(
+  DEFAULT_SENSITIVE_FIELDS.map((field) => field.toLowerCase()),
+);
+
+/**
+Detects top-level sensitive fields (from {@link DEFAULT_SENSITIVE_FIELDS}) whose values
+changed between `previousDocument` and `currentDocument`, returning only their field names
+so security-critical updates (e.g. password changes, API key rotations, TOTP updates) are
+still audited without recording secret values.
+*/
+export function getChangedSensitiveFields(
+  previousDocument: Record<string, unknown> | undefined,
+  currentDocument: Record<string, unknown> | undefined,
+): string[] {
+  const previous = previousDocument || {};
+  const current = currentDocument || {};
+  const changed: string[] = [];
+
+  const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
+  for (const key of allKeys) {
+    if (!DEFAULT_SENSITIVE_FIELDS_LOWER.has(key.toLowerCase())) {
+      continue;
+    }
+
+    if (!isEqual(previous[key], current[key])) {
+      changed.push(key);
+    }
+  }
+
+  return changed;
+}
+
+/**
+Resolves the audit diff for an update operation, returning:
+- the calculated field diff when tracked fields changed,
+- redacted markers (`{ before: "[REDACTED]", after: "[REDACTED]" }`) when only sensitive
+  fields changed (so password/API-key/TOTP updates remain auditable without leaking secrets), or
+- `null` when nothing meaningful changed (no-op save that can be skipped).
+*/
+export function resolveUpdateAuditDiff(
+  previousDocument: Record<string, unknown> | undefined,
+  currentDocument: Record<string, unknown> | undefined,
+  options: DiffOptions = {},
+): AuditDiff | null {
+  const diff = calculateDiff(previousDocument, currentDocument, options);
+  if (Object.keys(diff).length > 0) {
+    return diff;
+  }
+
+  const changedSensitiveFields = getChangedSensitiveFields(previousDocument, currentDocument);
+  return changedSensitiveFields.length === 0
+    ? null
+    : Object.fromEntries(
+        changedSensitiveFields.map((field) => [
+          field,
+          { before: "[REDACTED]", after: "[REDACTED]" },
+        ]),
+      );
 }

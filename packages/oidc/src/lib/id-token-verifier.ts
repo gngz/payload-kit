@@ -83,6 +83,7 @@ export async function verifyIdToken(parameters: {
       algorithms: ALLOWED_ASYMMETRIC_ALGORITHMS,
       audience: clientId,
       clockTolerance: TOKEN_CLOCK_SKEW_SECONDS,
+      requiredClaims: ["exp"],
     });
     payload = verified.payload as Record<string, unknown>;
   } catch (error) {

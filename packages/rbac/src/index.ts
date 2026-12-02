@@ -7,7 +7,7 @@ Provides a type-safe, declarative capability engine and Payload Access combinato
 */
 
 // Core Plugin & Factory
-export { createRbac, rbacPlugin } from "./plugin";
+export { createRbac, createRoleField, rbacPlugin } from "./plugin";
 
 // Configuration Registry
 export { getRbacConfig, registerRbacConfig, resetRbacConfig } from "./registry";

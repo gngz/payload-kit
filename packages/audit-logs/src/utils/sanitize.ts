@@ -48,10 +48,20 @@ export const DEFAULT_INTERNAL_FIELDS: readonly string[] = [
   "__v",
 ];
 
+const MAX_SANITIZE_DEPTH = 32;
+const MAX_SANITIZE_NODES = 10_000;
+const FORBIDDEN_SANITIZE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+interface SanitizeState {
+  visitedNodes: number;
+}
+
 function sanitizeValue(
   value: unknown,
   excludeSet: ReadonlySet<string>,
   seen: WeakSet<object>,
+  depth: number,
+  state: SanitizeState,
 ): unknown {
   if (value === null || value === undefined) {
     return value;
@@ -65,22 +75,35 @@ function sanitizeValue(
     return value.toISOString();
   }
 
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+    return "[Binary]";
+  }
+
   if (seen.has(value)) {
     return "[Circular]";
+  }
+
+  if (depth >= MAX_SANITIZE_DEPTH) {
+    return "[MaxDepth]";
+  }
+
+  state.visitedNodes += 1;
+  if (state.visitedNodes > MAX_SANITIZE_NODES) {
+    return "[Truncated]";
   }
 
   seen.add(value);
   try {
     if (Array.isArray(value)) {
-      return value.map((item) => sanitizeValue(item, excludeSet, seen));
+      return value.map((item) => sanitizeValue(item, excludeSet, seen, depth + 1, state));
     }
 
     const output: Record<string, unknown> = {};
     for (const [key, value_] of Object.entries(value as Record<string, unknown>)) {
-      if (excludeSet.has(key.toLowerCase())) {
+      if (FORBIDDEN_SANITIZE_KEYS.has(key) || excludeSet.has(key.toLowerCase())) {
         continue;
       }
-      output[key] = sanitizeValue(value_, excludeSet, seen);
+      output[key] = sanitizeValue(value_, excludeSet, seen, depth + 1, state);
     }
 
     return output;
@@ -102,5 +125,28 @@ export function sanitizeData(
   excludedFields: readonly string[] | string[] = DEFAULT_SENSITIVE_FIELDS,
 ): unknown {
   const normalizedExcluded = new Set(excludedFields.map((field) => field.toLowerCase()));
-  return sanitizeValue(value, normalizedExcluded, new WeakSet<object>());
+  return sanitizeValue(value, normalizedExcluded, new WeakSet<object>(), 0, { visitedNodes: 0 });
+}
+
+/**
+Sanitizes a document snapshot by applying an optional `includeFields` allowlist first
+(when configured) and then recursively stripping all excluded/sensitive fields.
+*/
+export function sanitizeSnapshot(
+  document: Record<string, unknown>,
+  excludedFields: readonly string[] | string[] = DEFAULT_SENSITIVE_FIELDS,
+  includeFields?: readonly string[],
+): unknown {
+  if (!includeFields) {
+    return sanitizeData(document, excludedFields);
+  }
+
+  const allowedDocument: Record<string, unknown> = {};
+  for (const field of includeFields) {
+    if (Object.hasOwn(document, field)) {
+      allowedDocument[field] = document[field];
+    }
+  }
+
+  return sanitizeData(allowedDocument, excludedFields);
 }

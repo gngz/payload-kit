@@ -2,9 +2,9 @@ import type { CollectionSlug, GlobalAfterChangeHook } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
 import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
-import { calculateDiff } from "../utils/diff";
+import { resolveUpdateAuditDiff } from "../utils/diff";
 import { extractRequestMetadata } from "../utils/metadata";
-import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeSnapshot } from "../utils/sanitize";
 
 /**
 Creates an `afterChange` hook for a Payload global configuration to track global setting modifications.
@@ -44,24 +44,25 @@ export function createAuditGlobalAfterChangeHook(
       const userEmail = resolveAuditUserEmail(user);
       const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
-      const diff = isTrackDiff
-        ? calculateDiff(previousDoc, doc, {
+      const changes = isTrackDiff
+        ? resolveUpdateAuditDiff(previousDoc, doc, {
             excludeFields: mergedExcludeFields,
             includeFields: globalOptions.includeFields,
           })
         : undefined;
 
-      // Skip logging if diff tracking is enabled but nothing changed
-      if (isTrackDiff && diff && Object.keys(diff).length === 0) {
+      if (changes === null) {
         return doc;
       }
 
-      const changedFieldNames = diff ? Object.keys(diff) : [];
+      const changedFieldNames = changes ? Object.keys(changes) : [];
       const summary = `Updated global settings '${globalSlug}' by ${userEmail}${
         changedFieldNames.length > 0 ? ` [${changedFieldNames.join(", ")}]` : ""
       }`;
 
-      const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
+      const snapshot = isTrackSnapshot
+        ? sanitizeSnapshot(doc, snapshotExcludeFields, globalOptions.includeFields)
+        : undefined;
       const metadata = isCaptureMetadata
         ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
         : undefined;
@@ -81,7 +82,7 @@ export function createAuditGlobalAfterChangeHook(
           summary,
           user: userRelationshipId,
           userEmail,
-          changes: diff as Record<string, unknown> | undefined,
+          changes: changes as Record<string, unknown> | undefined,
           snapshot: snapshot as Record<string, unknown> | undefined,
           metadata,
         },

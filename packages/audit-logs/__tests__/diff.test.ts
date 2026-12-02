@@ -107,4 +107,14 @@ describe("calculateDiff", () => {
       },
     });
   });
+
+  it("handles __proto__ own keys safely without mutating diff prototype (SEC-13)", () => {
+    const previous = JSON.parse('{"__proto__":{"a":1}}') as Record<string, unknown>;
+    const current = JSON.parse('{"__proto__":{"a":2}}') as Record<string, unknown>;
+
+    const diff = calculateDiff(previous, current);
+
+    expect(Object.getPrototypeOf(diff)).toBe(Object.prototype);
+    expect(Object.keys(diff)).toContain("__proto__");
+  });
 });

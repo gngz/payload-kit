@@ -57,3 +57,9 @@ export default buildConfig({
 | `passwordRules`         | `readonly PasswordRule[]`          | —                               | Full custom ruleset replacing built-in rule flags & `extraRules` |
 | `defaultLocale`         | `string`                           | `"pt"`                          | Fallback locale for validation error messages                    |
 | `resolveLocale`         | `(req?: PayloadRequest) => string` | —                               | Custom locale resolver from request headers or cookies           |
+
+<Callout type="info">
+  If you place a custom `password` field inside layout containers (`tabs`, `row`, or `collapsible`),
+  create it with `createPasswordField(policyOptions, overrides?)` so `resetPassword` and the Admin
+  UI enforce the exact same policy without duplicating the field.
+</Callout>

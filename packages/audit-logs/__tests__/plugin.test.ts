@@ -534,5 +534,98 @@ describe("payload-plugin-audit-logs", () => {
       expect(createMock.mock.calls[0]?.[0].data.user).toBe(1);
       expect(createMock.mock.calls[0]?.[0].data.userEmail).toBe("admin@example.com");
     });
+
+    it("enforces includeFields allowlist on create, delete, and global snapshots (SEC-12)", async () => {
+      const plugin = auditPlugin({
+        collections: {
+          customers: { includeFields: ["status", "plan"] },
+        },
+        globals: {
+          "billing-config": { includeFields: ["currency"], trackSnapshot: true },
+        },
+      });
+
+      const config = await plugin({
+        collections: [{ slug: "customers", fields: [] }],
+        globals: [{ slug: "billing-config", fields: [] }],
+      } as unknown as Config);
+
+      const customersCol = config.collections?.find((c) => c.slug === "customers");
+      const billingGlobal = config.globals?.find((g) => g.slug === "billing-config");
+      const createMock = vi.fn().mockResolvedValue({});
+      const req = {
+        user: { id: "admin-1", email: "admin@example.com", collection: "users" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await customersCol?.hooks?.afterChange?.[0]?.({
+        doc: { id: "c-1", status: "active", plan: "pro", nif: "123456789", iban: "PT500000" },
+        operation: "create",
+        req,
+        context: {},
+      } as never);
+
+      await customersCol?.hooks?.afterDelete?.[0]?.({
+        doc: { id: "c-1", status: "active", plan: "pro", nif: "123456789", iban: "PT500000" },
+        id: "c-1",
+        req,
+        context: {},
+      } as never);
+
+      await billingGlobal?.hooks?.afterChange?.[0]?.({
+        doc: { currency: "EUR", taxId: "PT999999999" },
+        previousDoc: { currency: "USD", taxId: "PT999999999" },
+        req,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(3);
+      expect(createMock.mock.calls[0]?.[0].data.snapshot).toEqual({
+        status: "active",
+        plan: "pro",
+      });
+      expect(createMock.mock.calls[1]?.[0].data.snapshot).toEqual({
+        status: "active",
+        plan: "pro",
+      });
+      expect(createMock.mock.calls[2]?.[0].data.snapshot).toEqual({
+        currency: "EUR",
+      });
+    });
+
+    it("records redacted audit entry when only sensitive fields change (SEC-22)", async () => {
+      const plugin = auditPlugin({
+        collections: {
+          users: {},
+        },
+      });
+
+      const config = await plugin({
+        collections: [{ slug: "users", fields: [] }],
+      } as unknown as Config);
+
+      const usersCol = config.collections?.find((c) => c.slug === "users");
+      const createMock = vi.fn().mockResolvedValue({});
+      const req = {
+        user: { id: "user-1", email: "user@example.com", collection: "users" },
+        payload: { create: createMock, logger: { error: vi.fn() } },
+        headers: new Headers(),
+      } as unknown as PayloadRequest;
+
+      await usersCol?.hooks?.afterChange?.[0]?.({
+        doc: { id: "user-1", email: "user@example.com", hash: "new-secret-hash" },
+        previousDoc: { id: "user-1", email: "user@example.com", hash: "old-secret-hash" },
+        operation: "update",
+        req,
+        context: {},
+      } as never);
+
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock.mock.calls[0]?.[0].data.changes).toEqual({
+        hash: { before: "[REDACTED]", after: "[REDACTED]" },
+      });
+      expect(JSON.stringify(createMock.mock.calls[0]?.[0].data)).not.toContain("secret-hash");
+    });
   });
 });

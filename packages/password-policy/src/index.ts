@@ -1,4 +1,4 @@
-export { passwordPolicyPlugin } from "./plugin";
+export { createPasswordField, passwordPolicyPlugin } from "./plugin";
 export {
   buildPasswordRules,
   DEFAULT_PASSWORD_RULES,

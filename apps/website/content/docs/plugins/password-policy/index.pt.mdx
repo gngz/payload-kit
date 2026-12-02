@@ -57,3 +57,9 @@ export default buildConfig({
 | `passwordRules`         | `readonly PasswordRule[]`          | —                               | Conjunto completo que substitui as regras base e `extraRules`         |
 | `defaultLocale`         | `string`                           | `"pt"`                          | Idioma de recurso para mensagens de erro de validação                 |
 | `resolveLocale`         | `(req?: PayloadRequest) => string` | —                               | Função personalizada para resolver o idioma a partir do pedido        |
+
+<Callout type="info">
+  Se colocares um campo `password` personalizado dentro de contentores de layout (`tabs`, `row` ou
+  `collapsible`), cria-o com `createPasswordField(policyOptions, overrides?)` para garantir que o
+  `resetPassword` e o painel Admin aplicam exatamente a mesma política sem duplicar o campo.
+</Callout>
