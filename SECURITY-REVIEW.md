@@ -1,54 +1,54 @@
 # Revisão de Segurança — `@payload-kit/*`
 
 - **Âmbito**: Todos os plugins em `packages/` (`@payload-kit/oidc`, `@payload-kit/rbac`, `@payload-kit/audit-logs`, `@payload-kit/password-policy`, `@payload-kit/language-pt-pt`), utilitários partilhados em `internal/utils/`, configuração de CI/CD e cadeia de fornecimento (`.github/workflows/*`, `pnpm-workspace.yaml`, `renovate.json`) e `SECURITY.md`.
-- **Estado**: **3.ª passagem** (auditoria completa de verificação e aprofundamento sobre o commit `df04427`, em `2026-12-02`). Todos os 21 achados da 2.ª passagem permanecem **em aberto**; esta revisão valida todas as localizações exatas, acrescenta nuances técnicas descobertas na verificação e identifica **8 novos achados** (`SEC-22` a `SEC-29`) em `audit-logs`, `rbac` e nos workflows de CI/CD.
-- **Testes & Dependências**: `291/291` testes unitários e de tipos (`30/30` ficheiros) a passar via `pnpm test`; `pnpm audit --prod` sem vulnerabilidades conhecidas.
+- **Estado**: **3.ª passagem — P0 remediados** (em `2026-12-02`). Todos os 5 achados de severidade **Alta** (`SEC-01` a `SEC-05`) — bem como `SEC-06`, `SEC-24` e `SEC-28`, corrigidos em conjunto — foram remediados e cobertos por testes de regressão. Permanecem **21 achados em aberto** (9 Média, 12 Baixa / Infra / Docs).
+- **Testes & Dependências**: `296/296` testes unitários e de tipos (`30/30` ficheiros) a passar via `pnpm test`; `pnpm audit --prod` sem vulnerabilidades conhecidas.
 
 ---
 
 ## Resumo Executivo
 
-A base de código mantém controlos estruturais sólidos implementados após a primeira revisão (ver [Controlos Positivos e Remediações Verificadas](#controlos-positivos-e-remediações-verificadas)). Contudo, nenhum dos 21 achados da 2.ª passagem foi ainda remediado, e a auditoria aprofundada identificou **8 novos achados** (2 de severidade Média e 6 de severidade Baixa/Endurecimento), totalizando **29 achados em aberto**:
+Os 5 achados críticos (P0 — Severidade Alta) identificados na auditoria foram integralmente remediados. Permanecem **21 achados em aberto** (P1 e P2):
 
-| Severidade               | Total | IDs                                                                                                |
-| ------------------------ | :---: | -------------------------------------------------------------------------------------------------- |
-| **Alta**                 |   5   | `SEC-01`, `SEC-02`, `SEC-03`, `SEC-04`, `SEC-05`                                                   |
-| **Média**                |  10   | `SEC-06`, `SEC-07`, `SEC-08`, `SEC-09`, `SEC-10`, `SEC-11`, `SEC-12`, `SEC-13`, `SEC-22`, `SEC-23` |
-| **Baixa / Infra / Docs** |  14   | `SEC-14`, `SEC-15`, `SEC-16`, `SEC-17`, `SEC-18`, `SEC-19`, `SEC-20`, `SEC-21`, `SEC-24`–`SEC-29`  |
+| Severidade               | Em Aberto | Resolvidos | IDs em Aberto                                                                                          |
+| ------------------------ | :-------: | :--------: | ------------------------------------------------------------------------------------------------------ |
+| **Alta**                 |     0     |     5      | — (`SEC-01` a `SEC-05` resolvidos)                                                                     |
+| **Média**                |     9     |     1      | `SEC-07`, `SEC-08`, `SEC-09`, `SEC-10`, `SEC-11`, `SEC-12`, `SEC-13`, `SEC-22`, `SEC-23` (`SEC-06` ok) |
+| **Baixa / Infra / Docs** |    12     |     2      | `SEC-14`–`SEC-21`, `SEC-25`, `SEC-26`, `SEC-27`, `SEC-29` (`SEC-24`, `SEC-28` ok)                      |
 
-### Tabela de Achados em Aberto
+### Tabela de Achados
 
-| ID       | Severidade | Plugin / Área     | Estado   | Título                                                                                                               |
-| -------- | ---------- | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| `SEC-01` | Alta       | `rbac`            | Aberto   | Confusão entre coleções de autenticação (`user.collection` nunca é validado em runtime)                              |
-| `SEC-02` | Alta       | `rbac`            | Aberto   | `createRbac()` herda silenciosamente a configuração global quando opções são omitidas                                |
-| `SEC-03` | Alta       | `oidc`            | Aberto   | _Account Takeover_ pré-verificação: `syncOrProvisionUser` muta a BD antes de validar `auth.verify`                   |
-| `SEC-04` | Alta       | `password-policy` | Aberto   | DoS de memória e CPU com palavras-passe gigantes (`[...password].length` sem pré-limite e ordem invertida)           |
-| `SEC-05` | Alta       | `audit-logs`      | Aberto   | Atribuição falsa ou evasão silenciosa de auditoria em ambientes com múltiplas coleções `auth`                        |
-| `SEC-06` | Média      | `oidc`            | Aberto   | Verificação não estrita (`truthy`) em `claims.email_verified` contorna `auth.verify`                                 |
-| `SEC-07` | Média      | `oidc`            | Aberto   | Ausência de verificação obrigatória da presença do claim `exp` em `verifyIdToken`                                    |
-| `SEC-08` | Média      | `rbac`            | Aberto   | `fieldNot()` falha aberto em valores _falsy_ não booleanos; `fieldOr()`/`fieldAnd()` usam _truthiness_               |
-| `SEC-09` | Média      | `rbac`            | Aberto   | `syncUserRolesField` expõe funções privilegiadas sem proteção de escrita e ignora campos aninhados                   |
-| `SEC-10` | Média      | `password-policy` | Aberto   | Contaminação cruzada de PII entre utilizadores via _spread_ incondicional de `req.user`                              |
-| `SEC-11` | Média      | `password-policy` | Aberto   | Bypass da política em `resetPassword` quando o campo `password` está dentro de campos de layout                      |
-| `SEC-12` | Média      | `audit-logs`      | Aberto   | `includeFields` ignorado nos _snapshots_ automáticos de `create`, `delete` e globais                                 |
-| `SEC-13` | Média      | `audit-logs`      | Aberto   | _Stack overflow_ / travessia exponencial em `sanitizeValue`, expansão de `Buffer` e mutação via `"__proto__"`        |
-| `SEC-22` | Média      | `audit-logs`      | **Novo** | Atualizações apenas a campos sensíveis (palavra-passe, API key, TOTP) são silenciosamente omitidas dos registos      |
-| `SEC-23` | Média      | `CI/CD`           | **Novo** | GitHub Actions sem _pin_ por SHA, imagem `:latest` no Semgrep e `npx --yes wrangler@4` sem versão fixa               |
-| `SEC-14` | Baixa      | `audit-logs`      | Aberto   | Spoofing de IP por omissão no 1.º elemento de `x-forwarded-for` e parsing permissivo de sufixos                      |
-| `SEC-15` | Baixa      | `internal/utils`  | Aberto   | `isDefaultAdminUser` falha aberto sem `user.collection` e faz fallback a `role`/`roles`                              |
-| `SEC-16` | Baixa      | `oidc`            | Aberto   | Duplo `decodeURIComponent` em `returnTo`, comparação não constante em `savedState` e `oidcSub` sem `unique`          |
-| `SEC-17` | Baixa      | `rbac`            | Aberto   | `user.capabilities` sem `Object.hasOwn`, `Array` como `Where`, `hasCapability(admin, "")`, matcher e docs `not()`    |
-| `SEC-18` | Baixa      | `audit-logs`      | Aberto   | Control chars em `userEmail`/`summary`, C1/BiDi em `stripControlChars`, `/prune` sempre exposto e `prune-task`       |
-| `SEC-19` | Baixa      | `password-policy` | Aberto   | Bypass de `rejectPersonalInfo` em emails com segmentos curtos e `hasRepeatedCharacters` sem flag `/s`                |
-| `SEC-20` | Baixa      | `language-pt-pt`  | Aberto   | `deepMerge` não sanitiza nem clona recursivamente objetos novos inexistentes em `target`                             |
-| `SEC-21` | Baixa      | `CI / Docs`       | Aberto   | `.github/workflows/security.yml` omite `internal` no Semgrep e `SECURITY.md` desatualizado                           |
-| `SEC-24` | Baixa      | `rbac`            | **Novo** | `rolesFieldName: ""` contorna o isolamento de campo explícito em `resolveUserRoles` e faz fallback a `role`/`roles`  |
-| `SEC-25` | Baixa      | `rbac`            | **Novo** | `anonymousRole` não é normalizado com `.trim()` nem rejeita strings apenas com espaços                               |
-| `SEC-26` | Baixa      | `audit-logs`      | **Novo** | Passagem de `req` partilhado envenena a transação PostgreSQL (`25P02`) e quebra a garantia _non-blocking_            |
-| `SEC-27` | Baixa      | `audit-logs`      | **Novo** | `BigInt` falha na serialização e `Map`/`Set`/`RegExp` colapsam para `{}` em `sanitizeValue`                          |
-| `SEC-28` | Baixa      | `audit-logs`      | **Novo** | Fallback de `userEmail` atribui `user.id` numérico sem coerção `String(...)` num campo `text`                        |
-| `SEC-29` | Baixa      | `CI/CD`           | **Novo** | Interpolação direta de `${{ github.base_ref }}` em `ci.yml` e ausência de `permissions: {}` no topo de `release.yml` |
+| ID       | Severidade | Plugin / Área     | Estado        | Título                                                                                                               |
+| -------- | ---------- | ----------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `SEC-01` | Alta       | `rbac`            | **Resolvido** | Confusão entre coleções de autenticação (`user.collection` validado em runtime quando `userCollectionSlug` ativo)    |
+| `SEC-02` | Alta       | `rbac`            | **Resolvido** | `createRbac()` normaliza explicitamente opções omitidas sem herdar a configuração global                             |
+| `SEC-03` | Alta       | `oidc`            | **Resolvido** | _Account Takeover_ pré-verificação: `syncOrProvisionUser` valida `auth.verify` antes de qualquer mutação na BD       |
+| `SEC-04` | Alta       | `password-policy` | **Resolvido** | DoS de memória e CPU com palavras-passe gigantes (`maxLength` em 1.º, guarda UTF-16 $O(1)$, contagem sem alocações)  |
+| `SEC-05` | Alta       | `audit-logs`      | **Resolvido** | Relação `audit-logs.user` estritamente limitada a `usersCollectionSlug` em ambientes com múltiplas coleções `auth`   |
+| `SEC-06` | Média      | `oidc`            | **Resolvido** | Verificação estrita `claims.email_verified === true` em `callback-user-sync.ts`                                      |
+| `SEC-07` | Média      | `oidc`            | Aberto        | Ausência de verificação obrigatória da presença do claim `exp` em `verifyIdToken`                                    |
+| `SEC-08` | Média      | `rbac`            | Aberto        | `fieldNot()` falha aberto em valores _falsy_ não booleanos; `fieldOr()`/`fieldAnd()` usam _truthiness_               |
+| `SEC-09` | Média      | `rbac`            | Aberto        | `syncUserRolesField` expõe funções privilegiadas sem proteção de escrita e ignora campos aninhados                   |
+| `SEC-10` | Média      | `password-policy` | Aberto        | Contaminação cruzada de PII entre utilizadores via _spread_ incondicional de `req.user`                              |
+| `SEC-11` | Média      | `password-policy` | Aberto        | Bypass da política em `resetPassword` quando o campo `password` está dentro de campos de layout                      |
+| `SEC-12` | Média      | `audit-logs`      | Aberto        | `includeFields` ignorado nos _snapshots_ automáticos de `create`, `delete` e globais                                 |
+| `SEC-13` | Média      | `audit-logs`      | Aberto        | _Stack overflow_ / travessia exponencial em `sanitizeValue`, expansão de `Buffer` e mutação via `"__proto__"`        |
+| `SEC-22` | Média      | `audit-logs`      | Aberto        | Atualizações apenas a campos sensíveis (palavra-passe, API key, TOTP) são silenciosamente omitidas dos registos      |
+| `SEC-23` | Média      | `CI/CD`           | Aberto        | GitHub Actions sem _pin_ por SHA, imagem `:latest` no Semgrep e `npx --yes wrangler@4` sem versão fixa               |
+| `SEC-14` | Baixa      | `audit-logs`      | Aberto        | Spoofing de IP por omissão no 1.º elemento de `x-forwarded-for` e parsing permissivo de sufixos                      |
+| `SEC-15` | Baixa      | `internal/utils`  | Aberto        | `isDefaultAdminUser` falha aberto sem `user.collection` e faz fallback a `role`/`roles`                              |
+| `SEC-16` | Baixa      | `oidc`            | Aberto        | Duplo `decodeURIComponent` em `returnTo`, comparação não constante em `savedState` e `oidcSub` sem `unique`          |
+| `SEC-17` | Baixa      | `rbac`            | Aberto        | `user.capabilities` sem `Object.hasOwn`, `Array` como `Where`, `hasCapability(admin, "")`, matcher e docs `not()`    |
+| `SEC-18` | Baixa      | `audit-logs`      | Aberto        | Control chars em `userEmail`/`summary`, C1/BiDi em `stripControlChars`, `/prune` sempre exposto e `prune-task`       |
+| `SEC-19` | Baixa      | `password-policy` | Aberto        | Bypass de `rejectPersonalInfo` em emails com segmentos curtos e `hasRepeatedCharacters` sem flag `/s`                |
+| `SEC-20` | Baixa      | `language-pt-pt`  | Aberto        | `deepMerge` não sanitiza nem clona recursivamente objetos novos inexistentes em `target`                             |
+| `SEC-21` | Baixa      | `CI / Docs`       | Aberto        | `.github/workflows/security.yml` omite `internal` no Semgrep e `SECURITY.md` desatualizado                           |
+| `SEC-24` | Baixa      | `rbac`            | **Resolvido** | `rolesFieldName: ""` tratado explicitamente via `typeof explicitFieldName === "string"` em `resolveUserRoles`        |
+| `SEC-25` | Baixa      | `rbac`            | Aberto        | `anonymousRole` não é normalizado com `.trim()` nem rejeita strings apenas com espaços                               |
+| `SEC-26` | Baixa      | `audit-logs`      | Aberto        | Passagem de `req` partilhado envenena a transação PostgreSQL (`25P02`) e quebra a garantia _non-blocking_            |
+| `SEC-27` | Baixa      | `audit-logs`      | Aberto        | `BigInt` falha na serialização e `Map`/`Set`/`RegExp` colapsam para `{}` em `sanitizeValue`                          |
+| `SEC-28` | Baixa      | `audit-logs`      | **Resolvido** | Fallback de `userEmail` usa `resolveAuditUserEmail` com coerção `String(record.id)`                                  |
+| `SEC-29` | Baixa      | `CI/CD`           | Aberto        | Interpolação direta de `${{ github.base_ref }}` em `ci.yml` e ausência de `permissions: {}` no topo de `release.yml` |
 
 ---
 

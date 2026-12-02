@@ -1,6 +1,7 @@
 import type { CollectionConfig, CollectionSlug } from "payload";
 
 import type { AuditPluginOptions } from "../types";
+import { resolveAuditUserRelationshipId } from "../utils/actor";
 import { extractRequestMetadata } from "../utils/metadata";
 
 /**
@@ -37,7 +38,9 @@ export function createAuditAfterLogoutHook(
 
       const userRecord = user as unknown as { id?: string | number; email?: string; name?: string };
       const userEmail = userRecord.email ?? userRecord.name ?? "User";
-      const userId = userRecord.id ? String(userRecord.id) : undefined;
+      const userId =
+        userRecord.id === undefined || userRecord.id === null ? undefined : String(userRecord.id);
+      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
       const metadata = isCaptureMetadata
         ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
@@ -57,7 +60,7 @@ export function createAuditAfterLogoutHook(
           collectionName: usersCollectionSlug,
           documentId: userId ?? "unknown",
           summary,
-          user: userId,
+          user: userRelationshipId,
           userEmail,
           metadata,
         },

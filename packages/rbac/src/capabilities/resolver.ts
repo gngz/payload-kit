@@ -1,5 +1,5 @@
 import { getRbacConfig } from "../registry";
-import { resolveUserRoles } from "../roles/checker";
+import { isUserFromAllowedCollection, resolveUserRoles } from "../roles/checker";
 import type { CapabilityCheckOptions, RolesConfig, UserLike } from "../types";
 
 /**
@@ -92,11 +92,16 @@ export function resolveUserCapabilities<
       : result;
   }
 
+  if (!isUserFromAllowedCollection(user, options?.userCollectionSlug)) {
+    return result;
+  }
+
   // Resolve capabilities from assigned roles
   if (rolesConfig) {
     const userRoles = resolveUserRoles(user, {
       rolesFieldName: options?.rolesFieldName,
       anonymousRole: options?.anonymousRole,
+      userCollectionSlug: options?.userCollectionSlug,
     });
     for (const role of userRoles) {
       const roleCapabilities = resolveRoleCapabilities(role as TRole, rolesConfig);

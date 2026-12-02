@@ -1,22 +1,29 @@
 import type { FieldAccess, FieldAccessArgs, TypeWithID } from "payload";
 
-import type { RoleCheckOptions } from "../types";
+import { isUserFromAllowedCollection } from "../roles/checker";
+import type { AuthCheckOptions, RoleCheckOptions, UserLike } from "../types";
 import { hasCapabilityAccess, hasRoleAccess, type RequireCapabilityOptions } from "./shared";
 
 const checkFieldAuthenticated: FieldAccess<TypeWithID, unknown> = ({
   req: { user },
-}: FieldAccessArgs<TypeWithID, unknown>) => Boolean(user);
+}: FieldAccessArgs<TypeWithID, unknown>) =>
+  isUserFromAllowedCollection(user as UserLike | null | undefined);
 
 /**
 Creates a field-level access rule requiring that the requesting client is an authenticated user.
+When `userCollectionSlug` is configured (either in `options` or in the global RBAC config),
+only users from that auth collection are accepted.
 
-@returns A Payload FieldAccess function returning true if user is authenticated, false otherwise.
+@param options - Optional authentication check overrides (e.g., `userCollectionSlug`).
+@returns A Payload FieldAccess function returning true if an eligible user is authenticated, false otherwise.
 */
-export function requireFieldAuth<
-  TData extends TypeWithID = TypeWithID,
-  TSiblingData = unknown,
->(): FieldAccess<TData, TSiblingData> {
-  return checkFieldAuthenticated as FieldAccess<TData, TSiblingData>;
+export function requireFieldAuth<TData extends TypeWithID = TypeWithID, TSiblingData = unknown>(
+  options?: AuthCheckOptions,
+): FieldAccess<TData, TSiblingData> {
+  return options
+    ? ({ req: { user } }: FieldAccessArgs<TData, TSiblingData>) =>
+        isUserFromAllowedCollection(user as UserLike | null | undefined, options.userCollectionSlug)
+    : (checkFieldAuthenticated as FieldAccess<TData, TSiblingData>);
 }
 
 /**

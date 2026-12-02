@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionSlug } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
+import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
 import { calculateDiff } from "../utils/diff";
 import { extractRequestMetadata } from "../utils/metadata";
 import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
@@ -22,6 +23,7 @@ export function createAuditAfterChangeHook(
 ): CollectionAfterChangeHook {
   const { collectionOptions = {}, pluginOptions = {} } = options;
   const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
+  const usersCollectionSlug = pluginOptions.usersCollectionSlug || "users";
   const isTrackDiff = collectionOptions.trackDiff !== false;
   const isTrackSnapshot = Boolean(collectionOptions.trackSnapshot);
   const isCaptureMetadata = pluginOptions.captureMetadata !== false;
@@ -40,10 +42,8 @@ export function createAuditAfterChangeHook(
 
     try {
       const user = req.user;
-      const userEmail =
-        typeof user === "object" && user !== null
-          ? ((user as { email?: string }).email ?? (user as { name?: string }).name ?? user.id)
-          : "System";
+      const userEmail = resolveAuditUserEmail(user);
+      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
       const diff =
         isTrackDiff && operation === "update"
@@ -87,7 +87,7 @@ export function createAuditAfterChangeHook(
           collectionName: collectionSlug,
           documentId: String(doc.id),
           summary,
-          user: user?.id ?? undefined,
+          user: userRelationshipId,
           userEmail,
           changes: diff as Record<string, unknown> | undefined,
           snapshot: snapshot as Record<string, unknown> | undefined,

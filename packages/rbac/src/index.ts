@@ -53,6 +53,7 @@ export { fieldAnd, fieldNot, fieldOr } from "./access/field-combinators";
 // Type Definitions
 export type { RequireCapabilityOptions } from "./access/guards";
 export type {
+  AuthCheckOptions,
   CapabilityCheckOptions,
   FieldAccess,
   FieldAccessArgs,

@@ -1,6 +1,7 @@
 import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
 
 import type { AuditCollectionOptions, AuditPluginOptions } from "../types";
+import { resolveAuditUserEmail, resolveAuditUserRelationshipId } from "../utils/actor";
 import { extractRequestMetadata } from "../utils/metadata";
 import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../utils/sanitize";
 
@@ -21,6 +22,7 @@ export function createAuditAfterDeleteHook(
 ): CollectionAfterDeleteHook {
   const { collectionOptions = {}, pluginOptions = {} } = options;
   const auditCollectionSlug = pluginOptions.collectionSlug || "audit-logs";
+  const usersCollectionSlug = pluginOptions.usersCollectionSlug || "users";
   const isTrackSnapshot = collectionOptions.trackSnapshot !== false;
   const isCaptureMetadata = pluginOptions.captureMetadata !== false;
 
@@ -38,10 +40,8 @@ export function createAuditAfterDeleteHook(
 
     try {
       const user = req.user;
-      const userEmail =
-        typeof user === "object" && user !== null
-          ? ((user as { email?: string }).email ?? (user as { name?: string }).name ?? user.id)
-          : "System";
+      const userEmail = resolveAuditUserEmail(user);
+      const userRelationshipId = resolveAuditUserRelationshipId(user, usersCollectionSlug);
 
       const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
       const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
@@ -62,7 +62,7 @@ export function createAuditAfterDeleteHook(
           collectionName: collectionSlug,
           documentId: String(id),
           summary,
-          user: user?.id ?? undefined,
+          user: userRelationshipId,
           userEmail,
           snapshot: snapshot as Record<string, unknown> | undefined,
           metadata,

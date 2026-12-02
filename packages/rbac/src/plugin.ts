@@ -10,6 +10,7 @@ import { resolveRoleCapabilities, resolveUserCapabilities } from "./capabilities
 import { registerRbacConfig } from "./registry";
 import { hasAllRoles, hasAnyRole, hasRole, resolveUserRoles } from "./roles/checker";
 import type {
+  AuthCheckOptions,
   CapabilityCheckOptions,
   RbacPluginOptions,
   RoleCheckOptions,
@@ -109,13 +110,22 @@ const canEdit = rbac.hasCapability(user, 'articles:publish');
 export function createRbac<TRole extends string = string, TCapability extends string = string>(
   options: RbacPluginOptions<TRole, TCapability>,
 ) {
+  // Explicitly normalize omitted options so isolated instances never inherit
+  // settings from the global rbacPlugin() registry.
+  const isolatedRolesFieldName = options.rolesFieldName ?? null;
+  const isolatedAnonymousRole = options.anonymousRole ?? null;
+  const isolatedSuperAdminRole = options.superAdminRole ?? null;
+  const isolatedAllowDirectUserCapabilities = options.allowDirectUserCapabilities ?? false;
+  const isolatedUserCollectionSlug = options.userCollectionSlug ?? null;
+
   return {
     options,
     plugin: () => rbacPlugin(options),
     resolveRoles: (user: UserLike | null | undefined) =>
       resolveUserRoles(user, {
-        rolesFieldName: options.rolesFieldName,
-        anonymousRole: options.anonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        anonymousRole: isolatedAnonymousRole,
+        userCollectionSlug: isolatedUserCollectionSlug,
       }),
     hasRole: (
       user: UserLike | null | undefined,
@@ -123,8 +133,9 @@ export function createRbac<TRole extends string = string, TCapability extends st
       checkOptions?: RoleCheckOptions,
     ) =>
       hasRole(user, role, {
-        rolesFieldName: options.rolesFieldName,
-        anonymousRole: options.anonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        anonymousRole: isolatedAnonymousRole,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     hasAnyRole: (
@@ -133,8 +144,9 @@ export function createRbac<TRole extends string = string, TCapability extends st
       checkOptions?: RoleCheckOptions,
     ) =>
       hasAnyRole(user, roles, {
-        rolesFieldName: options.rolesFieldName,
-        anonymousRole: options.anonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        anonymousRole: isolatedAnonymousRole,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     hasAllRoles: (
@@ -143,8 +155,9 @@ export function createRbac<TRole extends string = string, TCapability extends st
       checkOptions?: RoleCheckOptions,
     ) =>
       hasAllRoles(user, roles, {
-        rolesFieldName: options.rolesFieldName,
-        anonymousRole: options.anonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        anonymousRole: isolatedAnonymousRole,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     hasCapability: (
@@ -154,10 +167,11 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       hasCapability(user, capability, {
         roles: options.roles,
-        superAdminRole: options.superAdminRole,
-        anonymousRole: options.anonymousRole,
-        rolesFieldName: options.rolesFieldName,
-        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
+        superAdminRole: isolatedSuperAdminRole,
+        anonymousRole: isolatedAnonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        allowDirectUserCapabilities: isolatedAllowDirectUserCapabilities,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     hasAnyCapability: (
@@ -167,10 +181,11 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       hasAnyCapability(user, capabilities, {
         roles: options.roles,
-        superAdminRole: options.superAdminRole,
-        anonymousRole: options.anonymousRole,
-        rolesFieldName: options.rolesFieldName,
-        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
+        superAdminRole: isolatedSuperAdminRole,
+        anonymousRole: isolatedAnonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        allowDirectUserCapabilities: isolatedAllowDirectUserCapabilities,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     hasAllCapabilities: (
@@ -180,20 +195,26 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       hasAllCapabilities(user, capabilities, {
         roles: options.roles,
-        superAdminRole: options.superAdminRole,
-        anonymousRole: options.anonymousRole,
-        rolesFieldName: options.rolesFieldName,
-        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
+        superAdminRole: isolatedSuperAdminRole,
+        anonymousRole: isolatedAnonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        allowDirectUserCapabilities: isolatedAllowDirectUserCapabilities,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
-    requireAuth,
+    requireAuth: <TData = unknown>(authOptions?: AuthCheckOptions) =>
+      requireAuth<TData>({
+        userCollectionSlug: isolatedUserCollectionSlug,
+        ...authOptions,
+      }),
     requireRole: <TData = unknown>(
       role: TRole | readonly TRole[],
       checkOptions?: RoleCheckOptions,
     ) =>
       requireRole<TRole, TData>(role, {
-        rolesFieldName: options.rolesFieldName,
-        anonymousRole: options.anonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        anonymousRole: isolatedAnonymousRole,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     requireCapability: <TData = unknown>(
@@ -204,20 +225,28 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       requireCapability<TCapability, TRole, TData>(capability, {
         roles: options.roles,
-        superAdminRole: options.superAdminRole,
-        anonymousRole: options.anonymousRole,
-        rolesFieldName: options.rolesFieldName,
-        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
+        superAdminRole: isolatedSuperAdminRole,
+        anonymousRole: isolatedAnonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        allowDirectUserCapabilities: isolatedAllowDirectUserCapabilities,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...guardOptions,
       }),
-    requireFieldAuth,
+    requireFieldAuth: <TData extends TypeWithID = TypeWithID, TSiblingData = unknown>(
+      authOptions?: AuthCheckOptions,
+    ) =>
+      requireFieldAuth<TData, TSiblingData>({
+        userCollectionSlug: isolatedUserCollectionSlug,
+        ...authOptions,
+      }),
     requireFieldRole: <TData extends TypeWithID = TypeWithID, TSiblingData = unknown>(
       role: TRole | readonly TRole[],
       checkOptions?: RoleCheckOptions,
     ) =>
       requireFieldRole<TRole, TData, TSiblingData>(role, {
-        rolesFieldName: options.rolesFieldName,
-        anonymousRole: options.anonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        anonymousRole: isolatedAnonymousRole,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...checkOptions,
       }),
     requireFieldCapability: <TData extends TypeWithID = TypeWithID, TSiblingData = unknown>(
@@ -228,10 +257,11 @@ export function createRbac<TRole extends string = string, TCapability extends st
     ) =>
       requireFieldCapability<TCapability, TRole, TData, TSiblingData>(capability, {
         roles: options.roles,
-        superAdminRole: options.superAdminRole,
-        anonymousRole: options.anonymousRole,
-        rolesFieldName: options.rolesFieldName,
-        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
+        superAdminRole: isolatedSuperAdminRole,
+        anonymousRole: isolatedAnonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        allowDirectUserCapabilities: isolatedAllowDirectUserCapabilities,
+        userCollectionSlug: isolatedUserCollectionSlug,
         ...guardOptions,
       }),
     and,
@@ -245,9 +275,10 @@ export function createRbac<TRole extends string = string, TCapability extends st
     resolveUserCapabilities: (user: UserLike | null | undefined) =>
       resolveUserCapabilities(user, {
         roles: options.roles,
-        anonymousRole: options.anonymousRole,
-        rolesFieldName: options.rolesFieldName,
-        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
+        anonymousRole: isolatedAnonymousRole,
+        rolesFieldName: isolatedRolesFieldName,
+        allowDirectUserCapabilities: isolatedAllowDirectUserCapabilities,
+        userCollectionSlug: isolatedUserCollectionSlug,
       }),
   };
 }

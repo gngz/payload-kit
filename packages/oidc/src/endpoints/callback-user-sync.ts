@@ -203,8 +203,26 @@ export async function syncOrProvisionUser(parameters: {
     requireVerifiedEmail,
   );
 
+  const collectionAuth = request.payload.collections?.[collectionSlug]?.config?.auth;
+  const isEmailVerificationRequired =
+    typeof collectionAuth === "object" && Boolean(collectionAuth.verify);
+  const isEmailVerifiedClaim = claims.email_verified === true;
+
   if (existingUser) {
     assertAccountNotLocked(existingUser, claims.sub, request);
+
+    // Block before mutating the database to prevent pre-verification account takeover
+    if (isEmailVerificationRequired && !isEmailVerifiedClaim && existingUser._verified !== true) {
+      request.payload.logger.warn({
+        msg: "OIDC user sync blocked because collection requires email verification and user is not verified",
+        userId: existingUser.id,
+        collection: collectionSlug,
+      });
+      throw new CallbackValidationError(
+        "sso_unverified_email",
+        "User account email is not verified.",
+      );
+    }
 
     const roleData = await resolveUserRoleData({
       claims,
@@ -248,7 +266,7 @@ export async function syncOrProvisionUser(parameters: {
       ...roleData,
     };
 
-    if (claims.email_verified) {
+    if (isEmailVerifiedClaim) {
       updateData._verified = true;
     }
 
@@ -283,6 +301,19 @@ export async function syncOrProvisionUser(parameters: {
     );
   }
 
+  // Block auto-provisioning before creating orphaned unverified users when auth.verify is active
+  if (isEmailVerificationRequired && !isEmailVerifiedClaim) {
+    request.payload.logger.warn({
+      msg: "OIDC auto-provisioning blocked because collection requires email verification and email_verified is not true",
+      sub: claims.sub,
+      collection: collectionSlug,
+    });
+    throw new CallbackValidationError(
+      "sso_unverified_email",
+      "User account email is not verified.",
+    );
+  }
+
   const roleData = await resolveUserRoleData({
     claims,
     existingUser: undefined,
@@ -312,7 +343,6 @@ export async function syncOrProvisionUser(parameters: {
       })
     : undefined;
 
-  const collectionAuth = request.payload.collections?.[collectionSlug]?.config?.auth;
   const isLocalStrategyDisabled =
     typeof collectionAuth === "object" && Boolean(collectionAuth.disableLocalStrategy);
 
@@ -326,7 +356,7 @@ export async function syncOrProvisionUser(parameters: {
       oidcSub: claims.sub,
       authProvider: "oidc",
       lastOidcLogin: new Date().toISOString(),
-      ...(claims.email_verified && { _verified: true }),
+      ...(isEmailVerifiedClaim && { _verified: true }),
       ...roleData,
     } as never,
     context: {

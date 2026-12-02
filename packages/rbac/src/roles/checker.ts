@@ -2,6 +2,30 @@ import { getRbacConfig } from "../registry";
 import type { RoleCheckOptions, UserLike } from "../types";
 
 /**
+Validates whether an authenticated user belongs to the expected Payload auth collection.
+When no `userCollectionSlug` is configured (`undefined` or `null`), any user object is accepted.
+When configured, fails closed unless `user.collection` matches the expected slug.
+*/
+export function isUserFromAllowedCollection(
+  user: UserLike | null | undefined,
+  userCollectionSlug?: string | null,
+): boolean {
+  if (!user || typeof user !== "object") {
+    return false;
+  }
+
+  const expectedCollection =
+    userCollectionSlug === undefined ? getRbacConfig()?.userCollectionSlug : userCollectionSlug;
+
+  if (!expectedCollection) {
+    return true;
+  }
+
+  const actualCollection = Object.hasOwn(user, "collection") ? user.collection : undefined;
+  return typeof actualCollection === "string" && actualCollection === expectedCollection;
+}
+
+/**
 Extracts and normalizes the assigned roles of a user into an array of string identifiers.
 
 @param user - The user object to inspect, or null/undefined.
@@ -27,10 +51,16 @@ export function resolveUserRoles(
     return anonymousRole ? [anonymousRole] : [];
   }
 
+  if (!isUserFromAllowedCollection(user, options?.userCollectionSlug)) {
+    return [];
+  }
+
   const explicitFieldName =
     typeof optionsOrFieldName === "string"
       ? optionsOrFieldName
-      : (options?.rolesFieldName ?? getRbacConfig()?.rolesFieldName);
+      : options?.rolesFieldName === undefined
+        ? getRbacConfig()?.rolesFieldName
+        : options.rolesFieldName;
   const fieldName = explicitFieldName ?? "role";
 
   // Always inspect the configured fieldName first to prevent shadowing by unrelated properties
@@ -47,7 +77,7 @@ export function resolveUserRoles(
 
   // When a custom rolesFieldName was explicitly configured, never fall back to unrelated
   // `user.roles` / `user.role` fields (prevents privilege escalation when roles are cleared).
-  if (explicitFieldName) {
+  if (typeof explicitFieldName === "string") {
     return [];
   }
 
