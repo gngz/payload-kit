@@ -174,121 +174,124 @@ function resolveDisplayName(claims: OidcUserClaims): string {
   );
 }
 
-/**
-Synchronizes an existing user or auto-provisions a new user when allowed and authorized.
-
-@param parameters - User provisioning context.
-@returns Synchronized or newly created user document.
-*/
-export async function syncOrProvisionUser(parameters: {
+interface UserSyncContext {
   request: PayloadRequest;
   collectionSlug: "users";
   claims: OidcUserClaims;
   runtimeSettings: ResolvedSsoRuntimeSettings;
-  requireVerifiedEmail?: boolean;
   mapUserClaims?: OidcPluginOptions["mapUserClaims"];
-}): Promise<UserDocument> {
+  isEmailVerificationRequired: boolean;
+  isEmailVerifiedClaim: boolean;
+}
+
+async function syncExistingUser(
+  existingUser: UserDocument,
+  ctx: UserSyncContext,
+): Promise<UserDocument> {
   const {
     request,
     collectionSlug,
     claims,
     runtimeSettings,
-    requireVerifiedEmail = true,
     mapUserClaims,
-  } = parameters;
-  const existingUser = await findExistingUser(
+    isEmailVerificationRequired,
+    isEmailVerifiedClaim,
+  } = ctx;
+
+  assertAccountNotLocked(existingUser, claims.sub, request);
+
+  // Block before mutating the database to prevent pre-verification account takeover
+  if (isEmailVerificationRequired && !isEmailVerifiedClaim && existingUser._verified !== true) {
+    request.payload.logger.warn({
+      msg: "OIDC user sync blocked because collection requires email verification and user is not verified",
+      userId: existingUser.id,
+      collection: collectionSlug,
+    });
+    throw new CallbackValidationError(
+      "sso_unverified_email",
+      "User account email is not verified.",
+    );
+  }
+
+  const roleData = await resolveUserRoleData({
+    claims,
+    existingUser,
+    roleMapping: runtimeSettings.roleMapping,
+    payload: request.payload,
+    req: request,
+  });
+
+  const hasActiveRoleMapping = Boolean(
+    runtimeSettings.roleMapping?.resolveUserRoles ||
+    (runtimeSettings.roleMapping?.map && Object.keys(runtimeSettings.roleMapping.map).length > 0),
+  );
+
+  if (hasActiveRoleMapping && (!roleData || Object.keys(roleData).length === 0)) {
+    request.payload.logger.warn({
+      msg: "OIDC existing user rejected because no role could be resolved from active role mapping",
+      userId: existingUser.id,
+      sub: claims.sub,
+    });
+    throw new CallbackValidationError(
+      "sso_user_not_authorized",
+      "No mapped role resolved for existing OIDC user.",
+    );
+  }
+
+  const mappedUserData = mapUserClaims
+    ? await mapUserClaims({
+        claims,
+        existingUser,
+        payload: request.payload,
+        req: request,
+      })
+    : undefined;
+
+  const updateData: Record<string, unknown> = {
+    ...mappedUserData,
+    oidcSub: claims.sub,
+    authProvider: "oidc",
+    lastOidcLogin: new Date().toISOString(),
+    ...roleData,
+  };
+
+  if (isEmailVerifiedClaim) {
+    updateData._verified = true;
+  }
+
+  if (typeof existingUser.loginAttempts === "number" && existingUser.loginAttempts > 0) {
+    updateData.loginAttempts = 0;
+  }
+
+  if (claims.name && !existingUser.name) {
+    updateData.name = claims.name;
+  }
+
+  const updated = await request.payload.update({
+    collection: collectionSlug,
+    id: existingUser.id,
+    data: updateData as never,
+    depth: 0,
+    req: request,
+    overrideAccess: true,
+  });
+
+  return updated as unknown as UserDocument;
+}
+
+async function provisionNewUser(
+  ctx: UserSyncContext,
+  isLocalStrategyDisabled: boolean,
+): Promise<UserDocument> {
+  const {
     request,
     collectionSlug,
     claims,
-    requireVerifiedEmail,
-  );
-
-  const collectionAuth = request.payload.collections?.[collectionSlug]?.config?.auth;
-  const isEmailVerificationRequired =
-    typeof collectionAuth === "object" && Boolean(collectionAuth.verify);
-  const isEmailVerifiedClaim = claims.email_verified === true;
-
-  if (existingUser) {
-    assertAccountNotLocked(existingUser, claims.sub, request);
-
-    // Block before mutating the database to prevent pre-verification account takeover
-    if (isEmailVerificationRequired && !isEmailVerifiedClaim && existingUser._verified !== true) {
-      request.payload.logger.warn({
-        msg: "OIDC user sync blocked because collection requires email verification and user is not verified",
-        userId: existingUser.id,
-        collection: collectionSlug,
-      });
-      throw new CallbackValidationError(
-        "sso_unverified_email",
-        "User account email is not verified.",
-      );
-    }
-
-    const roleData = await resolveUserRoleData({
-      claims,
-      existingUser,
-      roleMapping: runtimeSettings.roleMapping,
-      payload: request.payload,
-      req: request,
-    });
-
-    const hasActiveRoleMapping = Boolean(
-      runtimeSettings.roleMapping?.resolveUserRoles ||
-      (runtimeSettings.roleMapping?.map && Object.keys(runtimeSettings.roleMapping.map).length > 0),
-    );
-
-    if (hasActiveRoleMapping && (!roleData || Object.keys(roleData).length === 0)) {
-      request.payload.logger.warn({
-        msg: "OIDC existing user rejected because no role could be resolved from active role mapping",
-        userId: existingUser.id,
-        sub: claims.sub,
-      });
-      throw new CallbackValidationError(
-        "sso_user_not_authorized",
-        "No mapped role resolved for existing OIDC user.",
-      );
-    }
-
-    const mappedUserData = mapUserClaims
-      ? await mapUserClaims({
-          claims,
-          existingUser,
-          payload: request.payload,
-          req: request,
-        })
-      : undefined;
-
-    const updateData: Record<string, unknown> = {
-      ...mappedUserData,
-      oidcSub: claims.sub,
-      authProvider: "oidc",
-      lastOidcLogin: new Date().toISOString(),
-      ...roleData,
-    };
-
-    if (isEmailVerifiedClaim) {
-      updateData._verified = true;
-    }
-
-    if (typeof existingUser.loginAttempts === "number" && existingUser.loginAttempts > 0) {
-      updateData.loginAttempts = 0;
-    }
-
-    if (claims.name && !existingUser.name) {
-      updateData.name = claims.name;
-    }
-
-    const updated = await request.payload.update({
-      collection: collectionSlug,
-      id: existingUser.id,
-      data: updateData as never,
-      depth: 0,
-      req: request,
-      overrideAccess: true,
-    });
-
-    return updated as unknown as UserDocument;
-  }
+    runtimeSettings,
+    mapUserClaims,
+    isEmailVerificationRequired,
+    isEmailVerifiedClaim,
+  } = ctx;
 
   if (!runtimeSettings.autoCreateUser) {
     request.payload.logger.warn({
@@ -343,9 +346,6 @@ export async function syncOrProvisionUser(parameters: {
       })
     : undefined;
 
-  const isLocalStrategyDisabled =
-    typeof collectionAuth === "object" && Boolean(collectionAuth.disableLocalStrategy);
-
   const created = await request.payload.create({
     collection: collectionSlug,
     data: {
@@ -368,4 +368,54 @@ export async function syncOrProvisionUser(parameters: {
   });
 
   return created as unknown as UserDocument;
+}
+
+/**
+Synchronizes an existing user or auto-provisions a new user when allowed and authorized.
+
+@param parameters - User provisioning context.
+@returns Synchronized or newly created user document.
+*/
+export async function syncOrProvisionUser(parameters: {
+  request: PayloadRequest;
+  collectionSlug: "users";
+  claims: OidcUserClaims;
+  runtimeSettings: ResolvedSsoRuntimeSettings;
+  requireVerifiedEmail?: boolean;
+  mapUserClaims?: OidcPluginOptions["mapUserClaims"];
+}): Promise<UserDocument> {
+  const {
+    request,
+    collectionSlug,
+    claims,
+    runtimeSettings,
+    requireVerifiedEmail = true,
+    mapUserClaims,
+  } = parameters;
+  const existingUser = await findExistingUser(
+    request,
+    collectionSlug,
+    claims,
+    requireVerifiedEmail,
+  );
+
+  const collectionAuth = request.payload.collections?.[collectionSlug]?.config?.auth;
+  const syncContext: UserSyncContext = {
+    request,
+    collectionSlug,
+    claims,
+    runtimeSettings,
+    mapUserClaims,
+    isEmailVerificationRequired:
+      typeof collectionAuth === "object" && Boolean(collectionAuth.verify),
+    isEmailVerifiedClaim: claims.email_verified === true,
+  };
+
+  if (existingUser) {
+    return syncExistingUser(existingUser, syncContext);
+  }
+
+  const isLocalStrategyDisabled =
+    typeof collectionAuth === "object" && Boolean(collectionAuth.disableLocalStrategy);
+  return provisionNewUser(syncContext, isLocalStrategyDisabled);
 }
