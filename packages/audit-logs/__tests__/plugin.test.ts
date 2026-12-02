@@ -426,16 +426,30 @@ describe("payload-plugin-audit-logs", () => {
       )) as Response;
       expect(otherCollectionResponse.status).toBe(403);
 
+      const infoMock = vi.fn();
       const adminRequest = {
-        user: { role: "admin", collection: "users" },
-        json: vi.fn().mockResolvedValue({ days: 30 }),
+        user: { id: "admin-1", email: "admin@example.com", role: "admin", collection: "users" },
+        text: vi.fn().mockResolvedValue(JSON.stringify({ days: 30 })),
         payload: {
           delete: vi.fn().mockResolvedValue({ docs: [] }),
+          logger: { info: infoMock },
         },
       } as unknown as PayloadRequest;
 
       const adminResponse = (await pruneEndpoint.handler(adminRequest)) as Response;
       expect(adminResponse.status).toBe(200);
+      expect(infoMock).toHaveBeenCalledTimes(1);
+
+      const malformedJsonRequest = {
+        user: { role: "admin", collection: "users" },
+        text: vi.fn().mockResolvedValue("{invalid-json"),
+        payload: {
+          delete: vi.fn(),
+        },
+      } as unknown as PayloadRequest;
+
+      const malformedResponse = (await pruneEndpoint.handler(malformedJsonRequest)) as Response;
+      expect(malformedResponse.status).toBe(400);
     });
   });
 });

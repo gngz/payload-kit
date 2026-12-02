@@ -100,11 +100,29 @@ export function resolveSafeReturnTo(
   return sanitizeReturnToUrl(parsedRequestUrl.searchParams.get("returnTo"), defaultReturnTo);
 }
 
-function isSecureCookieContext(serverUrl?: string): boolean {
+/**
+Determines whether temporary SSO cookies should be marked `Secure` and prefixed with `__Host-`.
+
+@param serverUrl - Optional server base URL.
+@returns True in production or when `serverUrl` uses HTTPS.
+*/
+export function isSecureCookieContext(serverUrl?: string): boolean {
   return (
     process.env.NODE_ENV === "production" ||
     Boolean(serverUrl && serverUrl.trim().toLowerCase().startsWith("https://"))
   );
+}
+
+/**
+Resolves the effective temporary SSO cookie name, adding the `__Host-` prefix
+in secure (HTTPS/production) contexts to prevent cross-subdomain cookie tossing.
+
+@param baseName - Unprefixed cookie name constant.
+@param serverUrl - Optional server base URL.
+@returns Prefixed cookie name when secure, or `baseName` on plain HTTP dev.
+*/
+export function resolveSsoCookieName(baseName: string, serverUrl?: string): string {
+  return isSecureCookieContext(serverUrl) ? `__Host-${baseName}` : baseName;
 }
 
 /**
@@ -113,7 +131,7 @@ Appends temporary OIDC flow cookies with standard HttpOnly/SameSite=Lax hardenin
 @param headers - Response headers object to mutate.
 @param entries - Pairs of `[cookieName, cookieValue]`.
 @param maxAgeSeconds - Cookie lifetime in seconds.
-@param serverUrl - Optional server base URL used to enforce `Secure` on HTTPS deployments.
+@param serverUrl - Optional server base URL used to enforce `Secure` and `__Host-` on HTTPS deployments.
 */
 export function appendTemporarySsoCookies(
   headers: Headers,
@@ -126,7 +144,7 @@ export function appendTemporarySsoCookies(
   for (const [name, value] of entries) {
     headers.append(
       "Set-Cookie",
-      serializeCookie(name, value, {
+      serializeCookie(resolveSsoCookieName(name, serverUrl), value, {
         maxAge: maxAgeSeconds,
         httpOnly: true,
         secure: isSecure,
@@ -140,12 +158,18 @@ export function appendTemporarySsoCookies(
 Clears all temporary OIDC flow cookies on callback completion or failure.
 
 @param headers - Response headers object to mutate.
-@param serverUrl - Optional server base URL used to match `Secure` flag on HTTPS deployments.
+@param serverUrl - Optional server base URL used to match `Secure` and `__Host-` on HTTPS deployments.
 */
 export function clearTemporarySsoCookies(headers: Headers, serverUrl?: string): void {
   const isSecure = isSecureCookieContext(serverUrl);
   for (const cookieName of TEMPORARY_SSO_COOKIES) {
-    headers.append("Set-Cookie", serializeCookie(cookieName, "", { maxAge: 0, secure: isSecure }));
+    headers.append(
+      "Set-Cookie",
+      serializeCookie(resolveSsoCookieName(cookieName, serverUrl), "", {
+        maxAge: 0,
+        secure: isSecure,
+      }),
+    );
   }
 }
 

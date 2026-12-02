@@ -12,6 +12,8 @@ Recursively merges translation objects together, giving precedence to source val
 @param source - The custom override dictionary object.
 @returns A new deeply merged dictionary.
 */
+const FORBIDDEN_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function deepMerge<T extends Record<string, unknown>>(
   target: T,
   source?: Record<string, unknown>,
@@ -20,7 +22,11 @@ function deepMerge<T extends Record<string, unknown>>(
   const output = { ...target };
 
   for (const [key, sourceValue] of Object.entries(source)) {
-    const targetValue = target[key];
+    if (FORBIDDEN_MERGE_KEYS.has(key)) {
+      continue;
+    }
+
+    const targetValue = Object.hasOwn(target, key) ? target[key] : undefined;
 
     if (
       sourceValue &&

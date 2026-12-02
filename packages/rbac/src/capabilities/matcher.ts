@@ -21,6 +21,10 @@ export function doesMatchCapability(grantedPattern: string, requestedCapability:
   const pattern = grantedPattern.trim();
   const requested = requestedCapability.trim();
 
+  if (!pattern || !requested) {
+    return false;
+  }
+
   // Full wildcard or exact match
   if (pattern === "*" || pattern === requested) {
     return true;

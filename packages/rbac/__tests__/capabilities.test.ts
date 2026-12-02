@@ -30,8 +30,11 @@ describe("RBAC: Capabilities", () => {
       expect(doesMatchCapability("orders:*", "stock:manage")).toBe(false);
     });
 
-    it("trims whitespace before matching", () => {
+    it("trims whitespace before matching and rejects empty capability strings", () => {
       expect(doesMatchCapability("  orders:* ", " orders:create ")).toBe(true);
+      expect(doesMatchCapability("", "")).toBe(false);
+      expect(doesMatchCapability(" ".repeat(3), " ".repeat(3))).toBe(false);
+      expect(doesMatchCapability("*", "")).toBe(false);
     });
   });
 

@@ -13,9 +13,11 @@ describe("validatePassword", () => {
     expect(validatePassword("PayloadKit#2026")).toBe(true);
   });
 
-  it("rejects passwords shorter than the minimum length in pt and en", () => {
+  it("rejects passwords shorter than the minimum length in pt and en (counting Unicode code points)", () => {
     expect(validatePassword("Ab1!short", { locale: "pt" })).toContain(String(PASSWORD_MIN_LENGTH));
     expect(validatePassword("Ab1!short", { locale: "en" })).toContain("at least");
+    // 4 ASCII + 4 emoji = 12 UTF-16 code units, but only 8 Unicode code points
+    expect(validatePassword("Aa1!😀😁😂😃", { locale: "en" })).toContain("at least");
   });
 
   it("rejects passwords exceeding the maximum length", () => {

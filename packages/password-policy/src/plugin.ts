@@ -84,7 +84,17 @@ function createPasswordFieldValidator(
       return true;
     }
     const locale = resolveRequestLocale(req, defaultLocale, resolveLocale);
+    const userRecord =
+      req?.user && typeof req.user === "object"
+        ? (req.user as unknown as Record<string, unknown>)
+        : undefined;
+    const siblingData =
+      fieldOptions?.siblingData && typeof fieldOptions.siblingData === "object"
+        ? (fieldOptions.siblingData as Record<string, unknown>)
+        : undefined;
     const mergedData = {
+      ...userRecord,
+      ...siblingData,
       ...(fieldOptions?.data as Record<string, unknown> | undefined),
       password: value,
     };

@@ -8,6 +8,7 @@ import {
   COOKIE_VERIFIER_NAME,
 } from "../constants";
 import { isValidState } from "../lib/crypto";
+import { resolveSsoCookieName } from "../lib/http";
 import type { OidcUserClaims } from "../types";
 
 /**
@@ -70,7 +71,7 @@ export function validateCallbackRequest(
 
   const cookieHeader = request.headers.get("cookie") || "";
   const cookies = parseCookies(new Headers({ cookie: cookieHeader }));
-  const savedState = cookies.get(COOKIE_STATE_NAME);
+  const savedState = cookies.get(resolveSsoCookieName(COOKIE_STATE_NAME, serverUrl));
 
   if (!savedState || savedState !== state || !isValidState(state, request.payload.secret)) {
     request.payload.logger.warn({
@@ -79,21 +80,21 @@ export function validateCallbackRequest(
     throw new CallbackValidationError("sso_invalid_state", "Invalid OIDC state.");
   }
 
-  const codeVerifier = cookies.get(COOKIE_VERIFIER_NAME);
+  const codeVerifier = cookies.get(resolveSsoCookieName(COOKIE_VERIFIER_NAME, serverUrl));
 
   if (!codeVerifier) {
     request.payload.logger.warn({ msg: "Missing PKCE code verifier in session cookie" });
     throw new CallbackValidationError("sso_missing_verifier", "Missing PKCE verifier.");
   }
 
-  const nonce = cookies.get(COOKIE_NONCE_NAME);
+  const nonce = cookies.get(resolveSsoCookieName(COOKIE_NONCE_NAME, serverUrl));
 
   if (!nonce) {
     request.payload.logger.warn({ msg: "Missing OIDC nonce in session cookie" });
     throw new CallbackValidationError("sso_invalid_nonce", "Missing OIDC nonce.");
   }
 
-  const rawReturnTo = cookies.get(COOKIE_RETURN_TO_NAME);
+  const rawReturnTo = cookies.get(resolveSsoCookieName(COOKIE_RETURN_TO_NAME, serverUrl));
   let returnTo = defaultReturnTo;
   if (rawReturnTo) {
     try {

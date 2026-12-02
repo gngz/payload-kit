@@ -5,6 +5,7 @@ import { addSessionToUser } from "payload/shared";
 import { clearTemporarySsoCookies } from "../lib/http";
 import { isSafeReturnToUrl } from "../lib/url";
 import type { UserDocument } from "./callback-user-sync";
+import { CallbackValidationError } from "./callback-validation";
 
 /**
 Creates a native Payload session, executes auth lifecycle hooks, and issues the auth cookie.
@@ -41,6 +42,20 @@ export async function createPayloadSessionResponse(parameters: {
 
   const collectionAuthConfig =
     typeof collectionConfig.auth === "object" ? collectionConfig.auth : {};
+
+  // Enforce Payload's collection-level email verification when enabled on the auth collection
+  if (collectionAuthConfig.verify && user._verified !== true) {
+    request.payload.logger.warn({
+      msg: "OIDC login blocked because collection requires email verification and user is not verified",
+      userId: user.id,
+      collection: userCollectionSlug,
+    });
+    throw new CallbackValidationError(
+      "sso_unverified_email",
+      "User account email is not verified.",
+    );
+  }
+
   const tokenExpiration = collectionAuthConfig.tokenExpiration || 7200;
 
   if (collectionConfig.hooks?.beforeLogin?.length) {

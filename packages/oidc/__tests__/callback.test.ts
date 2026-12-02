@@ -825,4 +825,70 @@ describe("OIDC createCallbackHandler", () => {
       }),
     );
   });
+
+  it("should block session issuance when collection auth.verify is enabled and user._verified is not true", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "unverified-entra-sub",
+      email: "unverified@example.com",
+      groups: ["admins"],
+    });
+
+    const unverifiedUser = {
+      id: "unverified-1",
+      email: "unverified@example.com",
+      oidcSub: "unverified-entra-sub",
+      role: "admin",
+      _verified: false,
+      sessions: [],
+    };
+    const collections = createAuthCollectionsMock();
+    (collections.users.config.auth as Record<string, unknown>).verify = true;
+
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      requireVerifiedEmail: false,
+    });
+    const signedState = signState("state-verify", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections,
+        db: { updateOne: vi.fn() },
+        find: vi.fn().mockResolvedValue({ docs: [unverifiedUser] }),
+        update: vi.fn().mockResolvedValue(unverifiedUser),
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_unverified_email");
+  });
+
+  it("should require __Host- prefixed temporary cookies on HTTPS deployments", async () => {
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-https", secret);
+
+    const unprefixedRequest = {
+      url: `https://cms.example.com/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "https://cms.example.com" },
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const rejected = await handler(unprefixedRequest);
+    expect(rejected.status).toBe(302);
+    expect(rejected.headers.get("Location")).toContain("error=sso_invalid_state");
+  });
 });

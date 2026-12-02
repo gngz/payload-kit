@@ -356,14 +356,14 @@ export function buildPasswordRules(options: PasswordPolicyOptions = {}): Passwor
 
   const rules: PasswordRule[] = [
     {
-      check: (password) => password.length >= minLength,
+      check: (password) => [...password].length >= minLength,
       messages: {
         pt: `A palavra-passe deve ter pelo menos ${minLength} caracteres.`,
         en: `Password must be at least ${minLength} characters long.`,
       },
     },
     {
-      check: (password) => password.length <= maxLength,
+      check: (password) => [...password].length <= maxLength,
       messages: {
         pt: `A palavra-passe não pode exceder ${maxLength} caracteres.`,
         en: `Password must be at most ${maxLength} characters long.`,

@@ -32,16 +32,38 @@ export function createPruneAuditLogsHandler(
     }
 
     let body: z.infer<typeof pruneBodySchema> = {};
-    if (request.json) {
+    if (typeof request.text === "function") {
+      const bodyText = await request.text();
+      const rawText = bodyText.trim();
+      if (rawText.length > 0) {
+        let parsedJson: unknown;
+        try {
+          parsedJson = JSON.parse(rawText);
+        } catch {
+          return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+        }
+        const validation = pruneBodySchema.safeParse(parsedJson);
+        if (!validation.success) {
+          return Response.json({ error: "Invalid prune parameters" }, { status: 400 });
+        }
+        body = validation.data;
+      }
+    } else if (typeof request.json === "function") {
+      let rawJson: unknown;
       try {
-        const rawJson: unknown = await request.json();
+        rawJson = await request.json();
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+        }
+        rawJson = undefined;
+      }
+      if (rawJson !== undefined) {
         const validation = pruneBodySchema.safeParse(rawJson);
         if (!validation.success) {
           return Response.json({ error: "Invalid prune parameters" }, { status: 400 });
         }
         body = validation.data;
-      } catch {
-        // Empty request body falls back to plugin retention defaults
       }
     }
 
@@ -51,6 +73,15 @@ export function createPruneAuditLogsHandler(
       days: body.days ?? options.retention?.days,
       maxRecords: body.maxRecords ?? options.retention?.maxRecords,
       req: request,
+    });
+
+    request.payload.logger?.info?.({
+      msg: "[AuditPlugin] Manual audit log prune executed",
+      collection: collectionSlug,
+      actorId: (request.user as { id?: string | number } | null | undefined)?.id,
+      actorEmail: (request.user as { email?: string } | null | undefined)?.email,
+      deletedCount: result.deletedCount,
+      cutoffDate: result.cutoffDate,
     });
 
     return Response.json(result);

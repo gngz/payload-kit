@@ -68,13 +68,7 @@ describe("OIDC createAuthorizeHandler", () => {
     expect(
       cookies.some(
         (c) =>
-          c.startsWith(`${COOKIE_STATE_NAME}=`) && c.includes("HttpOnly") && c.includes("Secure"),
-      ),
-    ).toBe(true);
-    expect(
-      cookies.some(
-        (c) =>
-          c.startsWith(`${COOKIE_VERIFIER_NAME}=`) &&
+          c.startsWith(`__Host-${COOKIE_STATE_NAME}=`) &&
           c.includes("HttpOnly") &&
           c.includes("Secure"),
       ),
@@ -82,13 +76,23 @@ describe("OIDC createAuthorizeHandler", () => {
     expect(
       cookies.some(
         (c) =>
-          c.startsWith(`${COOKIE_NONCE_NAME}=`) && c.includes("HttpOnly") && c.includes("Secure"),
+          c.startsWith(`__Host-${COOKIE_VERIFIER_NAME}=`) &&
+          c.includes("HttpOnly") &&
+          c.includes("Secure"),
       ),
     ).toBe(true);
     expect(
       cookies.some(
         (c) =>
-          c.startsWith(`${COOKIE_RETURN_TO_NAME}=`) &&
+          c.startsWith(`__Host-${COOKIE_NONCE_NAME}=`) &&
+          c.includes("HttpOnly") &&
+          c.includes("Secure"),
+      ),
+    ).toBe(true);
+    expect(
+      cookies.some(
+        (c) =>
+          c.startsWith(`__Host-${COOKIE_RETURN_TO_NAME}=`) &&
           c.includes(encodeURIComponent("/admin/collections/users")),
       ),
     ).toBe(true);
@@ -108,8 +112,10 @@ describe("OIDC createAuthorizeHandler", () => {
 
     const response = await handler(mockRequest);
     const cookies = response.headers.getSetCookie();
-    const returnToCookie = cookies.find((c) => c.startsWith(`${COOKIE_RETURN_TO_NAME}=`));
-    expect(returnToCookie).toContain(`${COOKIE_RETURN_TO_NAME}=${encodeURIComponent("/admin")}`);
+    const returnToCookie = cookies.find((c) => c.startsWith(`__Host-${COOKIE_RETURN_TO_NAME}=`));
+    expect(returnToCookie).toContain(
+      `__Host-${COOKIE_RETURN_TO_NAME}=${encodeURIComponent("/admin")}`,
+    );
   });
 
   it("should redirect with sso_disabled when sso-settings global disables SSO", async () => {

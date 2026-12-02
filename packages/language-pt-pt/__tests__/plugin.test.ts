@@ -100,6 +100,25 @@ describe("@payload-kit/language-pt-pt", () => {
       expect(registeredPt?.translations.general.save).toBe("Guardar");
     });
 
+    it("should ignore prototype pollution keys in overrides", async () => {
+      const initialConfig = {
+        collections: [],
+      } as unknown as Config;
+
+      const maliciousOverrides = JSON.parse(
+        '{"__proto__":{"polluted":"yes"},"constructor":{"polluted":"yes"},"general":{"dashboard":"Painel Seguro"}}',
+      ) as Record<string, unknown>;
+
+      const plugin = languagePtPtPlugin({
+        overrides: maliciousOverrides as never,
+      });
+      const updatedConfig = await plugin(initialConfig);
+
+      const registeredPt = updatedConfig.i18n?.supportedLanguages?.pt;
+      expect(registeredPt?.translations.general.dashboard).toBe("Painel Seguro");
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
     it("should export aliases for backwards compatibility", () => {
       expect(payloadPluginPtPt).toBe(languagePtPtPlugin);
       expect(ptPtPlugin).toBe(languagePtPtPlugin);
