@@ -20,6 +20,7 @@
     "example:typecheck": "pnpm --filter @payload-kit/example typecheck",
     "check:pkg": "pnpm -r --filter './packages/*' exec publint && pnpm -r --filter './packages/*' exec attw --pack . --profile esm-only",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:types": "vitest typecheck",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -77,6 +78,6 @@
   },
   "packageManager": "pnpm@12.25.1",
   "engines": {
-    "node": ">=22.22.2"
+    "node": ">=22.23.5"
   }
 }

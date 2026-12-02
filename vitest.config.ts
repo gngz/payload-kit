@@ -10,7 +10,7 @@ export default defineConfig({
       "internal/**/__tests__/**/*.test.{ts,tsx}",
       "packages/**/__tests__/**/*.test.{ts,tsx}",
     ],
-    exclude: ["**/node_modules/**", "**/dist/**"],
+    exclude: ["**/node_modules/**", "**/dist/**", "**/*.int.test.{ts,tsx}"],
     typecheck: {
       enabled: true,
       tsconfig: "./tsconfig.json",
@@ -20,7 +20,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "lcov"],
       include: ["internal/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
-      exclude: ["**/__tests__/**", "**/*.d.ts"],
+      exclude: ["**/__tests__/**", "**/*.d.ts", "internal/test-utils/**"],
       thresholds: {
         statements: 85,
         branches: 75,
