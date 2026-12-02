@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SENSITIVE_FIELDS, sanitizeData } from "../src/utils/sanitize";
+import { DEFAULT_SENSITIVE_FIELDS, sanitizeData, sanitizeSnapshot } from "../src/utils/sanitize";
 
 describe("sanitizeData", () => {
   it("should return primitives, null, and undefined unchanged", () => {
@@ -155,5 +155,14 @@ describe("sanitizeData", () => {
     expect(sanitizedProto).toEqual({ safe: "ok" });
     expect(Object.getPrototypeOf(sanitizedProto)).toBe(Object.prototype);
     expect((sanitizedProto as { polluted?: boolean }).polluted).toBeUndefined();
+
+    // 5. sanitizeSnapshot ignores forbidden prototype keys even if listed in includeFields
+    const sanitizedSnapshot = sanitizeSnapshot(protoPayload, DEFAULT_SENSITIVE_FIELDS, [
+      "__proto__",
+      "safe",
+    ]) as Record<string, unknown>;
+    expect(sanitizedSnapshot).toEqual({ safe: "ok" });
+    expect(Object.getPrototypeOf(sanitizedSnapshot)).toBe(Object.prototype);
+    expect((sanitizedSnapshot as { polluted?: boolean }).polluted).toBeUndefined();
   });
 });

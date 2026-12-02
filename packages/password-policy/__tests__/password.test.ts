@@ -151,5 +151,19 @@ describe("buildPasswordRules & createPasswordValidator", () => {
 
     // 3 astral emoji code points = 6 UTF-16 code units -> still below minLength: 4
     expect(validate("🔒".repeat(3), { locale: "en" })).toContain("at least 4");
+
+    // minLength: 0 accepts empty string without failing code-point loop
+    const zeroMinRules = buildPasswordRules({
+      minLength: 0,
+      maxLength: 10,
+      requireLowercase: false,
+      requireUppercase: false,
+      requireNumber: false,
+      requireSpecialChar: false,
+      rejectCommonPasswords: false,
+      rejectWeakPatterns: false,
+      rejectPersonalInfo: false,
+    });
+    expect(createPasswordValidator(zeroMinRules, "en")("")).toBe(true);
   });
 });

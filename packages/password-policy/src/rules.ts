@@ -353,6 +353,9 @@ function hasAtMostCodePoints(password: string, maxCodePoints: number): boolean {
 }
 
 function hasAtLeastCodePoints(password: string, minCodePoints: number): boolean {
+  if (minCodePoints <= 0) {
+    return true;
+  }
   if (password.length < minCodePoints) {
     return false;
   }

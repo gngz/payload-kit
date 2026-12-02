@@ -236,6 +236,38 @@ describe("passwordPolicyPlugin", () => {
       req: { user: adminUser, i18n: { language: "en" } } as unknown as PayloadRequest,
     } as never);
     expect(typeof selfUpdateResult).toBe("string");
+
+    // Admin (users #1) updating a DIFFERENT auth collection's document with the same integer ID (customers #1)
+    // must NOT treat it as a self-update or leak admin's PII
+    const multiAuthConfig = await plugin(
+      makeConfig([
+        { slug: "users", auth: true, fields: [] },
+        { slug: "customers", auth: true, fields: [] },
+      ]),
+    );
+    const customersPasswordField = multiAuthConfig.collections?.[1]?.fields.find(
+      (field) => "name" in field && field.name === "password",
+    );
+    if (
+      !customersPasswordField ||
+      customersPasswordField.type !== "text" ||
+      customersPasswordField.hasMany
+    ) {
+      expect.unreachable("Expected customers password field");
+      return;
+    }
+
+    const crossCollectionResult = await customersPasswordField.validate?.("Diogo#Strong99!", {
+      id: 1,
+      operation: "update",
+      data: { email: "maria@acme.pt" },
+      siblingData: { email: "maria@acme.pt" },
+      req: {
+        user: { id: 1, collection: "users", email: "diogo@acme.pt", name: "Diogo Silva" },
+        i18n: { language: "en" },
+      } as unknown as PayloadRequest,
+    } as never);
+    expect(crossCollectionResult).toBe(true);
   });
 
   it("supports createPasswordField inside layout containers without duplicating at the root (SEC-11)", async () => {

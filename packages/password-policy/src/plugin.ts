@@ -44,17 +44,30 @@ function combinePasswordValidators(
 function isUpdatingOwnDocument(
   userRecord: Record<string, unknown> | undefined,
   fieldOptions: Parameters<TextFieldSingleValidation>[1],
+  collectionSlug?: string,
 ): boolean {
   const targetId = fieldOptions?.id;
   const actorId = userRecord?.id;
-  return (
-    fieldOptions?.operation === "update" &&
-    targetId !== undefined &&
-    targetId !== null &&
-    actorId !== undefined &&
-    actorId !== null &&
-    String(actorId) === String(targetId)
-  );
+  if (
+    targetId === undefined ||
+    targetId === null ||
+    actorId === undefined ||
+    actorId === null ||
+    fieldOptions?.operation !== "update" ||
+    String(actorId) !== String(targetId)
+  ) {
+    return false;
+  }
+
+  const actorCollection =
+    userRecord &&
+    Object.hasOwn(userRecord, "collection") &&
+    typeof userRecord.collection === "string"
+      ? userRecord.collection
+      : undefined;
+  const targetCollection = collectionSlug ?? fieldOptions?.collectionSlug;
+
+  return !actorCollection || !targetCollection || actorCollection === targetCollection;
 }
 
 /**
@@ -129,6 +142,7 @@ function createPasswordFieldValidator(
   validate: ReturnType<typeof createPasswordValidator>,
   defaultLocale: PasswordLocale,
   resolveLocale?: PasswordPolicyPluginOptions["resolveLocale"],
+  collectionSlug?: string,
 ): TextFieldSingleValidation {
   return (value, fieldOptions) => {
     if (typeof value !== "string" || value.length === 0) {
@@ -143,7 +157,7 @@ function createPasswordFieldValidator(
       req?.user && typeof req.user === "object"
         ? (req.user as unknown as Record<string, unknown>)
         : undefined;
-    const isSelfUpdate = isUpdatingOwnDocument(userRecord, fieldOptions);
+    const isSelfUpdate = isUpdatingOwnDocument(userRecord, fieldOptions, collectionSlug);
     const siblingData =
       fieldOptions?.siblingData && typeof fieldOptions.siblingData === "object"
         ? (fieldOptions.siblingData as Record<string, unknown>)
@@ -195,6 +209,7 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}):
           validate,
           defaultLocale,
           resolveLocale,
+          collection.slug,
         );
 
         return {

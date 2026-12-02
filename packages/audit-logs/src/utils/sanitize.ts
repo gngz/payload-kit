@@ -143,7 +143,7 @@ export function sanitizeSnapshot(
 
   const allowedDocument: Record<string, unknown> = {};
   for (const field of includeFields) {
-    if (Object.hasOwn(document, field)) {
+    if (!FORBIDDEN_SANITIZE_KEYS.has(field) && Object.hasOwn(document, field)) {
       allowedDocument[field] = document[field];
     }
   }
