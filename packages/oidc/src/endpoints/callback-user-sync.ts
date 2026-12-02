@@ -129,7 +129,7 @@ const LOWERCASE_CHARS = "abcdefghijkmnopqrstuvwxyz";
 const UPPERCASE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DIGIT_CHARS = "23456789";
 const SPECIAL_CHARS = "!@#$%^&*_-+=";
-const ALL_PASSWORD_CHARS = `${LOWERCASE_CHARS}${UPPERCASE_CHARS}${DIGIT_CHARS}${SPECIAL_CHARS}`;
+const PROVISIONED_ALPHABET = `${LOWERCASE_CHARS}${UPPERCASE_CHARS}${DIGIT_CHARS}${SPECIAL_CHARS}`;
 
 function pickRandomChar(alphabet: string): string {
   return alphabet[randomInt(0, alphabet.length)]!;
@@ -149,7 +149,7 @@ function generateProvisionedPassword(length = 32): string {
       pickRandomChar(SPECIAL_CHARS),
     ];
     while (chars.length < length) {
-      chars.push(pickRandomChar(ALL_PASSWORD_CHARS));
+      chars.push(pickRandomChar(PROVISIONED_ALPHABET));
     }
     for (let index = chars.length - 1; index > 0; index--) {
       const swapIndex = randomInt(0, index + 1);
@@ -162,7 +162,7 @@ function generateProvisionedPassword(length = 32): string {
       return candidate;
     }
   }
-  return `${pickRandomChar(UPPERCASE_CHARS)}${pickRandomChar(LOWERCASE_CHARS)}${pickRandomChar(DIGIT_CHARS)}${pickRandomChar(SPECIAL_CHARS)}${Array.from({ length: length - 4 }, () => pickRandomChar(ALL_PASSWORD_CHARS)).join("")}`;
+  return `${pickRandomChar(UPPERCASE_CHARS)}${pickRandomChar(LOWERCASE_CHARS)}${pickRandomChar(DIGIT_CHARS)}${pickRandomChar(SPECIAL_CHARS)}${Array.from({ length: length - 4 }, () => pickRandomChar(PROVISIONED_ALPHABET)).join("")}`;
 }
 
 function resolveDisplayName(claims: OidcUserClaims): string {
