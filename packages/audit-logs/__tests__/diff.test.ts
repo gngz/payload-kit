@@ -83,6 +83,17 @@ describe("calculateDiff", () => {
     expect(diff.color).toBeUndefined();
   });
 
+  it("should not emit a diff when only nested redacted sensitive fields change", () => {
+    const previous = {
+      integration: { name: "Stripe", clientSecret: "sk_live_old", apiKeyIndex: "idx_1" },
+    };
+    const current = {
+      integration: { name: "Stripe", clientSecret: "sk_live_new", apiKeyIndex: "idx_2" },
+    };
+
+    expect(calculateDiff(previous, current)).toEqual({});
+  });
+
   it("should correctly handle Date equality", () => {
     const d1 = new Date("2026-01-01T10:00:00.000Z");
     const d2 = new Date("2026-01-01T10:00:00.000Z");

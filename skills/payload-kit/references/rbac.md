@@ -51,16 +51,17 @@ You can also call `rbacPlugin(options)` directly in `payload.config.ts` and impo
 
 ## Plugin options (`RbacPluginOptions<TRole, TCapability>`)
 
-| Option               | Type                              | Default     | Notes                                                                   |
-| -------------------- | --------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| `roles`              | `RolesConfig<TRole, TCapability>` | required    | Map of role keys to `{ capabilities, label?, description?, inherits? }` |
-| `capabilities`       | `readonly TCapability[]`          | `undefined` | Optional exhaustive list of valid capabilities                          |
-| `defaultRole`        | `TRole`                           | `undefined` | Default role applied when `syncUserRolesField: true`                    |
-| `superAdminRole`     | `TRole \| null`                   | `"admin"`   | Role that bypasses capability checks; set `null` to disable             |
-| `anonymousRole`      | `TRole \| null`                   | `undefined` | Optional role used when `user` is `null` or `undefined` (fail-closed)   |
-| `userCollectionSlug` | `string`                          | `"users"`   | Target user collection for `syncUserRolesField`                         |
-| `rolesFieldName`     | `string`                          | `"role"`    | User field storing a single role string or an array of roles            |
-| `syncUserRolesField` | `boolean`                         | `false`     | Syncs the `select` field options on the user collection with `roles`    |
+| Option                        | Type                              | Default     | Notes                                                                   |
+| ----------------------------- | --------------------------------- | ----------- | ----------------------------------------------------------------------- |
+| `roles`                       | `RolesConfig<TRole, TCapability>` | required    | Map of role keys to `{ capabilities, label?, description?, inherits? }` |
+| `capabilities`                | `readonly TCapability[]`          | `undefined` | Optional exhaustive list of valid capabilities                          |
+| `defaultRole`                 | `TRole`                           | `undefined` | Default role applied when `syncUserRolesField: true`                    |
+| `superAdminRole`              | `TRole \| null`                   | `undefined` | Optional role that bypasses capability checks (opt-in; e.g. `"admin"`)  |
+| `allowDirectUserCapabilities` | `boolean`                         | `false`     | Opt-in to evaluate `user.capabilities` directly on user records         |
+| `anonymousRole`               | `TRole \| null`                   | `undefined` | Optional role used when `user` is `null` or `undefined` (fail-closed)   |
+| `userCollectionSlug`          | `string`                          | `"users"`   | Target user collection for `syncUserRolesField`                         |
+| `rolesFieldName`              | `string`                          | `"role"`    | User field storing a single role string or an array of roles            |
+| `syncUserRolesField`          | `boolean`                         | `false`     | Syncs the `select` field options on the user collection with `roles`    |
 
 Capability wildcards:
 

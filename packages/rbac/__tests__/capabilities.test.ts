@@ -137,14 +137,31 @@ describe("RBAC: Capabilities", () => {
       expect(hasCapability(operatorUser, "users:manage")).toBe(false);
     });
 
-    it("evaluates direct user-specific capabilities", () => {
+    it("ignores direct user.capabilities by default and allows opt-in via allowDirectUserCapabilities", () => {
       const customUser = {
         role: "customer",
-        capabilities: ["special:access"],
+        capabilities: ["special:access", "*"],
       };
       expect(hasCapability(customUser, "orders:create")).toBe(true);
-      expect(hasCapability(customUser, "special:access")).toBe(true);
+      expect(hasCapability(customUser, "special:access")).toBe(false);
       expect(hasCapability(customUser, "users:delete")).toBe(false);
+
+      expect(
+        hasCapability(customUser, "special:access", { allowDirectUserCapabilities: true }),
+      ).toBe(true);
+    });
+
+    it("does not grant implicit super-admin bypass to 'admin' unless superAdminRole is explicitly configured", () => {
+      resetRbacConfig();
+      registerRbacConfig({
+        roles: {
+          admin: { capabilities: ["posts:read"] },
+        },
+      });
+
+      const restrictedAdmin = { role: "admin" };
+      expect(hasCapability(restrictedAdmin, "posts:read")).toBe(true);
+      expect(hasCapability(restrictedAdmin, "users:delete")).toBe(false);
     });
 
     it("returns false for unauthenticated or null user", () => {

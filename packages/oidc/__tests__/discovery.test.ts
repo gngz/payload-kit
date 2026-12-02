@@ -41,7 +41,7 @@ describe("OIDC Discovery", () => {
       expect(discovery).toEqual(mockDocument);
       expect(fetch).toHaveBeenCalledWith(
         "https://id.example.com/.well-known/openid-configuration",
-        expect.objectContaining({ method: "GET" }),
+        expect.objectContaining({ method: "GET", redirect: "error" }),
       );
     });
 
@@ -74,6 +74,24 @@ describe("OIDC Discovery", () => {
 
       await expect(getOidcDiscovery("https://id.example.com")).rejects.toThrow(
         "missing mandatory 'authorization_endpoint' or 'token_endpoint'",
+      );
+    });
+
+    it("should reject discovery document missing mandatory issuer", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            authorization_endpoint: "https://id.example.com/oauth/authorize",
+            token_endpoint: "https://id.example.com/oauth/token",
+          }),
+        } as Response),
+      );
+
+      await expect(getOidcDiscovery("https://id.example.com")).rejects.toThrow(
+        "missing mandatory 'issuer'",
       );
     });
 

@@ -83,7 +83,7 @@ Run `payload generate:types` after adding the plugin so the generated `audit-log
 
 ## Secret redaction and immutability
 
-- `DEFAULT_SENSITIVE_FIELDS` strips 18 fields recursively before saving diffs or snapshots: `password`, `hash`, `salt`, `resetPasswordToken`, `resetPasswordExpiration`, `loginAttempts`, `lockUntil`, `_verificationToken`, `sessions`, `totpSecret`, `totpSecretVerified`, `apiKey`, `token`, `secret`, `clientSecret`, `accessToken`, `refreshToken`, `idToken`.
+- `DEFAULT_SENSITIVE_FIELDS` strips sensitive keys recursively and case-insensitively before comparing diffs or saving snapshots, including `password`, `passwordHash`, `hash`, `salt`, `resetPasswordToken`, `resetPasswordExpiration`, `loginAttempts`, `lockUntil`, `_verificationToken`, `sessions`, `totpSecret`, `totpSecretVerified`, `apiKey`, `apiKeyIndex`, `api_key`, `token`, `secret`, `secretKey`, `secret_key`, `privateKey`, `private_key`, `webhookSecret`, `webhook_secret`, `clientSecret`, `client_secret`, `accessToken`, `access_token`, `refreshToken`, `refresh_token`, `idToken`, and `id_token`.
 - `DEFAULT_INTERNAL_FIELDS` omits `updatedAt`, `createdAt`, `id`, `_id`, `__v` from diff calculations.
 - Add project-specific secrets (for example webhook signing keys or PII fields) to `globalExcludeFields` or per-collection `excludeFields`.
 - Audit records are immutable by default (`access.delete` returns `false`). Use `retention` or `POST /api/<collectionSlug>/prune` (restricted to admins of `usersCollectionSlug` by default) for cleanup.

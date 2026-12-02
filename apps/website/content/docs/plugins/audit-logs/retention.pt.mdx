@@ -5,7 +5,7 @@ description: Ocultação de segredos, regras de imutabilidade e limpeza via Payl
 
 ## Ocultação automática de segredos
 
-Campos sensíveis (palavras-passe, hashes, salts, tokens de reposição e segredos TOTP) são removidos automaticamente de diffs e snapshots. Podes alargar esta lista globalmente com `globalExcludeFields` ou por coleção com `excludeFields`.
+Campos sensíveis (palavras-passe, hashes, salts, tokens de reposição, segredos TOTP, chaves API / `apiKeyIndex`, chaves privadas e segredos OAuth/webhook) são removidos recursivamente e sem distinção de maiúsculas/minúsculas antes de comparar diffs ou guardar snapshots. Podes alargar esta lista globalmente com `globalExcludeFields` ou por coleção com `excludeFields`.
 
 ## Registo imutável
 

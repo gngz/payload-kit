@@ -20,11 +20,6 @@ export function resolveUserRoles(
   optionsOrFieldName?: RoleCheckOptions | string,
 ): readonly string[] {
   const options = typeof optionsOrFieldName === "object" ? optionsOrFieldName : undefined;
-  const fieldName =
-    typeof optionsOrFieldName === "string"
-      ? optionsOrFieldName
-      : (options?.rolesFieldName ?? getRbacConfig()?.rolesFieldName ?? "role");
-
   if (!user || typeof user !== "object") {
     const anonymousRole =
       options?.anonymousRole === undefined ? getRbacConfig()?.anonymousRole : options.anonymousRole;
@@ -32,8 +27,14 @@ export function resolveUserRoles(
     return anonymousRole ? [anonymousRole] : [];
   }
 
+  const explicitFieldName =
+    typeof optionsOrFieldName === "string"
+      ? optionsOrFieldName
+      : (options?.rolesFieldName ?? getRbacConfig()?.rolesFieldName);
+  const fieldName = explicitFieldName ?? "role";
+
   // Always inspect the configured fieldName first to prevent shadowing by unrelated properties
-  const configuredValue = user[fieldName];
+  const configuredValue = Object.hasOwn(user, fieldName) ? user[fieldName] : undefined;
   if (Array.isArray(configuredValue)) {
     return configuredValue
       .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
@@ -44,14 +45,24 @@ export function resolveUserRoles(
     return [configuredValue.trim()];
   }
 
-  // Fallback to default Payload conventions when the configured field is absent
-  if (Array.isArray(user.roles)) {
-    return user.roles
+  // When a custom rolesFieldName was explicitly configured, never fall back to unrelated
+  // `user.roles` / `user.role` fields (prevents privilege escalation when roles are cleared).
+  if (explicitFieldName) {
+    return [];
+  }
+
+  // Fallback to default Payload conventions when no custom rolesFieldName was configured
+  const fallbackRoles = Object.hasOwn(user, "roles") ? user.roles : undefined;
+  if (Array.isArray(fallbackRoles)) {
+    return fallbackRoles
       .filter((role): role is string => typeof role === "string" && role.trim().length > 0)
       .map((role) => role.trim());
   }
 
-  return typeof user.role === "string" && user.role.trim().length > 0 ? [user.role.trim()] : [];
+  const fallbackRole = Object.hasOwn(user, "role") ? user.role : undefined;
+  return typeof fallbackRole === "string" && fallbackRole.trim().length > 0
+    ? [fallbackRole.trim()]
+    : [];
 }
 
 /**

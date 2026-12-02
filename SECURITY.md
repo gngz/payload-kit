@@ -18,3 +18,12 @@ Include:
 - Potential impact and any suggested mitigation
 
 You will receive an acknowledgement within 72 hours.
+
+## Known Deployment Considerations
+
+### Reverse Proxies & Client IP Resolution (`@payload-kit/audit-logs`)
+
+Client IP extraction in `@payload-kit/audit-logs` (`getClientIp`) inspects `cf-connecting-ip`, `x-forwarded-for`, and `x-real-ip` in that order. Reverse-proxy header trust and IP spoofing hardening are intentionally tracked as a separate concern because safe client IP resolution depends on your deployment topology:
+
+- Ensure your edge proxy or load balancer (Cloudflare, Nginx, ALB, Caddy, etc.) strips or overwrites untrusted client-supplied forwarding headers (`CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`) before requests reach the Payload application.
+- Do not rely on `metadata.ip` for access control or rate-limiting decisions unless your proxy layer enforces trusted header sanitization.

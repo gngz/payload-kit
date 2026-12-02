@@ -115,6 +115,7 @@ export async function getOidcDiscovery(
     {
       method: "GET",
       headers: { Accept: "application/json" },
+      redirect: "error",
     },
     "Failed to connect to OIDC provider discovery endpoint",
   );
@@ -137,7 +138,11 @@ export async function getOidcDiscovery(
     );
   }
 
-  if (document.issuer && !isMatchingIssuer(document.issuer, normalizedIssuer)) {
+  if (typeof document.issuer !== "string" || !document.issuer.trim()) {
+    throw new Error(`OIDC discovery document at '${discoveryUrl}' is missing mandatory 'issuer'.`);
+  }
+
+  if (!isMatchingIssuer(document.issuer, normalizedIssuer)) {
     throw new Error(
       `OIDC discovery issuer mismatch: expected '${normalizedIssuer}', received '${document.issuer}'.`,
     );

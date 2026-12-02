@@ -71,9 +71,18 @@ export interface CapabilityCheckOptions<
 
   /**
   Name of the role that automatically bypasses capability checks (grants all capabilities).
-  @default 'admin'
+  Disabled by default (`undefined`/`null`); configure explicitly (e.g. `'admin'`) to enable bypass.
+  @default undefined
   */
   readonly superAdminRole?: TRole | null;
+
+  /**
+  Whether direct per-user capability overrides on `user.capabilities` are evaluated.
+  Disabled by default (`false`) to prevent privilege escalation if a user document
+  exposes an unprotected `capabilities` field.
+  @default false
+  */
+  readonly allowDirectUserCapabilities?: boolean;
 
   /**
   Name of the role representing unauthenticated/anonymous visitors.
@@ -131,10 +140,17 @@ export interface RbacPluginOptions<
 
   /**
   Role that bypasses all capability checks (has wildcard access).
-  Set to `null` to disable super-admin bypass.
-  @default 'admin'
+  Disabled by default; set explicitly (e.g. `'admin'`) to enable super-admin bypass.
+  @default undefined
   */
   readonly superAdminRole?: NoInfer<TRole> | null;
+
+  /**
+  Whether to also grant direct capabilities stored on `user.capabilities`.
+  Disabled by default (`false`); enable only when `user.capabilities` is strictly write-protected.
+  @default false
+  */
+  readonly allowDirectUserCapabilities?: boolean;
 
   /**
   Role representing unauthenticated/anonymous public visitors.

@@ -100,19 +100,28 @@ export function resolveSafeReturnTo(
   return sanitizeReturnToUrl(parsedRequestUrl.searchParams.get("returnTo"), defaultReturnTo);
 }
 
+function isSecureCookieContext(serverUrl?: string): boolean {
+  return (
+    process.env.NODE_ENV === "production" ||
+    Boolean(serverUrl && serverUrl.trim().toLowerCase().startsWith("https://"))
+  );
+}
+
 /**
 Appends temporary OIDC flow cookies with standard HttpOnly/SameSite=Lax hardening.
 
 @param headers - Response headers object to mutate.
 @param entries - Pairs of `[cookieName, cookieValue]`.
 @param maxAgeSeconds - Cookie lifetime in seconds.
+@param serverUrl - Optional server base URL used to enforce `Secure` on HTTPS deployments.
 */
 export function appendTemporarySsoCookies(
   headers: Headers,
   entries: ReadonlyArray<readonly [string, string]>,
   maxAgeSeconds: number,
+  serverUrl?: string,
 ): void {
-  const isProduction = process.env.NODE_ENV === "production";
+  const isSecure = isSecureCookieContext(serverUrl);
 
   for (const [name, value] of entries) {
     headers.append(
@@ -120,7 +129,7 @@ export function appendTemporarySsoCookies(
       serializeCookie(name, value, {
         maxAge: maxAgeSeconds,
         httpOnly: true,
-        secure: isProduction,
+        secure: isSecure,
         sameSite: "Lax",
       }),
     );
@@ -131,10 +140,12 @@ export function appendTemporarySsoCookies(
 Clears all temporary OIDC flow cookies on callback completion or failure.
 
 @param headers - Response headers object to mutate.
+@param serverUrl - Optional server base URL used to match `Secure` flag on HTTPS deployments.
 */
-export function clearTemporarySsoCookies(headers: Headers): void {
+export function clearTemporarySsoCookies(headers: Headers, serverUrl?: string): void {
+  const isSecure = isSecureCookieContext(serverUrl);
   for (const cookieName of TEMPORARY_SSO_COOKIES) {
-    headers.append("Set-Cookie", serializeCookie(cookieName, "", { maxAge: 0 }));
+    headers.append("Set-Cookie", serializeCookie(cookieName, "", { maxAge: 0, secure: isSecure }));
   }
 }
 
@@ -171,7 +182,7 @@ export function buildErrorRedirectResponse(
   headers.set("Pragma", "no-cache");
 
   if (shouldClearCookies) {
-    clearTemporarySsoCookies(headers);
+    clearTemporarySsoCookies(headers, serverUrl);
   }
 
   return new Response(undefined, { status: 302, headers });

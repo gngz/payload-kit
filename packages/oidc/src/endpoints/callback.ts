@@ -105,6 +105,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         initialUser: user,
         returnTo,
         defaultReturnTo: adminRoute,
+        serverUrl,
       });
 
       request.payload.logger.info?.({

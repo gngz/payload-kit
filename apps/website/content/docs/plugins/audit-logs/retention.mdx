@@ -5,7 +5,7 @@ description: Secret redaction, immutable access rules, and Payload Jobs Queue pr
 
 ## Automatic secret redaction
 
-Sensitive fields (passwords, hashes, salts, reset tokens, and TOTP secrets) are stripped from diffs and snapshots automatically. You can extend this list globally with `globalExcludeFields` or per collection with `excludeFields`.
+Sensitive fields (passwords, hashes, salts, reset tokens, TOTP secrets, API keys / `apiKeyIndex`, private keys, and webhook/OAuth secrets) are stripped recursively and case-insensitively before comparing diffs or saving snapshots. You can extend this list globally with `globalExcludeFields` or per collection with `excludeFields`.
 
 ## Immutable access rules
 

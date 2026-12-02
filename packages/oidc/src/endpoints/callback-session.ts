@@ -18,6 +18,7 @@ export async function createPayloadSessionResponse(parameters: {
   initialUser: UserDocument;
   returnTo: string;
   defaultReturnTo?: string;
+  serverUrl?: string;
 }): Promise<Response> {
   const {
     request,
@@ -25,6 +26,7 @@ export async function createPayloadSessionResponse(parameters: {
     initialUser,
     returnTo,
     defaultReturnTo = "/admin",
+    serverUrl,
   } = parameters;
   let user = initialUser;
 
@@ -121,7 +123,7 @@ export async function createPayloadSessionResponse(parameters: {
   headers.set("Cache-Control", "no-store");
   headers.set("Pragma", "no-cache");
   headers.append("Set-Cookie", authCookie);
-  clearTemporarySsoCookies(headers);
+  clearTemporarySsoCookies(headers, serverUrl);
 
   return new Response(undefined, {
     status: 302,

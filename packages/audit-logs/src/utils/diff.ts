@@ -62,18 +62,19 @@ export function calculateDiff(
   const previous = previousDocument || {};
   const current = currentDocument || {};
 
-  const allExcluded = new Set([
+  const allExcludedList = [
     ...DEFAULT_INTERNAL_FIELDS,
     ...DEFAULT_SENSITIVE_FIELDS,
     ...(options.excludeFields || []),
-  ]);
+  ];
+  const allExcludedLower = new Set(allExcludedList.map((field) => field.toLowerCase()));
 
   const includeSet = options.includeFields ? new Set(options.includeFields) : undefined;
 
   const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
 
   for (const key of allKeys) {
-    if (allExcluded.has(key)) {
+    if (allExcludedLower.has(key.toLowerCase())) {
       continue;
     }
 
@@ -81,13 +82,15 @@ export function calculateDiff(
       continue;
     }
 
-    const previousValue = previous[key];
-    const currentValue = current[key];
+    // Sanitize nested sensitive keys BEFORE comparing so changes limited to
+    // redacted nested fields do not leak via empty before/after diffs.
+    const sanitizedPrevious = sanitizeData(previous[key], allExcludedList);
+    const sanitizedCurrent = sanitizeData(current[key], allExcludedList);
 
-    if (!isEqual(previousValue, currentValue)) {
+    if (!isEqual(sanitizedPrevious, sanitizedCurrent)) {
       diff[key] = {
-        before: sanitizeData(previousValue, [...allExcluded]),
-        after: sanitizeData(currentValue, [...allExcluded]),
+        before: sanitizedPrevious,
+        after: sanitizedCurrent,
       };
     }
   }

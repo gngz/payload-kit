@@ -57,7 +57,7 @@ describe("OIDC Runtime Settings & Global Integration", () => {
     });
   });
 
-  it("should fall back gracefully to static plugin options if findGlobal fails", async () => {
+  it("should fail closed (ssoEnabled: false) if findGlobal fails when enableAdminSettingsGlobal is true", async () => {
     const warn = vi.fn();
     const payload = {
       findGlobal: vi.fn().mockRejectedValue(new Error("DB offline")),
@@ -66,7 +66,7 @@ describe("OIDC Runtime Settings & Global Integration", () => {
 
     const resolved = await resolveSsoRuntimeSettings(payload, baseOptions);
 
-    expect(resolved.ssoEnabled).toBe(true);
+    expect(resolved.ssoEnabled).toBe(false);
     expect(resolved.autoCreateUser).toBe(false);
     expect(resolved.roleMapping?.map).toEqual({ admins: "admin" });
     expect(warn).toHaveBeenCalledTimes(1);

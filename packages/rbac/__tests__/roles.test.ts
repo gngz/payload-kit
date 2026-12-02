@@ -96,5 +96,11 @@ describe("RBAC: Role Checkers", () => {
       expect(hasRole(user, "admin", { rolesFieldName: "appRole" })).toBe(false);
       expect(hasRole(user, "viewer", { rolesFieldName: "appRole" })).toBe(true);
     });
+
+    it("never falls back to user.role or user.roles when explicit rolesFieldName is empty or absent", () => {
+      const revokedUser = { appRole: "", role: "admin", roles: ["admin"] };
+      expect(resolveUserRoles(revokedUser, { rolesFieldName: "appRole" })).toEqual([]);
+      expect(hasRole(revokedUser, "admin", { rolesFieldName: "appRole" })).toBe(false);
+    });
   });
 });

@@ -4,6 +4,7 @@ that must be stripped from all audit logs by default.
 */
 export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = [
   "password",
+  "passwordHash",
   "hash",
   "salt",
   "resetPasswordToken",
@@ -15,12 +16,24 @@ export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = [
   "totpSecret",
   "totpSecretVerified",
   "apiKey",
+  "apiKeyIndex",
+  "api_key",
   "token",
   "secret",
+  "secretKey",
+  "secret_key",
+  "privateKey",
+  "private_key",
+  "webhookSecret",
+  "webhook_secret",
   "clientSecret",
+  "client_secret",
   "accessToken",
+  "access_token",
   "refreshToken",
+  "refresh_token",
   "idToken",
+  "id_token",
 ];
 
 /**
@@ -64,7 +77,7 @@ function sanitizeValue(
 
     const output: Record<string, unknown> = {};
     for (const [key, value_] of Object.entries(value as Record<string, unknown>)) {
-      if (excludeSet.has(key)) {
+      if (excludeSet.has(key.toLowerCase())) {
         continue;
       }
       output[key] = sanitizeValue(value_, excludeSet, seen);
@@ -77,15 +90,17 @@ function sanitizeValue(
 }
 
 /**
-Deeply sanitizes a value by stripping out sensitive keys from objects and arrays.
+Deeply sanitizes a value by stripping out sensitive keys from objects and arrays
+using case-insensitive key matching.
 
 @param value - The raw input data to sanitize.
-@param excludedFields - The set of case-sensitive field names to redact or omit.
+@param excludedFields - Field names to redact or omit (matched case-insensitively).
 @returns A sanitized clone of the input value with excluded fields omitted.
 */
 export function sanitizeData(
   value?: unknown,
   excludedFields: readonly string[] | string[] = DEFAULT_SENSITIVE_FIELDS,
 ): unknown {
-  return sanitizeValue(value, new Set(excludedFields), new WeakSet<object>());
+  const normalizedExcluded = new Set(excludedFields.map((field) => field.toLowerCase()));
+  return sanitizeValue(value, normalizedExcluded, new WeakSet<object>());
 }

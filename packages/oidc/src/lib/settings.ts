@@ -29,16 +29,10 @@ export interface ResolvedSsoRuntimeSettings {
   roleMapping?: OidcRoleMappingConfig;
 }
 
-/**
-Safely reads the optional `sso-settings` Global from Payload if enabled in plugin options.
-
-@param payload - Active Payload instance.
-@param isAdminSettingsGlobalEnabled - Whether the global is registered.
-@returns The settings global document, or undefined if disabled/unavailable.
-*/
-export async function readSsoSettingsGlobal(
+async function loadSsoSettingsGlobal(
   payload: Payload,
-  isAdminSettingsGlobalEnabled?: boolean,
+  isAdminSettingsGlobalEnabled: boolean | undefined,
+  shouldThrowOnError: boolean,
 ): Promise<SsoSettingsDocument | undefined> {
   if (!isAdminSettingsGlobalEnabled || typeof payload.findGlobal !== "function") {
     return undefined;
@@ -53,16 +47,37 @@ export async function readSsoSettingsGlobal(
     return document ?? undefined;
   } catch (error) {
     payload.logger?.warn?.({
-      msg: "Failed to load sso-settings global; falling back to static plugin options",
+      msg: "Failed to load sso-settings global",
       err: error instanceof Error ? error.message : String(error),
     });
+    if (shouldThrowOnError) {
+      throw error;
+    }
     return undefined;
   }
 }
 
 /**
+Safely reads the optional `sso-settings` Global from Payload if enabled in plugin options.
+
+@param payload - Active Payload instance.
+@param isAdminSettingsGlobalEnabled - Whether the global is registered.
+@returns The settings global document, or undefined if disabled/unavailable.
+*/
+export async function readSsoSettingsGlobal(
+  payload: Payload,
+  isAdminSettingsGlobalEnabled?: boolean,
+): Promise<SsoSettingsDocument | undefined> {
+  return loadSsoSettingsGlobal(payload, isAdminSettingsGlobalEnabled, false);
+}
+
+/**
 Resolves effective runtime SSO configuration by merging static plugin options
 with dynamic overrides from the `sso-settings` Global when enabled.
+
+Fails closed (`ssoEnabled: false`) when `enableAdminSettingsGlobal` is active and
+reading the runtime global fails, so a database error can never bypass a runtime
+SSO kill-switch.
 
 @param payload - Active Payload instance.
 @param options - Sanitized static plugin options.
@@ -72,7 +87,16 @@ export async function resolveSsoRuntimeSettings(
   payload: Payload,
   options: SanitizedOidcPluginOptions,
 ): Promise<ResolvedSsoRuntimeSettings> {
-  const globalDocument = await readSsoSettingsGlobal(payload, options.enableAdminSettingsGlobal);
+  let globalDocument: SsoSettingsDocument | undefined;
+  try {
+    globalDocument = await loadSsoSettingsGlobal(payload, options.enableAdminSettingsGlobal, true);
+  } catch {
+    return {
+      ssoEnabled: false,
+      autoCreateUser: false,
+      roleMapping: options.roleMapping,
+    };
+  }
 
   const isSsoEnabled = options.enabled !== false && globalDocument?.enabled !== false;
 

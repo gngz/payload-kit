@@ -20,11 +20,22 @@ export function createPasswordValidator(
   ) => {
     const { locale = fallbackLocale, context = {} } = options;
     const failedRule = rules.find((rule) => !rule.check(password, context));
-    return failedRule
-      ? (failedRule.messages[locale] ??
-          failedRule.messages[fallbackLocale] ??
-          Object.values(failedRule.messages)[0] ??
-          "Invalid password.")
-      : true;
+    if (!failedRule) {
+      return true;
+    }
+
+    const localizedMessage = Object.hasOwn(failedRule.messages, locale)
+      ? failedRule.messages[locale]
+      : undefined;
+    const fallbackMessage = Object.hasOwn(failedRule.messages, fallbackLocale)
+      ? failedRule.messages[fallbackLocale]
+      : undefined;
+
+    return (
+      localizedMessage ??
+      fallbackMessage ??
+      Object.values(failedRule.messages)[0] ??
+      "Invalid password."
+    );
   };
 }

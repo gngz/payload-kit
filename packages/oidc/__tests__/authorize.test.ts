@@ -66,13 +66,24 @@ describe("OIDC createAuthorizeHandler", () => {
 
     const cookies = response.headers.getSetCookie();
     expect(
-      cookies.some((c) => c.startsWith(`${COOKIE_STATE_NAME}=`) && c.includes("HttpOnly")),
+      cookies.some(
+        (c) =>
+          c.startsWith(`${COOKIE_STATE_NAME}=`) && c.includes("HttpOnly") && c.includes("Secure"),
+      ),
     ).toBe(true);
     expect(
-      cookies.some((c) => c.startsWith(`${COOKIE_VERIFIER_NAME}=`) && c.includes("HttpOnly")),
+      cookies.some(
+        (c) =>
+          c.startsWith(`${COOKIE_VERIFIER_NAME}=`) &&
+          c.includes("HttpOnly") &&
+          c.includes("Secure"),
+      ),
     ).toBe(true);
     expect(
-      cookies.some((c) => c.startsWith(`${COOKIE_NONCE_NAME}=`) && c.includes("HttpOnly")),
+      cookies.some(
+        (c) =>
+          c.startsWith(`${COOKIE_NONCE_NAME}=`) && c.includes("HttpOnly") && c.includes("Secure"),
+      ),
     ).toBe(true);
     expect(
       cookies.some(

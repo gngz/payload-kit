@@ -67,13 +67,14 @@ export const rbac = createRbac({
 
 ## Opções do plugin (`RbacPluginOptions`)
 
-| Opção                | Tipo                | Omissão   | Função                                                                       |
-| -------------------- | ------------------- | --------- | ---------------------------------------------------------------------------- |
-| `roles`              | `RolesConfig`       | —         | Mapa de perfis com `{ label?, capabilities, inherits? }`                     |
-| `capabilities`       | `readonly string[]` | —         | Lista opcional de capacidades válidas para documentação/validação            |
-| `defaultRole`        | `string`            | —         | Perfil por omissão atribuído a novos utilizadores ao sincronizar o campo     |
-| `superAdminRole`     | `string \| null`    | `"admin"` | Perfil que ignora verificações de capacidades (`null` desativa esta exceção) |
-| `anonymousRole`      | `string \| null`    | —         | Perfil opcional usado para visitantes não autenticados nos verificadores     |
-| `userCollectionSlug` | `string`            | `"users"` | Slug da coleção de utilizadores usada por `syncUserRolesField`               |
-| `rolesFieldName`     | `string`            | `"role"`  | Nome do campo no documento do utilizador que guarda o perfil (ou perfis)     |
-| `syncUserRolesField` | `boolean`           | `false`   | Sincroniza automaticamente as opções do campo `select` de perfis             |
+| Opção                         | Tipo                | Omissão   | Função                                                                            |
+| ----------------------------- | ------------------- | --------- | --------------------------------------------------------------------------------- |
+| `roles`                       | `RolesConfig`       | —         | Mapa de perfis com `{ label?, capabilities, inherits? }`                          |
+| `capabilities`                | `readonly string[]` | —         | Lista opcional de capacidades válidas para documentação/validação                 |
+| `defaultRole`                 | `string`            | —         | Perfil por omissão atribuído a novos utilizadores ao sincronizar o campo          |
+| `superAdminRole`              | `string \| null`    | —         | Perfil opcional que ignora verificações de capacidades (opt-in; ex.: `"admin"`)   |
+| `allowDirectUserCapabilities` | `boolean`           | `false`   | Permite avaliar também `user.capabilities` diretamente no documento do utilizador |
+| `anonymousRole`               | `string \| null`    | —         | Perfil opcional usado para visitantes não autenticados nos verificadores          |
+| `userCollectionSlug`          | `string`            | `"users"` | Slug da coleção de utilizadores usada por `syncUserRolesField`                    |
+| `rolesFieldName`              | `string`            | `"role"`  | Nome do campo no documento do utilizador que guarda o perfil (ou perfis)          |
+| `syncUserRolesField`          | `boolean`           | `false`   | Sincroniza automaticamente as opções do campo `select` de perfis                  |

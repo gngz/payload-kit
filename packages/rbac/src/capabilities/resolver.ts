@@ -106,8 +106,10 @@ export function resolveUserCapabilities<
     }
   }
 
-  // Include direct user capabilities if present on the user record
-  if (Array.isArray(user.capabilities)) {
+  // Include direct user capabilities only when explicitly opted in
+  const allowDirectCapabilities =
+    options?.allowDirectUserCapabilities ?? globalConfig?.allowDirectUserCapabilities ?? false;
+  if (allowDirectCapabilities && Array.isArray(user.capabilities)) {
     for (const cap of user.capabilities) {
       if (typeof cap === "string" && cap.trim().length > 0) {
         result.add(cap.trim());

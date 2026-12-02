@@ -91,6 +91,7 @@ export function createAuthorizeHandler(options: SanitizedOidcPluginOptions): Pay
           [COOKIE_RETURN_TO_NAME, returnTo],
         ],
         maxAgeSeconds,
+        serverUrl,
       );
 
       return new Response(undefined, {

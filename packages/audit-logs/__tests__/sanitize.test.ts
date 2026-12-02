@@ -87,6 +87,21 @@ describe("sanitizeData", () => {
     expect(sanitized.clientNotes).toBeUndefined();
   });
 
+  it("should redact apiKeyIndex, snake_case secrets, and case-insensitive sensitive keys", () => {
+    const payload = {
+      id: "123",
+      apiKeyIndex: "hmac-index-1",
+      API_KEY: "key-upper",
+      ClientSecret: "mixed-case-secret",
+      webhook_secret: "whsec_123",
+      privateKey: "-----BEGIN PRIVATE KEY-----",
+      safeField: "visible",
+    };
+
+    const sanitized = sanitizeData(payload) as Record<string, unknown>;
+    expect(sanitized).toEqual({ id: "123", safeField: "visible" });
+  });
+
   it("should handle circular references without throwing and preserve shared objects", () => {
     const shared = { label: "ok", password: "hidden" };
     const circular: Record<string, unknown> = {

@@ -28,7 +28,7 @@ export function hasCapability<TRole extends string = string, TCapability extends
   const globalConfig = getRbacConfig<TRole, TCapability>();
   const superAdminRole =
     options?.superAdminRole === undefined
-      ? (globalConfig?.superAdminRole ?? ("admin" as TRole))
+      ? (globalConfig?.superAdminRole ?? null)
       : options.superAdminRole;
 
   // Super-admin bypass grants all capabilities unconditionally to authenticated admins

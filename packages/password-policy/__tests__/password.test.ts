@@ -116,5 +116,7 @@ describe("buildPasswordRules & createPasswordValidator", () => {
     expect(validate("Xk7#mQp2")).toBe(true);
     expect(validate("Xkq 7#mQp", { locale: "es" })).toBe("Sin espacios.");
     expect(validate("short", { locale: "fr" })).toContain("8");
+    expect(validate("short", { locale: "constructor" })).toContain("8");
+    expect(validate("short", { locale: "__proto__" })).toContain("8");
   });
 });

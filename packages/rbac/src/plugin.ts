@@ -157,6 +157,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
         superAdminRole: options.superAdminRole,
         anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
+        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
         ...checkOptions,
       }),
     hasAnyCapability: (
@@ -169,6 +170,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
         superAdminRole: options.superAdminRole,
         anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
+        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
         ...checkOptions,
       }),
     hasAllCapabilities: (
@@ -181,6 +183,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
         superAdminRole: options.superAdminRole,
         anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
+        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
         ...checkOptions,
       }),
     requireAuth,
@@ -204,6 +207,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
         superAdminRole: options.superAdminRole,
         anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
+        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
         ...guardOptions,
       }),
     requireFieldAuth,
@@ -227,6 +231,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
         superAdminRole: options.superAdminRole,
         anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
+        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
         ...guardOptions,
       }),
     and,
@@ -242,6 +247,7 @@ export function createRbac<TRole extends string = string, TCapability extends st
         roles: options.roles,
         anonymousRole: options.anonymousRole,
         rolesFieldName: options.rolesFieldName,
+        allowDirectUserCapabilities: options.allowDirectUserCapabilities,
       }),
   };
 }
