@@ -167,8 +167,9 @@ export interface OidcRoleMappingConfig<TRole = string> {
 
   /**
   Optional fallback role assigned when no groups match or none are provided.
-  When omitted, unmapped new users are rejected (fail-closed), while existing
-  users preserve their current role.
+  When omitted and an explicit `map` is active, unmapped users (both new and existing)
+  are rejected (fail-closed) so revoked IdP privileges are never retained.
+  When no `map` is configured, existing users preserve their current role.
   */
   defaultRole?: TRole;
 

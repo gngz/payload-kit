@@ -22,9 +22,10 @@ export function createPruneAuditLogsHandler(
   options: AuditPluginOptions,
 ): PayloadHandler {
   return async (request) => {
+    const usersCollectionSlug = options.usersCollectionSlug || "users";
     const isAllowed = options.access?.prune
       ? await options.access.prune({ req: request })
-      : isDefaultAdminUser(request.user);
+      : isDefaultAdminUser(request.user, usersCollectionSlug);
 
     if (!isAllowed) {
       return Response.json({ error: "Unauthorized" }, { status: 403 });

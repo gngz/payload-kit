@@ -40,6 +40,7 @@ vi.mock("../src/lib/token", async (importOriginal) => {
       iss: "https://auth.example.com",
       aud: "test-client-id",
       name: "Test User",
+      groups: ["admins"],
     }),
   };
 });
@@ -409,6 +410,47 @@ describe("OIDC createCallbackHandler", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toContain("error=sso_user_not_authorized");
     expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("should fail closed (reject existing user) when map is active without defaultRole and user is removed from all mapped groups", async () => {
+    vi.mocked(resolveUserClaims).mockResolvedValueOnce({
+      sub: "revoked-admin-sub",
+      email: "revoked@example.com",
+      email_verified: true,
+      groups: ["unmapped-group"],
+    });
+
+    const handler = createCallbackHandler(defaultOptions);
+    const signedState = signState("state-123", secret);
+    const updateMock = vi.fn();
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000" },
+        find: vi.fn().mockResolvedValue({
+          docs: [
+            {
+              id: "existing-admin-1",
+              email: "revoked@example.com",
+              oidcSub: "revoked-admin-sub",
+              role: "admin",
+            },
+          ],
+        }),
+        update: updateMock,
+        logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toContain("error=sso_user_not_authorized");
+    expect(updateMock).not.toHaveBeenCalled();
   });
 
   it("should provision new user when autoCreateUser is true and role resolves from group mapping", async () => {

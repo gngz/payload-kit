@@ -8,7 +8,7 @@ description: Hardening guarantees and full OidcPluginOptions reference.
 - PKCE (`S256`), signed `state`, and `nonce` are stored in short-lived `HttpOnly`, `SameSite=Lax` cookies.
 - `id_token` signatures are verified against `jwks_uri` via `jose`, checking `iss`, `aud`, `exp`, `nbf` (60s skew), `nonce`, and `userinfo.sub === id_token.sub`.
 - Linking an incoming OIDC identity to an existing local user requires `claims.email_verified === true` to prevent account takeover (ATO).
-- The plugin never assigns `"admin"` by default; unmapped new users are rejected unless `defaultRole` is configured.
+- The plugin never assigns `"admin"` by default; when an explicit `roleMapping.map` is active without `defaultRole`, unmapped users (both new and existing) are rejected so revoked IdP privileges are never retained.
 - `returnTo` is validated as a relative path to block open redirects, and login error banners only display codes from `KNOWN_SSO_ERROR_CODES`.
 
 ## Options reference (`OidcPluginOptions`)
@@ -50,10 +50,10 @@ description: Hardening guarantees and full OidcPluginOptions reference.
 
 ### Role mapping (`OidcRoleMappingConfig`)
 
-| Option             | Type                                                                      | Default     | Description                                                         |
-| ------------------ | ------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------- |
-| `claim`            | `string`                                                                  | `"groups"`  | Claim path (supports dot-notation such as `"realm_access.roles"`)   |
-| `userField`        | `string`                                                                  | `"role"`    | Single value or array field on the user collection                  |
-| `defaultRole`      | `string`                                                                  | `undefined` | Fallback when no group matches; omitting rejects unmapped new users |
-| `map`              | `Record<string, string>`                                                  | `undefined` | Maps IdP group names to Payload roles                               |
-| `resolveUserRoles` | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined` | Custom resolver returning user fields to merge                      |
+| Option             | Type                                                                      | Default     | Description                                                                          |
+| ------------------ | ------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------ |
+| `claim`            | `string`                                                                  | `"groups"`  | Claim path (supports dot-notation such as `"realm_access.roles"`)                    |
+| `userField`        | `string`                                                                  | `"role"`    | Single value or array field on the user collection                                   |
+| `defaultRole`      | `string`                                                                  | `undefined` | Fallback when no group matches; omitting rejects unmapped users when `map` is active |
+| `map`              | `Record<string, string>`                                                  | `undefined` | Maps IdP group names to Payload roles                                                |
+| `resolveUserRoles` | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined` | Custom resolver returning user fields to merge                                       |

@@ -1,13 +1,25 @@
 import type { Access, GlobalConfig } from "payload";
 
-import { SSO_SETTINGS_GLOBAL_SLUG } from "../constants";
+import { DEFAULT_AUTH_COLLECTION_SLUG, SSO_SETTINGS_GLOBAL_SLUG } from "../constants";
 
-function isAdminUser(user: unknown, rolesField = "role"): boolean {
+function isAdminUser(
+  user: unknown,
+  rolesField = "role",
+  expectedCollectionSlug = DEFAULT_AUTH_COLLECTION_SLUG,
+): boolean {
   if (!user || typeof user !== "object") {
     return false;
   }
 
   const record = user as Record<string, unknown>;
+  if (
+    expectedCollectionSlug &&
+    typeof record.collection === "string" &&
+    record.collection !== expectedCollectionSlug
+  ) {
+    return false;
+  }
+
   const candidate = Object.hasOwn(record, rolesField)
     ? record[rolesField]
     : (record.role ?? record.roles);
@@ -21,6 +33,7 @@ Options for creating the optional `sso-settings` Payload Global.
 export interface CreateSsoSettingsGlobalOptions {
   adminGroupName?: string | Record<string, string>;
   rolesField?: string;
+  userCollectionSlug?: string;
   isAutoCreateUserDefault?: boolean;
   settingsAccess?: {
     read?: Access;
@@ -40,6 +53,7 @@ export function createSsoSettingsGlobal(
   const {
     adminGroupName = "Administration",
     rolesField = "role",
+    userCollectionSlug = DEFAULT_AUTH_COLLECTION_SLUG,
     isAutoCreateUserDefault = false,
     settingsAccess,
   } = options;
@@ -54,8 +68,12 @@ export function createSsoSettingsGlobal(
       group: adminGroupName,
     },
     access: {
-      read: settingsAccess?.read ?? (({ req: { user } }) => isAdminUser(user, rolesField)),
-      update: settingsAccess?.update ?? (({ req: { user } }) => isAdminUser(user, rolesField)),
+      read:
+        settingsAccess?.read ??
+        (({ req: { user } }) => isAdminUser(user, rolesField, userCollectionSlug)),
+      update:
+        settingsAccess?.update ??
+        (({ req: { user } }) => isAdminUser(user, rolesField, userCollectionSlug)),
     },
     fields: [
       {

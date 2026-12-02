@@ -144,7 +144,13 @@ describe("OIDC Plugin Factory", () => {
 
     const readAccess = ssoGlobal?.access?.read;
     expect(typeof readAccess).toBe("function");
+    expect(readAccess?.({ req: { user: { role: "admin", collection: "users" } } } as never)).toBe(
+      true,
+    );
     expect(readAccess?.({ req: { user: { role: "admin" } } } as never)).toBe(true);
+    expect(
+      readAccess?.({ req: { user: { role: "admin", collection: "customers" } } } as never),
+    ).toBe(false);
     expect(readAccess?.({ req: { user: { role: "operator" } } } as never)).toBe(false);
     expect(readAccess?.({ req: { user: undefined } } as never)).toBe(false);
 

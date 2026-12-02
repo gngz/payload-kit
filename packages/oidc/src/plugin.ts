@@ -120,6 +120,7 @@ export function oidcPlugin<TRole = string>(options: OidcPluginOptions<TRole>): P
         createSsoSettingsGlobal({
           adminGroupName: options.adminGroup,
           rolesField: options.roleMapping?.userField,
+          userCollectionSlug,
           isAutoCreateUserDefault: options.autoCreateUser ?? false,
           settingsAccess: options.settingsAccess,
         }),

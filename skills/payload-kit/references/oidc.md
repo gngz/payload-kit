@@ -101,13 +101,13 @@ pnpm payload generate:importmap
 
 ### `roleMapping` (`OidcRoleMappingConfig<TRole>`)
 
-| Option             | Type                                                                                                  | Default     | Notes                                                               |
-| ------------------ | ----------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------- |
-| `claim`            | `string`                                                                                              | `"groups"`  | Supports nested paths such as `"realm_access.roles"`                |
-| `userField`        | `string`                                                                                              | `"role"`    | Single value or array field on the user collection                  |
-| `defaultRole`      | `TRole`                                                                                               | `undefined` | Fallback when no group matches; omitting rejects unmapped new users |
-| `map`              | `Record<string, TRole>`                                                                               | `undefined` | Maps IdP group names to Payload roles                               |
-| `resolveUserRoles` | `(params: OidcRoleResolverParameters) => Promise<Record<string, unknown>> \| Record<string, unknown>` | `undefined` | Custom resolver returning user fields to merge                      |
+| Option             | Type                                                                                                  | Default     | Notes                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------ |
+| `claim`            | `string`                                                                                              | `"groups"`  | Supports nested paths such as `"realm_access.roles"`                                 |
+| `userField`        | `string`                                                                                              | `"role"`    | Single value or array field on the user collection                                   |
+| `defaultRole`      | `TRole`                                                                                               | `undefined` | Fallback when no group matches; omitting rejects unmapped users when `map` is active |
+| `map`              | `Record<string, TRole>`                                                                               | `undefined` | Maps IdP group names to Payload roles                                                |
+| `resolveUserRoles` | `(params: OidcRoleResolverParameters) => Promise<Record<string, unknown>> \| Record<string, unknown>` | `undefined` | Custom resolver returning user fields to merge                                       |
 
 ## Endpoints and environment variables
 

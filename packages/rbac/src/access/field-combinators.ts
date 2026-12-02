@@ -46,9 +46,9 @@ export function fieldOr<TData extends TypeWithID = TypeWithID, TSiblingData = un
 Combines multiple field-level access rules with logical AND.
 
 Evaluation semantics:
-1. If any rule evaluates to `false`, access to the field is denied (`false`).
-2. If all rules evaluate to `true`, access to the field is granted (`true`).
-3. If no rules are provided, returns `true`.
+1. If no rules are provided, fails closed by returning `false`.
+2. If any rule evaluates to `false`, access to the field is denied (`false`).
+3. If all rules evaluate to `true`, access to the field is granted (`true`).
 
 @param rules - One or more FieldAccess rules to evaluate.
 @returns A composite FieldAccess rule.
@@ -72,7 +72,7 @@ export function fieldAnd<TData extends TypeWithID = TypeWithID, TSiblingData = u
 ): FieldAccess<TData, TSiblingData> {
   return async (arguments_: FieldAccessArgs<TData, TSiblingData>) => {
     if (rules.length === 0) {
-      return true;
+      return false;
     }
 
     for (const rule of rules) {

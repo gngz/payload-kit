@@ -79,10 +79,11 @@ describe("RBAC: Role Checkers", () => {
     it("returns true if user has all required roles", () => {
       expect(hasAllRoles({ roles: ["admin", "verified"] }, ["admin", "verified"])).toBe(true);
       expect(hasAllRoles({ role: "admin" }, ["admin"])).toBe(true);
-      expect(hasAllRoles({ role: "admin" }, [])).toBe(true);
     });
 
-    it("returns false if user is missing any required role", () => {
+    it("fails closed (returns false) when required roles list is empty or user is missing a role", () => {
+      expect(hasAllRoles({ role: "admin" }, [])).toBe(false);
+      expect(hasAllRoles(null, [])).toBe(false);
       expect(hasAllRoles({ roles: ["admin"] }, ["admin", "verified"])).toBe(false);
       expect(hasAllRoles(null, ["admin"])).toBe(false);
     });

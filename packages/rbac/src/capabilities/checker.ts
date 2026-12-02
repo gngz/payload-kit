@@ -95,5 +95,5 @@ export function hasAllCapabilities<
   capabilities: readonly TCapability[],
   options?: CapabilityCheckOptions<TRole, TCapability>,
 ): boolean {
-  return capabilities.every((cap) => hasCapability(user, cap, options));
+  return capabilities.length > 0 && capabilities.every((cap) => hasCapability(user, cap, options));
 }

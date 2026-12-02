@@ -9,7 +9,7 @@ Campos sensíveis (palavras-passe, hashes, salts, tokens de reposição e segred
 
 ## Registo imutável
 
-Por omissão, `audit-logs` bloqueia `create`, `update` e `delete` e restringe a leitura e chamadas manuais a `POST /api/<collectionSlug>/prune` a utilizadores com o perfil `"admin"` (suportando `role: "admin"` e `roles: ["admin"]`). Podes substituir estas regras com `access.read`, `access.delete` e `access.prune`. Os hooks propagam `req` para manter as transações da base de dados e definem `req.context.skipAudit` para evitar ciclos recursivos.
+Por omissão, `audit-logs` bloqueia `create`, `update` e `delete` e restringe a leitura e chamadas manuais a `POST /api/<collectionSlug>/prune` a utilizadores da coleção `usersCollectionSlug` com o perfil `"admin"` (suportando `role: "admin"` e `roles: ["admin"]`). Podes substituir estas regras com `access.read`, `access.delete` e `access.prune`. Os hooks propagam `req` para manter as transações da base de dados e definem `req.context.skipAudit` para evitar ciclos recursivos.
 
 ## Limpeza agendada
 

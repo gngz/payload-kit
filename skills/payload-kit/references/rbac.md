@@ -80,7 +80,7 @@ Capability wildcards:
 ### Collection-level combinators
 
 - `or(...rules)`: returns `true` if any rule returns `true`; merges multiple `Where` objects with `{ or: [...] }`; returns `false` if all deny.
-- `and(...rules)`: returns `false` if any rule returns `false`; merges multiple `Where` objects with `{ and: [...] }`; returns `true` if all allow.
+- `and(...rules)`: fails closed (`false`) if no rules are provided or any rule returns `false`/non-boolean/non-`Where`; merges multiple `Where` objects with `{ and: [...] }`; returns `true` if all allow.
 - `not(rule)`: inverts boolean access rules only. Throws `TypeError` if `rule` returns a `Where` object.
 
 ```ts

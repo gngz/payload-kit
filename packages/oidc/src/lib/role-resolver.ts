@@ -56,11 +56,14 @@ function resolveFallbackRoleValue<TRole>(
     return isArrayField ? [...matchedRoles] : matchedRoles[0];
   }
 
-  // When an explicit group-to-role map is active and defaultRole is configured,
-  // downgrade existing users who were removed from all mapped IdP groups so
-  // revoked privileges are not retained indefinitely.
-  if (hasConfiguredMap && defaultRole !== undefined) {
-    return isArrayField ? [defaultRole] : defaultRole;
+  // When an explicit group-to-role map is active, never preserve stale local
+  // privileges for users removed from all mapped IdP groups: downgrade to
+  // defaultRole when configured, or fail closed (undefined) otherwise.
+  if (hasConfiguredMap) {
+    if (defaultRole !== undefined) {
+      return isArrayField ? [defaultRole] : defaultRole;
+    }
+    return undefined;
   }
 
   if (isArrayField) {

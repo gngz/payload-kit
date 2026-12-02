@@ -127,7 +127,7 @@ export function hasAllRoles<TRole extends string = string>(
   options?: RoleCheckOptions,
 ): boolean {
   if (roles.length === 0) {
-    return true;
+    return false;
   }
   const userRoles = resolveUserRoles(user, options);
   const userRolesSet = new Set(userRoles);

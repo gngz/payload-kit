@@ -120,9 +120,9 @@ describe("RBAC: Field-Level Access Control", () => {
   });
 
   describe("fieldAnd combinator", () => {
-    it("returns true if no rules are provided", async () => {
+    it("fails closed (returns false) if no rules are provided", async () => {
       const hasCombinedAccess = fieldAnd();
-      expect(await hasCombinedAccess(createMockFieldArguments())).toBe(true);
+      expect(await hasCombinedAccess(createMockFieldArguments())).toBe(false);
     });
 
     it("returns false if any rule resolves to false", async () => {

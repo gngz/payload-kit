@@ -38,8 +38,10 @@ export function createAuditLogsCollection(options: AuditPluginOptions = {}): Col
     access: {
       // Direct creation from REST/GraphQL is disallowed; records are created via internal hooks
       create: () => false,
-      // Default: accessible to authenticated administrators
-      read: options.access?.read ?? (({ req: { user } }) => isDefaultAdminUser(user)),
+      // Default: accessible to authenticated administrators of the configured users collection
+      read:
+        options.access?.read ??
+        (({ req: { user } }) => isDefaultAdminUser(user, usersCollectionSlug)),
       // Logs are strictly immutable
       update: () => false,
       // Default: append-only ledger, records cannot be deleted unless explicitly permitted

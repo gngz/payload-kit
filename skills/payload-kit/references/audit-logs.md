@@ -86,7 +86,7 @@ Run `payload generate:types` after adding the plugin so the generated `audit-log
 - `DEFAULT_SENSITIVE_FIELDS` strips 18 fields recursively before saving diffs or snapshots: `password`, `hash`, `salt`, `resetPasswordToken`, `resetPasswordExpiration`, `loginAttempts`, `lockUntil`, `_verificationToken`, `sessions`, `totpSecret`, `totpSecretVerified`, `apiKey`, `token`, `secret`, `clientSecret`, `accessToken`, `refreshToken`, `idToken`.
 - `DEFAULT_INTERNAL_FIELDS` omits `updatedAt`, `createdAt`, `id`, `_id`, `__v` from diff calculations.
 - Add project-specific secrets (for example webhook signing keys or PII fields) to `globalExcludeFields` or per-collection `excludeFields`.
-- Audit records are immutable by default (`access.delete` returns `false`). Use `retention` or `POST /api/<collectionSlug>/prune` (restricted to admins by default) for cleanup.
+- Audit records are immutable by default (`access.delete` returns `false`). Use `retention` or `POST /api/<collectionSlug>/prune` (restricted to admins of `usersCollectionSlug` by default) for cleanup.
 
 ## Additional exports
 

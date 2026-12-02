@@ -66,11 +66,12 @@ export function or<TData = unknown>(...rules: readonly Access<TData>[]): Access<
 Combines multiple access rules with logical AND.
 
 Evaluation semantics:
-1. If any rule evaluates to `false` (denial), access is denied immediately (`false`).
-2. If any rules return `Where` query constraints:
+1. If no rules are provided, fails closed by returning `false`.
+2. If any rule evaluates to `false` or an unexpected non-boolean, non-object value (e.g. `undefined`, `null`), access is denied immediately (`false`).
+3. If any rules return `Where` query constraints:
    - If exactly one `Where` constraint exists, it is returned directly.
    - If multiple `Where` constraints exist, they are merged via `{ and: [...] }`.
-3. If all rules evaluate to `true` (and no `Where` constraints are returned), access is granted (`true`).
+4. If all rules evaluate to `true` (and no `Where` constraints are returned), access is granted (`true`).
 
 @param rules - One or more Payload Access rules to evaluate.
 @returns A composite Payload Access rule.
@@ -89,35 +90,39 @@ access: {
 export function and<TData = unknown>(...rules: readonly Access<TData>[]): Access<TData> {
   return async (arguments_: AccessArgs<TData>) => {
     if (rules.length === 0) {
-      return true;
+      return false;
     }
 
     const whereClauses: Where[] = [];
     for (const rule of rules) {
       const resultItem = await rule(arguments_);
 
-      // 1. Any rule denying access short-circuits immediately
-      if (resultItem === false) {
-        return false;
+      // 1. Explicit full access allows evaluation to proceed
+      if (resultItem === true) {
+        continue;
       }
 
       // 2. Collect valid Where constraints
       if (typeof resultItem === "object" && resultItem !== null) {
         whereClauses.push(resultItem);
+        continue;
       }
+
+      // 3. Fail closed on false or any unexpected falsy/non-Where return value
+      return false;
     }
 
-    // 3. If no Where constraints exist, all evaluated to true
+    // 4. If no Where constraints exist, all evaluated to true
     if (whereClauses.length === 0) {
       return true;
     }
 
-    // 4. Single constraint -> return as-is
+    // 5. Single constraint -> return as-is
     if (whereClauses.length === 1) {
       return whereClauses[0];
     }
 
-    // 5. Multiple constraints -> combine using { and: [...] }
+    // 6. Multiple constraints -> combine using { and: [...] }
     return {
       and: whereClauses,
     };

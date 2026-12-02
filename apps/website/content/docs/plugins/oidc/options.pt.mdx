@@ -8,7 +8,7 @@ description: Garantias de segurança e referência completa de OidcPluginOptions
 - PKCE (`S256`), `state` assinado e `nonce` ficam guardados em cookies `HttpOnly`, `SameSite=Lax` de curta duração.
 - As assinaturas de `id_token` são validadas contra `jwks_uri` via `jose`, verificando `iss`, `aud`, `exp`, `nbf` (60s de margem), `nonce` e `userinfo.sub === id_token.sub`.
 - Associar uma identidade OIDC a uma conta local existente exige `claims.email_verified === true` para prevenir apropriação de conta (ATO).
-- O plugin nunca atribui `"admin"` por omissão; novos utilizadores sem mapeamento são rejeitados, salvo se `defaultRole` estiver configurado.
+- O plugin nunca atribui `"admin"` por omissão; quando `roleMapping.map` está ativo sem `defaultRole`, utilizadores sem correspondência (novos e existentes) são rejeitados para evitar retenção de privilégios revogados no IdP.
 - `returnTo` é validado como caminho relativo seguro para evitar redirecionamentos abertos, e as mensagens de erro limitam-se a `KNOWN_SSO_ERROR_CODES`.
 
 ## Referência de opções (`OidcPluginOptions`)
@@ -50,10 +50,10 @@ description: Garantias de segurança e referência completa de OidcPluginOptions
 
 ### Mapeamento de perfis (`OidcRoleMappingConfig`)
 
-| Opção              | Tipo                                                                      | Predefinição | Descrição                                                                 |
-| ------------------ | ------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------- |
-| `claim`            | `string`                                                                  | `"groups"`   | Caminho da claim (suporta notação por ponto, ex.: `"realm_access.roles"`) |
-| `userField`        | `string`                                                                  | `"role"`     | Campo de valor único ou array na coleção de utilizadores                  |
-| `defaultRole`      | `string`                                                                  | `undefined`  | Perfil de recurso sem correspondência; omitir rejeita novos utilizadores  |
-| `map`              | `Record<string, string>`                                                  | `undefined`  | Mapeia grupos do IdP para perfis do Payload                               |
-| `resolveUserRoles` | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`  | Resolver personalizado que devolve campos do utilizador a fundir          |
+| Opção              | Tipo                                                                      | Predefinição | Descrição                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `claim`            | `string`                                                                  | `"groups"`   | Caminho da claim (suporta notação por ponto, ex.: `"realm_access.roles"`)                                    |
+| `userField`        | `string`                                                                  | `"role"`     | Campo de valor único ou array na coleção de utilizadores                                                     |
+| `defaultRole`      | `string`                                                                  | `undefined`  | Perfil de recurso sem correspondência; omitir rejeita utilizadores sem grupo mapeado quando `map` está ativo |
+| `map`              | `Record<string, string>`                                                  | `undefined`  | Mapeia grupos do IdP para perfis do Payload                                                                  |
+| `resolveUserRoles` | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`  | Resolver personalizado que devolve campos do utilizador a fundir                                             |

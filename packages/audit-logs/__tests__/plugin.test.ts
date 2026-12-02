@@ -56,13 +56,15 @@ describe("payload-plugin-audit-logs", () => {
       expect(customCollection.admin?.group).toEqual({ en: "Security", pt: "Segurança" });
     });
 
-    it("should allow admin read access by default", () => {
+    it("should allow admin read access by default and reject admins from other auth collections", () => {
       const collection = createAuditLogsCollection();
       const canRead = collection.access?.read as (arguments_: {
-        req: { user?: { role?: string } };
+        req: { user?: { role?: string; collection?: string } };
       }) => boolean;
 
+      expect(canRead({ req: { user: { role: "admin", collection: "users" } } })).toBe(true);
       expect(canRead({ req: { user: { role: "admin" } } })).toBe(true);
+      expect(canRead({ req: { user: { role: "admin", collection: "customers" } } })).toBe(false);
       expect(canRead({ req: { user: { role: "customer" } } })).toBe(false);
       expect(canRead({ req: {} })).toBe(false);
     });
@@ -409,14 +411,23 @@ describe("payload-plugin-audit-logs", () => {
       }
 
       const nonAdminRequest = {
-        user: { role: "customer" },
+        user: { role: "customer", collection: "users" },
       } as unknown as PayloadRequest;
 
       const response = (await pruneEndpoint.handler(nonAdminRequest)) as Response;
       expect(response.status).toBe(403);
 
+      const otherCollectionAdminRequest = {
+        user: { role: "admin", collection: "customers" },
+      } as unknown as PayloadRequest;
+
+      const otherCollectionResponse = (await pruneEndpoint.handler(
+        otherCollectionAdminRequest,
+      )) as Response;
+      expect(otherCollectionResponse.status).toBe(403);
+
       const adminRequest = {
-        user: { role: "admin" },
+        user: { role: "admin", collection: "users" },
         json: vi.fn().mockResolvedValue({ days: 30 }),
         payload: {
           delete: vi.fn().mockResolvedValue({ docs: [] }),

@@ -182,6 +182,34 @@ describe("Universal Role Resolver", () => {
       expect(result).toEqual({ role: "viewer" });
     });
 
+    it("should fail closed (return undefined) for existing users when map is configured without defaultRole and user is removed from all mapped groups", async () => {
+      const claims: OidcUserClaims = {
+        sub: "revoked-admin",
+        groups: ["unmapped-group"],
+      };
+
+      const existingUser = {
+        id: "789",
+        role: "admin",
+      };
+
+      const result = await resolveUserRoleData({
+        claims,
+        existingUser,
+        roleMapping: {
+          claim: "groups",
+          userField: "role",
+          map: {
+            "sso-admins": "admin",
+          },
+        },
+        payload: dummyPayload,
+        req: dummyRequest,
+      });
+
+      expect(result).toBeUndefined();
+    });
+
     it("should support array role fields (e.g. roles: string[])", async () => {
       const claims: OidcUserClaims = {
         sub: "user-4",

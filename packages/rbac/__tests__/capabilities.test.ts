@@ -160,11 +160,12 @@ describe("RBAC: Capabilities", () => {
       expect(hasAnyCapability(null, ["orders:create"])).toBe(false);
     });
 
-    it("evaluates hasAllCapabilities correctly", () => {
+    it("evaluates hasAllCapabilities correctly and fails closed on empty capability list", () => {
       const customer = { role: "customer" };
       expect(hasAllCapabilities(customer, ["orders:create", "orders:read-own"])).toBe(true);
       expect(hasAllCapabilities(customer, ["orders:create", "orders:read"])).toBe(false);
-      expect(hasAllCapabilities(customer, [])).toBe(true);
+      expect(hasAllCapabilities(customer, [])).toBe(false);
+      expect(hasAllCapabilities(null, [])).toBe(false);
       expect(hasAllCapabilities(null, ["orders:create"])).toBe(false);
     });
 

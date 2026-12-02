@@ -82,9 +82,17 @@ describe("RBAC: Combinators & Access Guards", () => {
   });
 
   describe("and combinator", () => {
-    it("returns true if no rules are provided", async () => {
+    it("fails closed (returns false) if no rules are provided", async () => {
       const combined = and();
-      expect(await combined(createMockArguments(null))).toBe(true);
+      expect(await combined(createMockArguments(null))).toBe(false);
+    });
+
+    it("fails closed if a rule returns undefined or null", async () => {
+      const returnsUndefined = (() => {}) as unknown as typeof isAlwaysTrueRule;
+      const returnsNull = (() => null) as unknown as typeof isAlwaysTrueRule;
+
+      expect(await and(isAlwaysTrueRule, returnsUndefined)(createMockArguments(null))).toBe(false);
+      expect(await and(isAlwaysTrueRule, returnsNull)(createMockArguments(null))).toBe(false);
     });
 
     it("returns false if any rule returns false", async () => {

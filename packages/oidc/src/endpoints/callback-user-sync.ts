@@ -214,6 +214,23 @@ export async function syncOrProvisionUser(parameters: {
       req: request,
     });
 
+    const hasActiveRoleMapping = Boolean(
+      runtimeSettings.roleMapping?.resolveUserRoles ||
+      (runtimeSettings.roleMapping?.map && Object.keys(runtimeSettings.roleMapping.map).length > 0),
+    );
+
+    if (hasActiveRoleMapping && (!roleData || Object.keys(roleData).length === 0)) {
+      request.payload.logger.warn({
+        msg: "OIDC existing user rejected because no role could be resolved from active role mapping",
+        userId: existingUser.id,
+        sub: claims.sub,
+      });
+      throw new CallbackValidationError(
+        "sso_user_not_authorized",
+        "No mapped role resolved for existing OIDC user.",
+      );
+    }
+
     const mappedUserData = mapUserClaims
       ? await mapUserClaims({
           claims,
