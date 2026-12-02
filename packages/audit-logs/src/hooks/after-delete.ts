@@ -45,7 +45,9 @@ export function createAuditAfterDeleteHook(
 
       const summary = `Deleted ${collectionSlug} (${String(id)}) by ${userEmail}`;
       const snapshot = isTrackSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
-      const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
+      const metadata = isCaptureMetadata
+        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
+        : undefined;
 
       await req.payload.create({
         collection: auditCollectionSlug as CollectionSlug,

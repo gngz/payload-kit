@@ -11,6 +11,9 @@ export default defineConfig([
     dts: true,
     sourcemap: true,
     clean: true,
+    deps: {
+      alwaysBundle: [/^@payload-kit\/internal-utils/],
+    },
   },
   {
     entry: { client: "src/client.tsx" },
@@ -19,6 +22,9 @@ export default defineConfig([
     dts: true,
     sourcemap: true,
     clean: false,
+    deps: {
+      alwaysBundle: [/^@payload-kit\/internal-utils/],
+    },
     plugins: [
       {
         name: "externalize-css-module",

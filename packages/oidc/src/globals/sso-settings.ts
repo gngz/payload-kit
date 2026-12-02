@@ -1,31 +1,7 @@
+import { isDefaultAdminUser } from "@payload-kit/internal-utils/admin-access";
 import type { Access, GlobalConfig } from "payload";
 
 import { DEFAULT_AUTH_COLLECTION_SLUG, SSO_SETTINGS_GLOBAL_SLUG } from "../constants";
-
-function isAdminUser(
-  user: unknown,
-  rolesField = "role",
-  expectedCollectionSlug = DEFAULT_AUTH_COLLECTION_SLUG,
-): boolean {
-  if (!user || typeof user !== "object") {
-    return false;
-  }
-
-  const record = user as Record<string, unknown>;
-  if (
-    expectedCollectionSlug &&
-    typeof record.collection === "string" &&
-    record.collection !== expectedCollectionSlug
-  ) {
-    return false;
-  }
-
-  const candidate = Object.hasOwn(record, rolesField)
-    ? record[rolesField]
-    : (record.role ?? record.roles);
-
-  return Array.isArray(candidate) ? candidate.includes("admin") : candidate === "admin";
-}
 
 /**
 Options for creating the optional `sso-settings` Payload Global.
@@ -70,10 +46,12 @@ export function createSsoSettingsGlobal(
     access: {
       read:
         settingsAccess?.read ??
-        (({ req: { user } }) => isAdminUser(user, rolesField, userCollectionSlug)),
+        (({ req: { user } }) =>
+          isDefaultAdminUser(user, { rolesField, expectedCollectionSlug: userCollectionSlug })),
       update:
         settingsAccess?.update ??
-        (({ req: { user } }) => isAdminUser(user, rolesField, userCollectionSlug)),
+        (({ req: { user } }) =>
+          isDefaultAdminUser(user, { rolesField, expectedCollectionSlug: userCollectionSlug })),
     },
     fields: [
       {

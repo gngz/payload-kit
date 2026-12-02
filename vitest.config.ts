@@ -6,7 +6,10 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
-    include: ["packages/**/__tests__/**/*.test.{ts,tsx}"],
+    include: [
+      "internal/**/__tests__/**/*.test.{ts,tsx}",
+      "packages/**/__tests__/**/*.test.{ts,tsx}",
+    ],
     exclude: ["**/node_modules/**", "**/dist/**"],
     typecheck: {
       enabled: true,
@@ -16,7 +19,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
-      include: ["packages/*/src/**/*.{ts,tsx}"],
+      include: ["internal/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
       exclude: ["**/__tests__/**", "**/*.d.ts"],
       thresholds: {
         statements: 85,

@@ -70,7 +70,9 @@ export function createAuditAfterChangeHook(
         isTrackSnapshot || (operation === "create" && collectionOptions.trackSnapshot !== false);
       const snapshot = shouldCaptureSnapshot ? sanitizeData(doc, snapshotExcludeFields) : undefined;
 
-      const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
+      const metadata = isCaptureMetadata
+        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
+        : undefined;
 
       await req.payload.create({
         collection: auditCollectionSlug as CollectionSlug,

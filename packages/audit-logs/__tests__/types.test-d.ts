@@ -1,8 +1,8 @@
 import type { Plugin } from "payload";
 import { describe, expectTypeOf, it } from "vitest";
 
-import { auditPlugin, calculateDiff, pruneAuditLogs } from "../src";
-import type { AuditAction, AuditDiff, PruneAuditLogsResult } from "../src";
+import { auditPlugin, calculateDiff, clientIpResolvers, pruneAuditLogs } from "../src";
+import type { AuditAction, AuditClientIpResolver, AuditDiff, PruneAuditLogsResult } from "../src";
 
 describe("@payload-kit/audit-logs types", () => {
   it("returns a Payload Plugin from auditPlugin", () => {
@@ -11,6 +11,7 @@ describe("@payload-kit/audit-logs types", () => {
         posts: true,
         users: { excludeFields: ["notes"] },
       },
+      resolveClientIp: clientIpResolvers.cloudflare,
       access: {
         prune: ({ req }) => Boolean(req.user),
       },
@@ -18,6 +19,9 @@ describe("@payload-kit/audit-logs types", () => {
     });
 
     expectTypeOf(plugin).toEqualTypeOf<Plugin>();
+    expectTypeOf(
+      clientIpResolvers.forwardedFor({ trustedHops: 2 }),
+    ).toEqualTypeOf<AuditClientIpResolver>();
   });
 
   it("exposes typed diff and prune helpers", () => {

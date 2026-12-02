@@ -118,6 +118,13 @@ export interface AuditRetentionOptions {
 }
 
 /**
+Custom resolver function for extracting the client IP address from an incoming Payload request.
+
+The returned value is automatically sanitized and validated as an IPv4/IPv6 address before being stored.
+*/
+export type AuditClientIpResolver = (req: PayloadRequest) => string | null | undefined;
+
+/**
 Options for configuring the Payload CMS Audit Plugin.
 */
 export interface AuditPluginOptions {
@@ -206,6 +213,21 @@ export interface AuditPluginOptions {
   @defaultValue `true`
   */
   captureMetadata?: boolean;
+
+  /**
+  Custom function to resolve the client IP address from the incoming request.
+
+  By default, `@payload-kit/audit-logs` inspects `x-forwarded-for` (first entry) and falls back
+  to `x-real-ip`. Provider-specific headers such as `cf-connecting-ip` are not trusted by default;
+  provide `resolveClientIp` to read them or to select a specific hop in multi-proxy topologies.
+
+  @example
+  ```typescript
+  // Behind Cloudflare
+  resolveClientIp: (req) => req.headers?.get("cf-connecting-ip") ?? undefined
+  ```
+  */
+  resolveClientIp?: AuditClientIpResolver;
 
   /**
   Custom access control overrides for the audit logs collection and `/prune` endpoint.

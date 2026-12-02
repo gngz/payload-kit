@@ -1,5 +1,4 @@
-// eslint-disable-next-line no-control-regex -- Intentionally rejects ASCII control characters in redirect paths.
-const CONTROL_CHARS_REGEX = /[\u{0000}-\u{001F}\u{007F}]/u;
+import { hasControlChars } from "@payload-kit/internal-utils/sanitize";
 
 /**
 Validates that a redirect path is a safe, strictly relative internal route to prevent Open Redirect attacks.
@@ -15,7 +14,7 @@ export function isSafeReturnToUrl(path?: unknown): path is string {
     path.startsWith("//") ||
     path.startsWith("/\\") ||
     path.includes("\\") ||
-    CONTROL_CHARS_REGEX.test(path)
+    hasControlChars(path)
   ) {
     return false;
   }

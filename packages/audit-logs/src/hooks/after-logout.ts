@@ -39,7 +39,9 @@ export function createAuditAfterLogoutHook(
       const userEmail = userRecord.email ?? userRecord.name ?? "User";
       const userId = userRecord.id ? String(userRecord.id) : undefined;
 
-      const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
+      const metadata = isCaptureMetadata
+        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
+        : undefined;
       const summary = `User ${userEmail} logged out`;
 
       await req.payload.create({

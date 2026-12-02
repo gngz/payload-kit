@@ -35,7 +35,9 @@ export function createAuditAfterLoginHook(
         userRecord.email ?? userRecord.name ?? String(userRecord.id ?? "Unknown User");
       const userId = userRecord.id ? String(userRecord.id) : undefined;
 
-      const metadata = isCaptureMetadata ? extractRequestMetadata(req) : undefined;
+      const metadata = isCaptureMetadata
+        ? extractRequestMetadata(req, { resolveClientIp: pluginOptions.resolveClientIp })
+        : undefined;
       const summary = `User ${userEmail} logged in successfully`;
 
       await req.payload.create({
