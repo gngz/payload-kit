@@ -181,6 +181,33 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@types/node':
+      specifier: ^26.6.11
+      version: 26.6.11
+    '@types/react':
+      specifier: ^19.3.3
+      version: 19.3.3
+    '@types/react-dom':
+      specifier: ^19.3.0
+      version: 19.3.0
+    jose:
+      specifier: ^6.2.19
+      version: 6.2.19
+    next:
+      specifier: ^16.4.6
+      version: 16.4.6
+    react:
+      specifier: ^19.3.1
+      version: 19.3.1
+    react-dom:
+      specifier: ^19.3.1
+      version: 19.3.1
+    typescript:
+      specifier: ^6.0.3
+      version: 6.0.3
+
 importers:
 
   .:
@@ -216,13 +243,13 @@ importers:
         specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
-        specifier: ^26.6.11
+        specifier: 'catalog:'
         version: 26.6.11
       '@types/react':
-        specifier: ^19.3.3
+        specifier: 'catalog:'
         version: 19.3.3
       '@types/react-dom':
-        specifier: ^19.3.0
+        specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.3)
       '@vitejs/plugin-react':
         specifier: ^6.3.0
@@ -243,7 +270,7 @@ importers:
         specifier: ^9.1.7
         version: 9.1.7
       jose:
-        specifier: ^6.2.19
+        specifier: 'catalog:'
         version: 6.2.19
       jsdom:
         specifier: ^31.0.1
@@ -252,7 +279,7 @@ importers:
         specifier: ^17.6.3
         version: 17.6.3
       next:
-        specifier: ^16.4.6
+        specifier: 'catalog:'
         version: 16.4.6(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       payload:
         specifier: ^3.94.2
@@ -264,16 +291,16 @@ importers:
         specifier: ^0.3.25
         version: 0.3.25
       react:
-        specifier: ^19.3.1
+        specifier: 'catalog:'
         version: 19.3.1
       react-dom:
-        specifier: ^19.3.1
+        specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
       tsdown:
         specifier: ^0.23.7
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)
       typescript:
-        specifier: ^6.0.3
+        specifier: 'catalog:'
         version: 6.0.3
       typescript-eslint:
         specifier: ^8.74.0
@@ -297,32 +324,32 @@ importers:
         specifier: ^1.85.0
         version: 1.85.0(@types/react@19.3.3)(react@19.3.1)
       next:
-        specifier: ^16.4.6
+        specifier: 'catalog:'
         version: 16.4.6(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
-        specifier: ^19.3.1
+        specifier: 'catalog:'
         version: 19.3.1
       react-dom:
-        specifier: ^19.3.1
+        specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
       '@types/node':
-        specifier: ^26.6.11
+        specifier: 'catalog:'
         version: 26.6.11
       '@types/react':
-        specifier: ^19.3.3
+        specifier: 'catalog:'
         version: 19.3.3
       '@types/react-dom':
-        specifier: ^19.3.0
+        specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.3)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
       typescript:
-        specifier: ^6.0.3
+        specifier: 'catalog:'
         version: 6.0.3
 
   internal/utils: {}
@@ -355,7 +382,7 @@ importers:
         specifier: ^3.43.0
         version: 3.94.2(@types/react@19.3.3)(monaco-editor@0.58.0)(next@16.4.6(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(payload@3.94.2(graphql@16.15.0)(supports-color@7.2.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)(typescript@6.0.3)
       jose:
-        specifier: ^6.2.18
+        specifier: 'catalog:'
         version: 6.2.19
       next:
         specifier: ^15.0.0 || ^16.0.0

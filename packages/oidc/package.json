@@ -58,7 +58,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "jose": "^6.2.18"
+    "jose": "catalog:"
   },
   "devDependencies": {
     "@payload-kit/internal-utils": "workspace:*"
