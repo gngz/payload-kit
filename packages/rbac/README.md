@@ -162,14 +162,12 @@ const canExport = appRbac.hasCapability(user, "reports:export");
 
 - `roles`: Map of role names to `{ label?, capabilities, inherits? }`.
 - `capabilities`: Optional exhaustive list of valid capabilities.
-- `defaultRole`: Default role assigned when syncing the user roles field.
-- `superAdminRole`: Role that bypasses all capability checks (default `"admin"`; set to `null` to disable).
+- `defaultRole`: Default role applied by `createRoleField` / `rbac.roleField()`.
+- `superAdminRole`: Optional role that bypasses all capability checks (opt-in; e.g. `"admin"`).
 - `anonymousRole`: Optional role for unauthenticated visitors in role/capability checkers.
-- `userCollectionSlug`: User collection slug for `syncUserRolesField` and runtime `user.collection` validation (default `"users"` for field sync).
+- `userCollectionSlug`: Optional user collection slug enforced during runtime `user.collection` validation (fails closed for other auth collections when set).
 - `rolesFieldName`: Field name storing the user role(s) (default `"role"`).
-- `syncUserRolesField`: Automatically creates or syncs the root role `select` field on the user collection with write protection by default (default `false`).
-- `roleFieldOverrides`: Optional `Partial<Omit<SelectField, "name" | "type">>` overrides merged into the role field when `syncUserRolesField` is enabled (e.g. `admin: { position: "sidebar" }`, `hasMany: true`, or custom `access`).
-- `createRoleField(options, overrides?)` / `rbac.roleField(overrides?)`: Standalone field builder returning a write-protected `SelectField` that you can place anywhere in your users collection (`fields`, `tabs`, `row`, or `sidebar`).
+- `createRoleField(options, overrides?)` / `rbac.roleField(overrides?)`: Field builder returning a write-protected `SelectField` that you can place anywhere in your users collection (`fields`, `tabs`, `row`, or `sidebar`).
 
 ### Role and capability checkers
 

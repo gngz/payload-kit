@@ -1,4 +1,4 @@
-import type { CollectionConfig, Config, SelectField } from "payload";
+import type { CollectionConfig, Config } from "payload";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { requireFieldAuth } from "../src/access/field-guards";
@@ -29,160 +29,27 @@ describe("RBAC: Plugin & Factory", () => {
       expect(config?.defaultRole).toBe("admin");
     });
 
-    it("leaves collection fields untouched when syncUserRolesField is false", async () => {
+    it("leaves incoming collections untouched and delegates role field placement to createRoleField", async () => {
       const plugin = rbacPlugin({
         roles: {
           admin: { capabilities: ["*"], label: "Administrador" },
           customer: { capabilities: [], label: "Cliente" },
         },
-        syncUserRolesField: false,
       });
 
       const dummyCollection: CollectionConfig = {
-        slug: "users",
-        fields: [
-          {
-            name: "role",
-            type: "select",
-            options: ["old_role"],
-          },
-        ],
-      };
-
-      const result = await plugin({
-        collections: [dummyCollection],
-      } as Config);
-
-      const roleField = result.collections?.[0]?.fields[0] as SelectField;
-      expect(roleField.options).toEqual(["old_role"]);
-    });
-
-    it("synchronizes user role select field options when syncUserRolesField is true", async () => {
-      const plugin = rbacPlugin({
-        roles: {
-          admin: { capabilities: ["*"], label: "Administrador" },
-          operator: { capabilities: [], label: "Operador" },
-        },
-        defaultRole: "operator",
-        syncUserRolesField: true,
-      });
-
-      const dummyCollection: CollectionConfig = {
-        slug: "users",
-        fields: [
-          {
-            name: "role",
-            type: "select",
-            options: [{ label: "Old", value: "old" }],
-          },
-        ],
-      };
-
-      const result = await plugin({
-        collections: [dummyCollection],
-      } as Config);
-
-      const roleField = result.collections?.[0]?.fields[0] as SelectField;
-      expect(roleField.options).toEqual([
-        { label: "Administrador", value: "admin" },
-        { label: "Operador", value: "operator" },
-      ]);
-      expect(roleField.defaultValue).toBe("operator");
-    });
-
-    it("handles custom userCollectionSlug, rolesFieldName, fallback labels, and non-matching collections/fields", async () => {
-      const plugin = rbacPlugin({
-        roles: {
-          superadmin: { capabilities: ["*"] },
-          reviewer: { capabilities: ["posts:read"], label: { en: "Reviewer", pt: "Revisor" } },
-        },
-        userCollectionSlug: "staff",
-        rolesFieldName: "staffRole",
-        syncUserRolesField: true,
-      });
-
-      const postsCollection: CollectionConfig = {
-        slug: "posts",
-        fields: [{ name: "title", type: "text" }],
-      };
-      const staffCollection: CollectionConfig = {
-        slug: "staff",
-        fields: [
-          { name: "email", type: "email" },
-          {
-            name: "staffRole",
-            type: "select",
-            defaultValue: "reviewer",
-            options: [],
-          },
-        ],
-      };
-
-      const result = await plugin({
-        collections: [postsCollection, staffCollection],
-      } as Config);
-
-      expect(result.collections?.[0]).toEqual(postsCollection);
-      const emailField = result.collections?.[1]?.fields[0];
-      expect(emailField).toEqual({ name: "email", type: "email" });
-
-      const roleField = result.collections?.[1]?.fields[1] as SelectField;
-      expect(roleField.options).toEqual([
-        { label: "superadmin", value: "superadmin" },
-        { label: { en: "Reviewer", pt: "Revisor" }, value: "reviewer" },
-      ]);
-      expect(roleField.defaultValue).toBe("reviewer");
-    });
-
-    it("creates the root role field with default write protection and applies roleFieldOverrides (SEC-09)", async () => {
-      const plugin = rbacPlugin({
-        roles: {
-          admin: { capabilities: ["*"] },
-          member: { capabilities: ["posts:read"] },
-        },
-        superAdminRole: "admin",
-        defaultRole: "member",
-        userCollectionSlug: "users",
-        syncUserRolesField: true,
-        roleFieldOverrides: {
-          admin: { position: "sidebar" },
-          access: { update: canCustomUpdate },
-        },
-      });
-
-      const usersCollection: CollectionConfig = {
         slug: "users",
         fields: [{ name: "email", type: "email" }],
       };
 
-      const result = await plugin({ collections: [usersCollection] } as Config);
-      const roleField = result.collections?.[0]?.fields.find(
-        (field) => "name" in field && field.name === "role",
-      ) as SelectField | undefined;
+      const incomingConfig = { collections: [dummyCollection] } as Config;
+      const result = await plugin(incomingConfig);
 
-      expect(roleField?.type).toBe("select");
-      expect(roleField?.options).toEqual([
-        { label: "admin", value: "admin" },
-        { label: "member", value: "member" },
-      ]);
-      expect(roleField?.defaultValue).toBe("member");
-      expect(roleField?.admin?.position).toBe("sidebar");
-
-      // Custom update override is preserved, while missing create guard defaults to superAdminRole
-      expect(roleField?.access?.update).toBe(canCustomUpdate);
-      expect(
-        roleField?.access?.create?.({
-          req: { user: { role: "member", collection: "users" } },
-        } as never),
-      ).toBe(false);
-      expect(
-        roleField?.access?.create?.({
-          req: { user: { role: "admin", collection: "users" } },
-        } as never),
-      ).toBe(true);
+      expect(result).toBe(incomingConfig);
+      expect(result.collections?.[0]?.fields).toEqual([{ name: "email", type: "email" }]);
     });
 
-    it("builds a write-protected role field via createRoleField and rbac.roleField()", () => {
+    it("builds a write-protected role field via createRoleField and rbac.roleField() with override preservation", () => {
       const rbac = createRbac({
         roles: {
           admin: { capabilities: ["*"], label: "Admin" },
@@ -193,7 +60,10 @@ describe("RBAC: Plugin & Factory", () => {
         userCollectionSlug: "users",
       });
 
-      const field = rbac.roleField({ admin: { position: "sidebar" } });
+      const field = rbac.roleField({
+        admin: { position: "sidebar" },
+        access: { update: canCustomUpdate },
+      });
       expect(field.name).toBe("role");
       expect(field.type).toBe("select");
       expect(field.defaultValue).toBe("editor");
@@ -202,13 +72,28 @@ describe("RBAC: Plugin & Factory", () => {
         { label: "Admin", value: "admin" },
         { label: "Editor", value: "editor" },
       ]);
+      // Custom update override is preserved, while omitted create guard defaults to superAdminRole
+      expect(field.access?.update).toBe(canCustomUpdate);
       expect(
-        field.access?.update?.({
+        field.access?.create?.({
           req: { user: { role: "editor", collection: "users" } },
         } as never),
       ).toBe(false);
       expect(
-        field.access?.update?.({
+        field.access?.create?.({
+          req: { user: { role: "admin", collection: "users" } },
+        } as never),
+      ).toBe(true);
+
+      // Default create + update write protection when no access override is provided
+      const defaultProtectedField = rbac.roleField();
+      expect(
+        defaultProtectedField.access?.update?.({
+          req: { user: { role: "editor", collection: "users" } },
+        } as never),
+      ).toBe(false);
+      expect(
+        defaultProtectedField.access?.update?.({
           req: { user: { role: "admin", collection: "users" } },
         } as never),
       ).toBe(true);

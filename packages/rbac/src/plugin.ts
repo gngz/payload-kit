@@ -1,4 +1,4 @@
-import type { Config, Field, FieldAccess, Plugin, SelectField, TypeWithID } from "payload";
+import type { Config, FieldAccess, Plugin, SelectField, TypeWithID } from "payload";
 
 import { and, not, or } from "./access/combinators";
 import { fieldAnd, fieldNot, fieldOr } from "./access/field-combinators";
@@ -22,30 +22,8 @@ import type {
   UserLike,
 } from "./types";
 
-/**
-Creates and initializes the Payload CMS RBAC (Role-Based Access Control) plugin.
+const passthroughPlugin: Plugin = (incomingConfig: Config): Config => incomingConfig;
 
-@param options - Configuration options defining roles, capabilities, and defaults.
-@returns A Payload plugin function.
-
-@example
-```typescript
-// In payload.config.ts:
-export default buildConfig({
-  plugins: [
-    rbacPlugin({
-      roles: {
-        admin: { capabilities: ['*'], label: 'Administrador' },
-        operator: { capabilities: ['orders:read', 'orders:update'], label: 'Operador' },
-        customer: { capabilities: ['orders:create'], label: 'Cliente' },
-      },
-      defaultRole: 'customer',
-      superAdminRole: 'admin',
-    }),
-  ],
-});
-```
-*/
 /**
 Builds a write-protected Payload `select` field for user roles, ready to be placed
 anywhere in your users collection (`fields`, `tabs`, `row`, or `sidebar`).
@@ -89,59 +67,37 @@ export function createRoleField<TRole extends string = string, TCapability exten
   } as SelectField;
 }
 
+/**
+Creates and initializes the Payload CMS RBAC (Role-Based Access Control) plugin.
+
+@param options - Configuration options defining roles, capabilities, and defaults.
+@returns A Payload plugin function.
+
+@example
+```typescript
+// In payload.config.ts:
+export default buildConfig({
+  plugins: [
+    rbacPlugin({
+      roles: {
+        admin: { capabilities: ['*'], label: 'Administrador' },
+        operator: { capabilities: ['orders:read', 'orders:update'], label: 'Operador' },
+        customer: { capabilities: ['orders:create'], label: 'Cliente' },
+      },
+      defaultRole: 'customer',
+      superAdminRole: 'admin',
+    }),
+  ],
+});
+```
+*/
 export function rbacPlugin<TRole extends string = string, TCapability extends string = string>(
   options: RbacPluginOptions<TRole, TCapability>,
 ): Plugin {
   // Register the configuration in the global runtime registry
   registerRbacConfig(options);
 
-  return (incomingConfig: Config): Config => {
-    const config: Config = { ...incomingConfig };
-
-    if (!options.syncUserRolesField || !Array.isArray(config.collections)) {
-      return config;
-    }
-
-    const userCollectionSlug = options.userCollectionSlug ?? "users";
-    const rolesFieldName = options.rolesFieldName ?? "role";
-    const overrides = options.roleFieldOverrides;
-
-    config.collections = config.collections.map((collection) => {
-      if (collection.slug !== userCollectionSlug) {
-        return collection;
-      }
-
-      const existingIndex = collection.fields.findIndex(
-        (field) => "name" in field && field.name === rolesFieldName && field.type === "select",
-      );
-      const existingField =
-        existingIndex === -1 ? undefined : (collection.fields[existingIndex] as SelectField);
-
-      const mergedOverrides: Partial<Omit<SelectField, "name" | "type">> = {
-        ...existingField,
-        ...overrides,
-        defaultValue: overrides?.defaultValue ?? options.defaultRole ?? existingField?.defaultValue,
-        access: {
-          ...existingField?.access,
-          ...overrides?.access,
-        },
-      };
-
-      const roleField = createRoleField(options, mergedOverrides);
-
-      const updatedFields: Field[] =
-        existingIndex === -1
-          ? [...collection.fields, roleField]
-          : collection.fields.map((field, index) => (index === existingIndex ? roleField : field));
-
-      return {
-        ...collection,
-        fields: updatedFields,
-      };
-    });
-
-    return config;
-  };
+  return passthroughPlugin;
 }
 
 /**

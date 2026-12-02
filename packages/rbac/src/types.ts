@@ -1,12 +1,4 @@
-import type {
-  Access,
-  AccessArgs,
-  FieldAccess,
-  FieldAccessArgs,
-  SelectField,
-  TypeWithID,
-  Where,
-} from "payload";
+import type { Access, AccessArgs, FieldAccess, FieldAccessArgs, TypeWithID, Where } from "payload";
 
 /**
 Wildcard capability tokens.
@@ -197,8 +189,9 @@ export interface RbacPluginOptions<
   readonly anonymousRole?: NoInfer<TRole> | null;
 
   /**
-  Slug of the user collection to integrate with.
-  @default 'users'
+  Slug of the user collection enforced during runtime `user.collection` validation.
+  When set, role, capability, and auth guards fail closed for users from other auth collections.
+  @default undefined
   */
   readonly userCollectionSlug?: string;
 
@@ -207,20 +200,6 @@ export interface RbacPluginOptions<
   @default 'role'
   */
   readonly rolesFieldName?: string;
-
-  /**
-  Whether to automatically create or synchronize the user collection's root role `select`
-  field with the roles configured in this plugin (applying write protection by default).
-  @default false
-  */
-  readonly syncUserRolesField?: boolean;
-
-  /**
-  Optional overrides merged into the synchronized/created role `select` field when
-  `syncUserRolesField` is enabled (e.g. `admin: { position: 'sidebar' }`, `hasMany: true`,
-  `label`, or custom `access`).
-  */
-  readonly roleFieldOverrides?: Partial<Omit<SelectField, "name" | "type">>;
 }
 
 /**

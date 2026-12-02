@@ -60,4 +60,4 @@ Before finishing a plugin integration:
 
 1. Verify every imported symbol and option name against the matching file in `references/`.
 2. Run (or instruct the user to run) `payload generate:importmap` when `@payload-kit/oidc` Admin UI is enabled.
-3. Run (or instruct the user to run) `payload generate:types` when adding collections or globals (`@payload-kit/audit-logs`, `@payload-kit/oidc` with `enableAdminSettingsGlobal: true`, or `@payload-kit/rbac` with `syncUserRolesField: true`).
+3. Run (or instruct the user to run) `payload generate:types` when adding collections or globals (`@payload-kit/audit-logs`, `@payload-kit/oidc` with `enableAdminSettingsGlobal: true`, or adding `rbac.roleField()` / `createRoleField()` to your users collection).
