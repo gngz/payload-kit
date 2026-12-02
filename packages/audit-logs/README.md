@@ -49,9 +49,30 @@ export default buildConfig({
 | `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all globals                       | Globals to monitor.                                                                                                        |
 | `trackAuth`           | `boolean`                                                       | `true`                            | Records `login` and `logout` events on `usersCollectionSlug`.                                                              |
 | `captureMetadata`     | `boolean`                                                       | `true`                            | Captures client IP and `User-Agent` headers from the request.                                                              |
+| `resolveClientIp`     | `(req: PayloadRequest) => string \| null \| undefined`          | `x-forwarded-for` / `x-real-ip`   | Custom client IP resolver (e.g. Cloudflare `cf-connecting-ip` or right-most trusted proxy hop). Output is validated as IP. |
 | `globalExcludeFields` | `string[]`                                                      | built-in sensitive list           | Additional field names redacted across all monitored collections and globals.                                              |
 | `access`              | `{ read?, delete?, prune? }`                                    | admin-only read, immutable writes | Overrides access control for reading logs, deleting logs, and calling `/prune`.                                            |
 | `retention`           | `AuditRetentionOptions`                                         | `undefined`                       | Log retention limits and optional Payload Jobs Queue task.                                                                 |
+
+## Reverse proxies and client IP resolution
+
+By default, `@payload-kit/audit-logs` resolves client IPs from `x-forwarded-for` (first entry) and falls back to `x-real-ip`. Provider-specific headers such as `cf-connecting-ip` are not read by default to avoid header spoofing outside that provider.
+
+Use `clientIpResolvers` presets or pass a custom `resolveClientIp(req)` callback:
+
+```ts
+import { auditPlugin, clientIpResolvers } from "@payload-kit/audit-logs";
+
+// Behind Cloudflare (`cf-connecting-ip`)
+auditPlugin({ resolveClientIp: clientIpResolvers.cloudflare });
+
+// Behind AWS ALB / Nginx / Caddy (1 trusted proxy appending to `x-forwarded-for`)
+auditPlugin({ resolveClientIp: clientIpResolvers.forwardedFor({ trustedHops: 1 }) });
+
+// Behind Vercel (`x-vercel-forwarded-for`), Fly.io (`fly-client-ip`), Fastly (`fastly-client-ip`), or a custom header
+auditPlugin({ resolveClientIp: clientIpResolvers.vercel });
+auditPlugin({ resolveClientIp: clientIpResolvers.header("true-client-ip") });
+```
 
 ## Retention and pruning
 

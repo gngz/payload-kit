@@ -38,19 +38,20 @@ export default buildConfig({
 
 ## Options summary
 
-| Option                | Type                                                            | Default                 | Description                                       |
-| --------------------- | --------------------------------------------------------------- | ----------------------- | ------------------------------------------------- |
-| `enabled`             | `boolean`                                                       | `true`                  | Toggle plugin execution                           |
-| `collectionSlug`      | `string`                                                        | `"audit-logs"`          | Slug for the generated collection                 |
-| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`             | Sidebar group in the Payload Admin panel          |
-| `usersCollectionSlug` | `string`                                                        | `"users"`               | Auth collection slug linked to the `user` field   |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                     | Monitored collections                             |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                     | Monitored globals                                 |
-| `trackAuth`           | `boolean`                                                       | `true`                  | Log logins and logouts                            |
-| `globalExcludeFields` | `string[]`                                                      | built-in sensitive list | Extra field names redacted across all collections |
-| `captureMetadata`     | `boolean`                                                       | `true`                  | Capture client IP and User-Agent                  |
-| `access`              | `{ read?, delete?, prune? }`                                    | admin-only / immutable  | Access overrides for collection and `/prune`      |
-| `retention`           | `AuditRetentionOptions`                                         | `undefined`             | Retention limits and Payload Jobs Queue pruning   |
+| Option                | Type                                                            | Default                         | Description                                                              |
+| --------------------- | --------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| `enabled`             | `boolean`                                                       | `true`                          | Toggle plugin execution                                                  |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`                  | Slug for the generated collection                                        |
+| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`                     | Sidebar group in the Payload Admin panel                                 |
+| `usersCollectionSlug` | `string`                                                        | `"users"`                       | Auth collection slug linked to the `user` field                          |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                             | Monitored collections                                                    |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | all                             | Monitored globals                                                        |
+| `trackAuth`           | `boolean`                                                       | `true`                          | Log logins and logouts                                                   |
+| `globalExcludeFields` | `string[]`                                                      | built-in sensitive list         | Extra field names redacted across all collections                        |
+| `captureMetadata`     | `boolean`                                                       | `true`                          | Capture client IP and User-Agent                                         |
+| `resolveClientIp`     | `(req: PayloadRequest) => string \| null \| undefined`          | `x-forwarded-for` / `x-real-ip` | Custom client IP resolver (e.g., `cf-connecting-ip` or multi-proxy hops) |
+| `access`              | `{ read?, delete?, prune? }`                                    | admin-only / immutable          | Access overrides for collection and `/prune`                             |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`                     | Retention limits and Payload Jobs Queue pruning                          |
 
 ### Per-collection and per-global options (`AuditCollectionOptions`)
 
@@ -60,3 +61,24 @@ export default buildConfig({
 | `trackSnapshot` | `boolean`  | `false`     | Store a sanitized document snapshot on each logged event   |
 | `excludeFields` | `string[]` | `undefined` | Additional field names redacted for this collection/global |
 | `includeFields` | `string[]` | `undefined` | Allowlist: only listed fields are included in diffs        |
+
+## Reverse proxies and custom client IP
+
+By default, `@payload-kit/audit-logs` resolves client IPs from `x-forwarded-for` (first address) and falls back to `x-real-ip`. Provider-specific headers such as `cf-connecting-ip` are not trusted by default.
+
+Use the built-in `clientIpResolvers` presets (`cloudflare`, `vercel`, `fly`, `fastly`, `forwardedFor`, `header`) or pass a custom `resolveClientIp` function:
+
+```ts title="payload.config.ts"
+import { auditPlugin, clientIpResolvers } from "@payload-kit/audit-logs";
+
+// Cloudflare (`cf-connecting-ip`)
+auditPlugin({ resolveClientIp: clientIpResolvers.cloudflare });
+
+// AWS ALB / Nginx / Caddy (count trusted hops from right to left in `x-forwarded-for`)
+auditPlugin({ resolveClientIp: clientIpResolvers.forwardedFor({ trustedHops: 1 }) });
+
+// Custom header or custom callback
+auditPlugin({ resolveClientIp: clientIpResolvers.header("true-client-ip") });
+```
+
+Returned IP values are automatically sanitized and validated as IPv4/IPv6 addresses, and `User-Agent` headers are stripped of ASCII control characters and capped at 512 characters.

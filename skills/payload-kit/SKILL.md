@@ -38,8 +38,9 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 
 ### `@payload-kit/audit-logs`
 
-- 18 sensitive fields (`password`, `hash`, `salt`, `totpSecret`, `apiKey`, `token`, `secret`, `clientSecret`, `accessToken`, `refreshToken`, `idToken`, and Payload auth internals) are stripped automatically via `DEFAULT_SENSITIVE_FIELDS`. Add custom sensitive fields to `globalExcludeFields` or per-collection `excludeFields`.
+- Sensitive fields (`password`, `hash`, `salt`, `totpSecret`, `apiKey`, `apiKeyIndex`, `token`, `secret`, `clientSecret`, `accessToken`, `refreshToken`, `idToken`, snake_case variants, and Payload auth internals) are stripped automatically and case-insensitively via `DEFAULT_SENSITIVE_FIELDS`. Add custom sensitive fields to `globalExcludeFields` or per-collection `excludeFields`.
 - Audit log deletion defaults to `() => false` (immutable). Prune old records through `retention` (Payload Jobs Queue task `pruneAuditLogs`) or `POST /api/<collectionSlug>/prune`.
+- Client IP extraction defaults to `x-forwarded-for` / `x-real-ip` and does not trust `cf-connecting-ip` by default. Behind Cloudflare, Vercel, Fly, Fastly, or AWS ALB/Nginx, pass `resolveClientIp` using `clientIpResolvers` (e.g., `clientIpResolvers.cloudflare` or `clientIpResolvers.forwardedFor({ trustedHops: 1 })`).
 - If `collections` or `globals` is omitted, all collections or globals in the Payload config are audited automatically.
 
 ### `@payload-kit/password-policy`

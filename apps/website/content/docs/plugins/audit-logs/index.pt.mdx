@@ -38,19 +38,20 @@ export default buildConfig({
 
 ## Resumo de opções
 
-| Opção                 | Tipo                                                            | Predefinição            | Descrição                                             |
-| --------------------- | --------------------------------------------------------------- | ----------------------- | ----------------------------------------------------- |
-| `enabled`             | `boolean`                                                       | `true`                  | Ativa ou desativa o plugin                            |
-| `collectionSlug`      | `string`                                                        | `"audit-logs"`          | Slug da coleção gerada                                |
-| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`             | Grupo da barra lateral no painel Admin do Payload     |
-| `usersCollectionSlug` | `string`                                                        | `"users"`               | Slug da coleção de autenticação ligada a `user`       |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Coleções monitorizadas                                |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                   | Globais monitorizadas                                 |
-| `trackAuth`           | `boolean`                                                       | `true`                  | Regista inícios e fins de sessão                      |
-| `globalExcludeFields` | `string[]`                                                      | lista sensível base     | Campos extra ocultados em todas as coleções e globais |
-| `captureMetadata`     | `boolean`                                                       | `true`                  | Captura IP do cliente e User-Agent                    |
-| `access`              | `{ read?, delete?, prune? }`                                    | apenas admin / imutável | Controlo de acesso da coleção e de `/prune`           |
-| `retention`           | `AuditRetentionOptions`                                         | `undefined`             | Limites de retenção e limpeza via Jobs Queue          |
+| Opção                 | Tipo                                                            | Predefinição                    | Descrição                                                                              |
+| --------------------- | --------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                                                       | `true`                          | Ativa ou desativa o plugin                                                             |
+| `collectionSlug`      | `string`                                                        | `"audit-logs"`                  | Slug da coleção gerada                                                                 |
+| `adminGroup`          | `false \| string \| Record<string, string>`                     | `undefined`                     | Grupo da barra lateral no painel Admin do Payload                                      |
+| `usersCollectionSlug` | `string`                                                        | `"users"`                       | Slug da coleção de autenticação ligada a `user`                                        |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                           | Coleções monitorizadas                                                                 |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>` | todas                           | Globais monitorizadas                                                                  |
+| `trackAuth`           | `boolean`                                                       | `true`                          | Regista inícios e fins de sessão                                                       |
+| `globalExcludeFields` | `string[]`                                                      | lista sensível base             | Campos extra ocultados em todas as coleções e globais                                  |
+| `captureMetadata`     | `boolean`                                                       | `true`                          | Captura IP do cliente e User-Agent                                                     |
+| `resolveClientIp`     | `(req: PayloadRequest) => string \| null \| undefined`          | `x-forwarded-for` / `x-real-ip` | Função personalizada para resolver o IP (ex.: `cf-connecting-ip` ou múltiplos proxies) |
+| `access`              | `{ read?, delete?, prune? }`                                    | apenas admin / imutável         | Controlo de acesso da coleção e de `/prune`                                            |
+| `retention`           | `AuditRetentionOptions`                                         | `undefined`                     | Limites de retenção e limpeza via Jobs Queue                                           |
 
 ### Opções por coleção ou global (`AuditCollectionOptions`)
 
@@ -60,3 +61,24 @@ export default buildConfig({
 | `trackSnapshot` | `boolean`  | `false`      | Guarda um snapshot higienizado do documento no evento    |
 | `excludeFields` | `string[]` | `undefined`  | Campos adicionais ocultados nesta coleção ou global      |
 | `includeFields` | `string[]` | `undefined`  | Lista de permissão: apenas estes campos entram nos diffs |
+
+## Proxies reversos e IP do cliente
+
+Por omissão, o `@payload-kit/audit-logs` resolve o IP do cliente a partir de `x-forwarded-for` (primeiro endereço) com fallback para `x-real-ip`. Cabeçalhos específicos de fornecedor como `cf-connecting-ip` não são confiados por omissão.
+
+Usa os _presets_ incluídos em `clientIpResolvers` (`cloudflare`, `vercel`, `fly`, `fastly`, `forwardedFor`, `header`) ou passa uma função `resolveClientIp` personalizada:
+
+```ts title="payload.config.ts"
+import { auditPlugin, clientIpResolvers } from "@payload-kit/audit-logs";
+
+// Cloudflare (`cf-connecting-ip`)
+auditPlugin({ resolveClientIp: clientIpResolvers.cloudflare });
+
+// AWS ALB / Nginx / Caddy (conta proxies confiáveis da direita para a esquerda em `x-forwarded-for`)
+auditPlugin({ resolveClientIp: clientIpResolvers.forwardedFor({ trustedHops: 1 }) });
+
+// Cabeçalho personalizado ou callback próprio
+auditPlugin({ resolveClientIp: clientIpResolvers.header("true-client-ip") });
+```
+
+O endereço devolvido é automaticamente sanitizado e validado como IPv4/IPv6, e o cabeçalho `User-Agent` é limpo de caracteres de controlo ASCII e limitado a 512 caracteres.

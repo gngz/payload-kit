@@ -42,19 +42,20 @@ Run `payload generate:types` after adding the plugin so the generated `audit-log
 
 ## Plugin options (`AuditPluginOptions`)
 
-| Option                | Type                                                                                   | Default                                 | Notes                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- |
-| `enabled`             | `boolean`                                                                              | `true`                                  | Set to `false` to disable the plugin                                  |
-| `collectionSlug`      | `string`                                                                               | `"audit-logs"`                          | Slug for the generated audit collection                               |
-| `adminGroup`          | `false \| string \| { en: string; pt: string; [key: string]: string }`                 | `undefined`                             | Admin sidebar group                                                   |
-| `usersCollectionSlug` | `string`                                                                               | `"users"`                               | Auth collection linked to actors and login events                     |
-| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>`                        | all collections                         | Collections to audit; omitting audits every collection in the config  |
-| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>`                        | all globals                             | Globals to audit; omitting audits every global in the config          |
-| `trackAuth`           | `boolean`                                                                              | `true`                                  | Logs authentication events on `usersCollectionSlug`                   |
-| `globalExcludeFields` | `string[]`                                                                             | `undefined`                             | Extra field names stripped across all audited collections and globals |
-| `captureMetadata`     | `boolean`                                                                              | `true`                                  | Captures client IP address and User-Agent from requests               |
-| `access`              | `{ read?: Access; delete?: Access; prune?: ({ req }) => boolean \| Promise<boolean> }` | admin read/prune, `delete: () => false` | Access overrides for the audit collection and `/prune` endpoint       |
-| `retention`           | `AuditRetentionOptions`                                                                | `undefined`                             | Age and record-count pruning plus Jobs Queue task                     |
+| Option                | Type                                                                                   | Default                                 | Notes                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `enabled`             | `boolean`                                                                              | `true`                                  | Set to `false` to disable the plugin                                                            |
+| `collectionSlug`      | `string`                                                                               | `"audit-logs"`                          | Slug for the generated audit collection                                                         |
+| `adminGroup`          | `false \| string \| { en: string; pt: string; [key: string]: string }`                 | `undefined`                             | Admin sidebar group                                                                             |
+| `usersCollectionSlug` | `string`                                                                               | `"users"`                               | Auth collection linked to actors and login events                                               |
+| `collections`         | `string[] \| Record<string, AuditCollectionOptions \| boolean>`                        | all collections                         | Collections to audit; omitting audits every collection in the config                            |
+| `globals`             | `string[] \| Record<string, AuditCollectionOptions \| boolean>`                        | all globals                             | Globals to audit; omitting audits every global in the config                                    |
+| `trackAuth`           | `boolean`                                                                              | `true`                                  | Logs authentication events on `usersCollectionSlug`                                             |
+| `globalExcludeFields` | `string[]`                                                                             | `undefined`                             | Extra field names stripped across all audited collections and globals                           |
+| `captureMetadata`     | `boolean`                                                                              | `true`                                  | Captures client IP address and User-Agent from requests                                         |
+| `resolveClientIp`     | `(req: PayloadRequest) => string \| null \| undefined`                                 | `x-forwarded-for` / `x-real-ip`         | Custom client IP resolver (e.g. Cloudflare `cf-connecting-ip`); validated via `node:net` `isIP` |
+| `access`              | `{ read?: Access; delete?: Access; prune?: ({ req }) => boolean \| Promise<boolean> }` | admin read/prune, `delete: () => false` | Access overrides for the audit collection and `/prune` endpoint                                 |
+| `retention`           | `AuditRetentionOptions`                                                                | `undefined`                             | Age and record-count pruning plus Jobs Queue task                                               |
 
 ### Per-collection / per-global options (`AuditCollectionOptions`)
 
@@ -91,5 +92,6 @@ Run `payload generate:types` after adding the plugin so the generated `audit-log
 ## Additional exports
 
 - `createAuditLogsCollection`, `createAuditGlobalAfterChangeHook`, `createPruneAuditLogsTask`
+- `clientIpResolvers` (`cloudflare`, `vercel`, `fly`, `fastly`, `forwardedFor({ trustedHops })`, `header(nameOrNames)`)
 - `calculateDiff`, `extractRequestMetadata`, `pruneAuditLogs`, `sanitizeData`
 - `DEFAULT_SENSITIVE_FIELDS`, `DEFAULT_INTERNAL_FIELDS`
