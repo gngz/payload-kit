@@ -1,4 +1,6 @@
-import { getRbacConfig } from "../registry";
+import { getOwnStringArray, isRecord } from "@payload-kit/internal-utils/guards";
+
+import { resolveEffectiveCapabilityOptions } from "../options";
 import { isUserFromAllowedCollection, resolveUserRoles } from "../roles/checker";
 import type { CapabilityCheckOptions, RolesConfig, UserLike } from "../types";
 
@@ -79,29 +81,27 @@ export function resolveUserCapabilities<
   options?: CapabilityCheckOptions<TRole, TCapability>,
 ): Set<string> {
   const result = new Set<string>();
+  const effective = resolveEffectiveCapabilityOptions(options);
+  const rolesConfig = effective.roles;
 
-  const globalConfig = getRbacConfig<TRole, TCapability>();
-  const rolesConfig = options?.roles ?? globalConfig?.roles;
-
-  if (!user || typeof user !== "object") {
-    const anonymousRole =
-      options?.anonymousRole === undefined ? globalConfig?.anonymousRole : options.anonymousRole;
-
-    return anonymousRole && rolesConfig && Object.hasOwn(rolesConfig, anonymousRole)
-      ? resolveRoleCapabilities(anonymousRole, rolesConfig)
+  if (!isRecord(user)) {
+    return rolesConfig &&
+      effective.anonymousRole &&
+      Object.hasOwn(rolesConfig, effective.anonymousRole)
+      ? resolveRoleCapabilities(effective.anonymousRole as TRole, rolesConfig)
       : result;
   }
 
-  if (!isUserFromAllowedCollection(user, options?.userCollectionSlug)) {
+  if (!isUserFromAllowedCollection(user, effective.userCollectionSlug)) {
     return result;
   }
 
   // Resolve capabilities from assigned roles
   if (rolesConfig) {
     const userRoles = resolveUserRoles(user, {
-      rolesFieldName: options?.rolesFieldName,
-      anonymousRole: options?.anonymousRole,
-      userCollectionSlug: options?.userCollectionSlug,
+      rolesFieldName: effective.rolesFieldName,
+      anonymousRole: effective.anonymousRole,
+      userCollectionSlug: effective.userCollectionSlug,
     });
     for (const role of userRoles) {
       const roleCapabilities = resolveRoleCapabilities(role as TRole, rolesConfig);
@@ -112,12 +112,11 @@ export function resolveUserCapabilities<
   }
 
   // Include direct user capabilities only when explicitly opted in
-  const allowDirectCapabilities =
-    options?.allowDirectUserCapabilities ?? globalConfig?.allowDirectUserCapabilities ?? false;
-  if (allowDirectCapabilities && Array.isArray(user.capabilities)) {
-    for (const cap of user.capabilities) {
-      if (typeof cap === "string" && cap.trim().length > 0) {
-        result.add(cap.trim());
+  if (effective.allowDirectUserCapabilities) {
+    const directCapabilities = getOwnStringArray(user, "capabilities");
+    if (directCapabilities) {
+      for (const cap of directCapabilities) {
+        result.add(cap);
       }
     }
   }

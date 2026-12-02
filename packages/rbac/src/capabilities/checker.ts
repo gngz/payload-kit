@@ -1,4 +1,4 @@
-import { getRbacConfig } from "../registry";
+import { resolveEffectiveCapabilityOptions } from "../options";
 import { hasRole } from "../roles/checker";
 import type { CapabilityCheckOptions, UserLike } from "../types";
 import { doesMatchCapability } from "./matcher";
@@ -25,11 +25,7 @@ export function hasCapability<TRole extends string = string, TCapability extends
   capability: TCapability,
   options?: CapabilityCheckOptions<TRole, TCapability>,
 ): boolean {
-  const globalConfig = getRbacConfig<TRole, TCapability>();
-  const superAdminRole =
-    options?.superAdminRole === undefined
-      ? (globalConfig?.superAdminRole ?? null)
-      : options.superAdminRole;
+  const { superAdminRole } = resolveEffectiveCapabilityOptions(options);
 
   // Super-admin bypass grants all capabilities unconditionally to authenticated admins
   if (user && superAdminRole && hasRole(user, superAdminRole, options)) {

@@ -5,7 +5,7 @@ import {
   isRecord,
 } from "@payload-kit/internal-utils/guards";
 
-import { getRbacConfig } from "../registry";
+import { resolveEffectiveRoleOptions, resolveEffectiveUserCollectionSlug } from "../options";
 import type { RoleCheckOptions, UserLike } from "../types";
 
 /**
@@ -21,9 +21,7 @@ export function isUserFromAllowedCollection(
     return false;
   }
 
-  const expectedCollection =
-    userCollectionSlug === undefined ? getRbacConfig()?.userCollectionSlug : userCollectionSlug;
-
+  const expectedCollection = resolveEffectiveUserCollectionSlug(userCollectionSlug);
   return !expectedCollection || getOwnString(user, "collection") === expectedCollection;
 }
 
@@ -46,23 +44,18 @@ export function resolveUserRoles(
   optionsOrFieldName?: RoleCheckOptions | string,
 ): readonly string[] {
   const options = typeof optionsOrFieldName === "object" ? optionsOrFieldName : undefined;
-  if (!isRecord(user)) {
-    const anonymousRole =
-      options?.anonymousRole === undefined ? getRbacConfig()?.anonymousRole : options.anonymousRole;
+  const effective = resolveEffectiveRoleOptions(options);
 
-    return anonymousRole ? [anonymousRole] : [];
+  if (!isRecord(user)) {
+    return effective.anonymousRole ? [effective.anonymousRole] : [];
   }
 
-  if (!isUserFromAllowedCollection(user, options?.userCollectionSlug)) {
+  if (!isUserFromAllowedCollection(user, effective.userCollectionSlug)) {
     return [];
   }
 
   const explicitFieldName =
-    typeof optionsOrFieldName === "string"
-      ? optionsOrFieldName
-      : options?.rolesFieldName === undefined
-        ? getRbacConfig()?.rolesFieldName
-        : options.rolesFieldName;
+    typeof optionsOrFieldName === "string" ? optionsOrFieldName : effective.rolesFieldName;
   const fieldName = explicitFieldName ?? "role";
 
   // Always inspect the configured fieldName first to prevent shadowing by unrelated properties
@@ -78,7 +71,7 @@ export function resolveUserRoles(
 
   // When a custom rolesFieldName was explicitly configured, never fall back to unrelated
   // `user.roles` / `user.role` fields (prevents privilege escalation when roles are cleared).
-  if (typeof explicitFieldName === "string") {
+  if (explicitFieldName !== null) {
     return [];
   }
 
