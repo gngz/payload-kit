@@ -7,7 +7,20 @@ the Testcontainers global setup (or a developer override).
 */
 export const TEST_POSTGRES_URI_ENV = "PAYLOAD_KIT_TEST_PG_URI";
 
-const DATABASE_NAME_PATTERN = /^pk_test_[0-9a-f]{12}$/;
+const DATABASE_NAME_PREFIX = "pk_test_";
+const HEX_CHARS = new Set("0123456789abcdef");
+
+function isTestDatabaseName(name: string): boolean {
+  if (!name.startsWith(DATABASE_NAME_PREFIX) || name.length !== DATABASE_NAME_PREFIX.length + 12) {
+    return false;
+  }
+  for (let index = DATABASE_NAME_PREFIX.length; index < name.length; index += 1) {
+    if (!HEX_CHARS.has(name.charAt(index))) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /**
 Connection details for an isolated per-test PostgreSQL database.
@@ -83,7 +96,7 @@ Drops an isolated PostgreSQL database created by {@link createIsolatedDatabase}.
 @param baseUri Optional override for the base PostgreSQL URI.
 */
 export async function dropIsolatedDatabase(databaseName: string, baseUri?: string): Promise<void> {
-  if (!DATABASE_NAME_PATTERN.test(databaseName)) {
+  if (!isTestDatabaseName(databaseName)) {
     throw new Error(`Refusing to drop non-test database: "${databaseName}"`);
   }
 

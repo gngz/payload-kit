@@ -1,9 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { buildConfig, type Config, getPayload, type Payload } from "payload";
 
 import { createIsolatedDatabase, dropIsolatedDatabase } from "./postgres.js";
-
-const DEFAULT_TEST_SECRET = "payload-kit-integration-test-secret-32b";
 
 /**
 Options for creating an isolated Payload CMS instance backed by PostgreSQL.
@@ -74,7 +73,12 @@ Vitest worker never collide on Payload's internal singleton cache.
 export async function createTestPayload(
   options: CreateTestPayloadOptions = {},
 ): Promise<TestPayloadContext> {
-  const { postgresUri, push = true, secret = DEFAULT_TEST_SECRET, ...configOverrides } = options;
+  const {
+    postgresUri,
+    push = true,
+    secret = randomBytes(24).toString("hex"),
+    ...configOverrides
+  } = options;
 
   // `@payloadcms/drizzle` memoizes the last pushed schema at module scope and skips
   // pushing when a second test database uses an identical schema unless forced.
