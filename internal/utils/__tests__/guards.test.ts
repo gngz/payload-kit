@@ -5,11 +5,8 @@ import {
   getOwnProperty,
   getOwnString,
   getOwnStringArray,
-  isBoolean,
-  isFiniteNumber,
   isIdValue,
   isNonEmptyString,
-  isPositiveInteger,
   isRecord,
 } from "../src/guards";
 
@@ -34,30 +31,13 @@ describe("shared type guards", () => {
     expect(isNonEmptyString(null)).toBe(false);
   });
 
-  it("isBoolean, isFiniteNumber, isPositiveInteger, and isIdValue validate strictly", () => {
-    expect(isBoolean(true)).toBe(true);
-    expect(isBoolean(false)).toBe(true);
-    expect(isBoolean("true")).toBe(false);
-    expect(isBoolean(1)).toBe(false);
-
-    expect(isFiniteNumber(0)).toBe(true);
-    expect(isFiniteNumber(-5.5)).toBe(true);
-    expect(isFiniteNumber(NaN)).toBe(false);
-    expect(isFiniteNumber(Infinity)).toBe(false);
-    expect(isFiniteNumber("1")).toBe(false);
-
-    expect(isPositiveInteger(1)).toBe(true);
-    expect(isPositiveInteger(30)).toBe(true);
-    expect(isPositiveInteger(0)).toBe(false);
-    expect(isPositiveInteger(-1)).toBe(false);
-    expect(isPositiveInteger(1.5)).toBe(false);
-    expect(isPositiveInteger(Number.MAX_SAFE_INTEGER + 1)).toBe(false);
-
+  it("isIdValue accepts non-empty strings and finite numbers including 0", () => {
     expect(isIdValue("abc")).toBe(true);
     expect(isIdValue(0)).toBe(true);
     expect(isIdValue(42)).toBe(true);
     expect(isIdValue("")).toBe(false);
     expect(isIdValue(NaN)).toBe(false);
+    expect(isIdValue(Infinity)).toBe(false);
     expect(isIdValue(null)).toBe(false);
   });
 

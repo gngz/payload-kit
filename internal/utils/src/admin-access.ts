@@ -40,9 +40,9 @@ export function isDefaultAdminUser(user: unknown, options: DefaultAdminUserOptio
   }
 
   const candidate =
-    rolesField && Object.hasOwn(user, rolesField)
-      ? getOwnProperty(user, rolesField)
-      : (getOwnProperty(user, "role") ?? getOwnProperty(user, "roles"));
+    (rolesField ? getOwnProperty(user, rolesField) : undefined) ??
+    getOwnProperty(user, "role") ??
+    getOwnProperty(user, "roles");
 
   return Array.isArray(candidate) ? candidate.includes("admin") : candidate === "admin";
 }

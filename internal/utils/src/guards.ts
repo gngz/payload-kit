@@ -13,32 +13,14 @@ export function isNonEmptyString(value: unknown): value is string {
 }
 
 /**
-Checks whether a value is strictly a boolean (`true` or `false`).
-*/
-export function isBoolean(value: unknown): value is boolean {
-  return typeof value === "boolean";
-}
-
-/**
-Checks whether a value is a finite number (excludes `NaN`, `Infinity`, and `-Infinity`).
-*/
-export function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-/**
-Checks whether a value is a strictly positive safe integer (`>= 1`).
-*/
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
-/**
 Checks whether a value is a valid Payload document identifier (non-empty string or finite number,
 including numeric `0`).
 */
 export function isIdValue(value: unknown): value is string | number {
-  return (typeof value === "string" && value.length > 0) || isFiniteNumber(value);
+  return (
+    (typeof value === "string" && value.length > 0) ||
+    (typeof value === "number" && Number.isFinite(value))
+  );
 }
 
 /**
