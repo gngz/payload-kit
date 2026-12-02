@@ -1,0 +1,15 @@
+# Files to copy from the main worktree into new git worktrees.
+# Only gitignored files matching these patterns are copied; tracked files
+# and build/dependency directories (node_modules, dist, .next, .source,
+# coverage, *.tsbuildinfo) are intentionally excluded so each worktree
+# keeps clean workspace symlinks (`pnpm install`) and fresh build outputs.
+
+# Environment files (root, apps/website, packages/*)
+.env
+.env.*
+!.env.example
+
+# Local tool & editor overrides (when gitignored locally/globally)
+mise.local.toml
+.mise.local.toml
+.vscode/settings.json
