@@ -933,4 +933,59 @@ describe("OIDC createCallbackHandler", () => {
     expect(rejected.status).toBe(302);
     expect(rejected.headers.get("Location")).toContain("error=sso_invalid_state");
   });
+
+  it("should forward allowedAlgorithms and log verified id_token algorithm", async () => {
+    const mockDebug = vi.fn();
+    vi.mocked(resolveUserClaims).mockImplementationOnce(async (parameters) => {
+      parameters.onIdTokenVerified?.({ alg: "ML-DSA-65", kid: "pqc-key-1" });
+      return {
+        sub: "pqc-sub-1",
+        email: "pqc@example.com",
+        email_verified: true,
+        iss: "https://auth.example.com",
+        aud: "test-client-id",
+        groups: ["admins"],
+      };
+    });
+
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      allowedAlgorithms: ["ML-DSA-65", "ML-DSA-87"],
+    });
+    const signedState = signState("state-pqc", secret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections: createAuthCollectionsMock(),
+        db: { updateOne: vi.fn() },
+        find: vi.fn().mockResolvedValue({
+          docs: [{ id: "u-1", email: "pqc@example.com", oidcSub: "pqc-sub-1", role: "admin" }],
+        }),
+        update: vi
+          .fn()
+          .mockResolvedValue({ id: "u-1", email: "pqc@example.com", oidcSub: "pqc-sub-1" }),
+        logger: { debug: mockDebug, warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    await handler(mockRequest);
+
+    expect(resolveUserClaims).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowedAlgorithms: ["ML-DSA-65", "ML-DSA-87"],
+      }),
+    );
+    expect(mockDebug).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "OIDC claims resolved",
+        idTokenAlg: "ML-DSA-65",
+      }),
+    );
+  });
 });

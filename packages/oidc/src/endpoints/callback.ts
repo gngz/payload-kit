@@ -64,6 +64,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         clientSecret: options.clientSecret,
       });
 
+      let verifiedIdTokenAlg: string | undefined;
       const claims = await resolveUserClaims({
         idToken: tokens.id_token,
         accessToken: tokens.access_token,
@@ -73,6 +74,10 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         discoveryIssuer: discovery.issuer,
         clientId: options.clientId,
         expectedNonce: nonce,
+        allowedAlgorithms: options.allowedAlgorithms,
+        onIdTokenVerified: (metadata) => {
+          verifiedIdTokenAlg = metadata.alg;
+        },
       });
 
       request.payload.logger.debug?.({
@@ -80,6 +85,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         hasSub: Boolean(claims.sub),
         hasEmail: Boolean(claims.email),
         emailVerified: claims.email_verified === true,
+        ...(verifiedIdTokenAlg && { idTokenAlg: verifiedIdTokenAlg }),
       });
 
       assertAllowedEmailDomain(claims, options.allowedEmailDomains, request);

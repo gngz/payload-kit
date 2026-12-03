@@ -1,6 +1,6 @@
 import type { OidcUserClaims } from "../types";
 import { fetchWithTimeout, parseJsonObjectResponse, readOAuthErrorDescription } from "./http";
-import { OidcTokenError, verifyIdToken } from "./id-token-verifier";
+import { OidcTokenError, type VerifiedIdTokenMetadata, verifyIdToken } from "./id-token-verifier";
 
 /**
 Result of exchanging an authorization code at the token endpoint.
@@ -127,6 +127,8 @@ export async function resolveUserClaims(parameters: {
   discoveryIssuer?: string;
   clientId: string;
   expectedNonce?: string;
+  allowedAlgorithms?: readonly string[];
+  onIdTokenVerified?: (metadata: VerifiedIdTokenMetadata) => void;
 }): Promise<OidcUserClaims> {
   const {
     idToken,
@@ -137,6 +139,8 @@ export async function resolveUserClaims(parameters: {
     discoveryIssuer,
     clientId,
     expectedNonce,
+    allowedAlgorithms,
+    onIdTokenVerified,
   } = parameters;
 
   let claims: Record<string, unknown> = {};
@@ -149,6 +153,8 @@ export async function resolveUserClaims(parameters: {
       discoveryIssuer,
       clientId,
       expectedNonce,
+      allowedAlgorithms,
+      onVerified: onIdTokenVerified,
     });
   } else if (expectedNonce) {
     throw new OidcTokenError(
@@ -206,4 +212,11 @@ export async function resolveUserClaims(parameters: {
   return claims as OidcUserClaims;
 }
 
-export { clearJwksCache, OidcTokenError, verifyIdToken } from "./id-token-verifier";
+export {
+  clearJwksCache,
+  DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
+  OidcTokenError,
+  resolveAllowedAlgorithms,
+  type VerifiedIdTokenMetadata,
+  verifyIdToken,
+} from "./id-token-verifier";

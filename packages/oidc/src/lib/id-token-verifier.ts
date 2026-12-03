@@ -16,7 +16,11 @@ export class OidcTokenError extends Error {
   }
 }
 
-const ALLOWED_ASYMMETRIC_ALGORITHMS = [
+/**
+Default asymmetric JWS algorithms accepted for OIDC `id_token` verification,
+covering classical RSA/ECDSA/EdDSA and NIST FIPS 204 ML-DSA (RFC 9964).
+*/
+export const DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS: readonly string[] = [
   "RS256",
   "RS384",
   "RS512",
@@ -27,7 +31,68 @@ const ALLOWED_ASYMMETRIC_ALGORITHMS = [
   "PS384",
   "PS512",
   "EdDSA",
+  "ML-DSA-44",
+  "ML-DSA-65",
+  "ML-DSA-87",
 ];
+
+/**
+Metadata extracted from the verified `id_token` JWS protected header.
+*/
+export interface VerifiedIdTokenMetadata {
+  /**
+  Verified JWS `alg` header (e.g. `"ES256"`, `"ML-DSA-65"`).
+  */
+  alg?: string;
+  /**
+  Verified JWS `kid` header, when present.
+  */
+  kid?: string;
+}
+
+/**
+Validates and normalizes a list of allowed asymmetric JWS algorithms for JWKS verification.
+Always rejects empty lists, `"none"`, and symmetric HMAC (`HS*`) algorithms.
+
+@param allowedAlgorithms - Optional custom algorithm allowlist; defaults to {@link DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS}.
+@returns Deduplicated array of allowed asymmetric JWS algorithm identifiers.
+@throws OidcTokenError if the allowlist is empty or contains an unsafe/symmetric algorithm.
+*/
+export function resolveAllowedAlgorithms(allowedAlgorithms?: readonly string[]): string[] {
+  if (allowedAlgorithms === undefined) {
+    return [...DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS];
+  }
+
+  if (allowedAlgorithms.length === 0) {
+    throw new OidcTokenError(
+      "sso_invalid_token",
+      "OIDC allowedAlgorithms must contain at least one asymmetric JWS algorithm.",
+    );
+  }
+
+  const normalized: string[] = [];
+  const seen = new Set<string>();
+
+  for (const rawAlgorithm of allowedAlgorithms) {
+    const algorithm = typeof rawAlgorithm === "string" ? rawAlgorithm.trim() : "";
+    const upper = algorithm.toUpperCase();
+    if (!algorithm || upper === "NONE" || upper.startsWith("HS")) {
+      throw new OidcTokenError(
+        "sso_invalid_token",
+        `OIDC JWKS verification does not allow unsafe or symmetric JWS algorithm '${String(rawAlgorithm)}'.`,
+      );
+    }
+
+    if (seen.has(algorithm)) {
+      continue;
+    }
+
+    seen.add(algorithm);
+    normalized.push(algorithm);
+  }
+
+  return normalized;
+}
 
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
@@ -66,8 +131,19 @@ export async function verifyIdToken(parameters: {
   discoveryIssuer?: string;
   clientId: string;
   expectedNonce?: string;
+  allowedAlgorithms?: readonly string[];
+  onVerified?: (metadata: VerifiedIdTokenMetadata) => void;
 }): Promise<Record<string, unknown>> {
-  const { idToken, jwksUri, expectedIssuer, discoveryIssuer, clientId, expectedNonce } = parameters;
+  const {
+    idToken,
+    jwksUri,
+    expectedIssuer,
+    discoveryIssuer,
+    clientId,
+    expectedNonce,
+    allowedAlgorithms,
+    onVerified,
+  } = parameters;
 
   if (!jwksUri) {
     throw new OidcTokenError(
@@ -76,16 +152,24 @@ export async function verifyIdToken(parameters: {
     );
   }
 
+  const algorithms = resolveAllowedAlgorithms(allowedAlgorithms);
+
   let payload: Record<string, unknown>;
   try {
     const jwks = getRemoteJwks(jwksUri);
     const verified = await jwtVerify(idToken, jwks, {
-      algorithms: ALLOWED_ASYMMETRIC_ALGORITHMS,
+      algorithms,
       audience: clientId,
       clockTolerance: TOKEN_CLOCK_SKEW_SECONDS,
       requiredClaims: ["exp"],
     });
     payload = verified.payload as Record<string, unknown>;
+    onVerified?.({
+      alg:
+        typeof verified.protectedHeader.alg === "string" ? verified.protectedHeader.alg : undefined,
+      kid:
+        typeof verified.protectedHeader.kid === "string" ? verified.protectedHeader.kid : undefined,
+    });
   } catch (error) {
     if (error instanceof joseErrors.JWTExpired) {
       throw new OidcTokenError("sso_token_expired", "OIDC ID token has expired.");

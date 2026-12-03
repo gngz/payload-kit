@@ -6,8 +6,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import {
   clearJwksCache,
+  DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
   exchangeCodeForTokens,
   OidcTokenError,
+  resolveAllowedAlgorithms,
   resolveUserClaims,
   verifyIdToken,
 } from "../src/lib/token";
@@ -18,6 +20,8 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
 
   let privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
   let publicJwk: JWK;
+  let mlDsaPrivateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"] | undefined;
+  let mlDsaPublicJwk: JWK | undefined;
   let server: http.Server;
   let baseUrl: string;
   let jwksUri: string;
@@ -30,10 +34,24 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
     publicJwk.use = "sig";
     publicJwk.alg = "RS256";
 
+    try {
+      const pqcPair = await generateKeyPair("ML-DSA-65");
+      mlDsaPrivateKey = pqcPair.privateKey;
+      mlDsaPublicJwk = await exportJWK(pqcPair.publicKey);
+      mlDsaPublicJwk.kid = "test-pqc-key-1";
+      mlDsaPublicJwk.use = "sig";
+      mlDsaPublicJwk.alg = "ML-DSA-65";
+    } catch {
+      // Node.js < 24.7.0 / OpenSSL < 3.5 does not provide native ML-DSA primitives
+      mlDsaPrivateKey = undefined;
+      mlDsaPublicJwk = undefined;
+    }
+
     server = http.createServer((request, response) => {
       if (request.url === "/.well-known/jwks.json") {
         response.writeHead(200, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ keys: [publicJwk] }));
+        const keys = mlDsaPublicJwk ? [publicJwk, mlDsaPublicJwk] : [publicJwk];
+        response.end(JSON.stringify({ keys }));
         return;
       }
       if (request.url === "/oauth/userinfo") {
@@ -282,6 +300,104 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         clientId,
       });
       expect(verified.azp).toBe(clientId);
+    });
+
+    it("should report verified JWS header metadata via onVerified", async () => {
+      const idToken = await signTestIdToken({ sub: "user-1" });
+      const onVerified = vi.fn();
+
+      await verifyIdToken({
+        idToken,
+        jwksUri,
+        expectedIssuer: issuer,
+        clientId,
+        onVerified,
+      });
+
+      expect(onVerified).toHaveBeenCalledWith({ alg: "RS256", kid: "test-key-1" });
+    });
+
+    it("should reject tokens signed with an algorithm excluded by allowedAlgorithms", async () => {
+      const idToken = await signTestIdToken({ sub: "user-1" });
+
+      await expect(
+        verifyIdToken({
+          idToken,
+          jwksUri,
+          expectedIssuer: issuer,
+          clientId,
+          allowedAlgorithms: ["ML-DSA-65"],
+        }),
+      ).rejects.toMatchObject({ code: "sso_invalid_token" });
+    });
+
+    it("should verify post-quantum ML-DSA-65 id_tokens via JWKS when runtime supports ML-DSA", async () => {
+      if (!mlDsaPrivateKey) {
+        return;
+      }
+
+      const pqcIdToken = await new SignJWT({
+        sub: "pqc-user-1",
+        email: "pqc@example.com",
+        nonce: "pqc-nonce-1",
+      })
+        .setProtectedHeader({ alg: "ML-DSA-65", kid: "test-pqc-key-1" })
+        .setIssuer(issuer)
+        .setAudience(clientId)
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(mlDsaPrivateKey);
+
+      const onVerified = vi.fn();
+      const verifiedDefault = await verifyIdToken({
+        idToken: pqcIdToken,
+        jwksUri,
+        expectedIssuer: issuer,
+        clientId,
+        expectedNonce: "pqc-nonce-1",
+        onVerified,
+      });
+
+      expect(verifiedDefault.sub).toBe("pqc-user-1");
+      expect(onVerified).toHaveBeenCalledWith({ alg: "ML-DSA-65", kid: "test-pqc-key-1" });
+
+      const verifiedPqcOnly = await verifyIdToken({
+        idToken: pqcIdToken,
+        jwksUri,
+        expectedIssuer: issuer,
+        clientId,
+        expectedNonce: "pqc-nonce-1",
+        allowedAlgorithms: ["ML-DSA-65"],
+      });
+
+      expect(verifiedPqcOnly.sub).toBe("pqc-user-1");
+    });
+  });
+
+  describe("resolveAllowedAlgorithms", () => {
+    it("should include NIST FIPS 204 ML-DSA algorithms in the default allowlist", () => {
+      const resolved = resolveAllowedAlgorithms();
+
+      expect(resolved).toEqual([...DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS]);
+      expect(resolved).toContain("ML-DSA-44");
+      expect(resolved).toContain("ML-DSA-65");
+      expect(resolved).toContain("ML-DSA-87");
+    });
+
+    it("should normalize and deduplicate custom asymmetric allowlists", () => {
+      expect(resolveAllowedAlgorithms([" ML-DSA-65 ", "ES256", "ML-DSA-65"])).toEqual([
+        "ML-DSA-65",
+        "ES256",
+      ]);
+    });
+
+    it("should reject empty, none, and symmetric HS* algorithms", () => {
+      expect(() => resolveAllowedAlgorithms([])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["none"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["NONE"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["HS256"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["ES256", "hs512"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms([" ".repeat(3)])).toThrow(OidcTokenError);
     });
   });
 

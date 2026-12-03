@@ -21,9 +21,12 @@ export { getNestedProperty, resolveUserRoleData } from "./lib/role-resolver";
 export { readSsoSettingsGlobal, resolveSsoRuntimeSettings } from "./lib/settings";
 export {
   clearJwksCache,
+  DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
   exchangeCodeForTokens,
   OidcTokenError,
+  resolveAllowedAlgorithms,
   resolveUserClaims,
+  type VerifiedIdTokenMetadata,
   verifyIdToken,
 } from "./lib/token";
 export { isSafeReturnToUrl, sanitizeReturnToUrl } from "./lib/url";

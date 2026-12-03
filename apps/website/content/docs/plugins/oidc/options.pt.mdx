@@ -7,30 +7,32 @@ description: Garantias de segurança e referência completa de OidcPluginOptions
 
 - PKCE (`S256`), `state` assinado e `nonce` ficam guardados em cookies `HttpOnly`, `SameSite=Lax` de curta duração.
 - As assinaturas de `id_token` são validadas contra `jwks_uri` via `jose`, verificando `iss`, `aud`, `exp`, `nbf` (60s de margem), `nonce` e `userinfo.sub === id_token.sub`.
+- **Criptografia Pós-Quântica (PQC) e agilidade criptográfica:** A verificação JWKS por omissão aceita algoritmos assimétricos clássicos (`RS*`, `ES*`, `PS*`, `EdDSA`) e **ML-DSA** NIST FIPS 204 (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`, RFC 9964 — requer Node.js `>= 24.7.0` com OpenSSL 3.5+). Utilize `allowedAlgorithms` para restringir algoritmos aceites (por exemplo, apenas PQC `["ML-DSA-65", "ML-DSA-87"]`); `"none"` e algoritmos simétricos (`HS*`) são sempre rejeitados. O PKCE (`S256`) e a assinatura HMAC-SHA256 de `state` já operam com segurança de 256 bits resistente a ataques quânticos. Para mitigar _Harvest Now, Decrypt Later_ (HNDL), combine com TLS híbrido (`X25519MLKEM768`) no proxy reverso/CDN e no runtime Node.js, e confirme que os limites de buffers de cabeçalhos HTTP acomodam assinaturas ML-DSA maiores.
 - Associar uma identidade OIDC a uma conta local existente exige `claims.email_verified === true` para prevenir apropriação de conta (ATO).
 - O plugin nunca atribui `"admin"` por omissão; quando `roleMapping.map` está ativo sem `defaultRole`, utilizadores sem correspondência (novos e existentes) são rejeitados para evitar retenção de privilégios revogados no IdP.
 - `returnTo` é validado como caminho relativo seguro para evitar redirecionamentos abertos, e as mensagens de erro limitam-se a `KNOWN_SSO_ERROR_CODES`.
 
 ## Referência de opções (`OidcPluginOptions`)
 
-| Opção                       | Tipo                                                                      | Predefinição                               | Descrição                                                         |
-| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| `enabled`                   | `boolean`                                                                 | `true`                                     | Ativa ou desativa globalmente o plugin                            |
-| `issuer`                    | `string`                                                                  | Obrigatório                                | URL base do fornecedor OIDC                                       |
-| `clientId`                  | `string`                                                                  | Obrigatório                                | Client ID registado no fornecedor                                 |
-| `clientSecret`              | `string`                                                                  | `undefined`                                | Segredo opcional para clientes confidenciais                      |
-| `scopes`                    | `string[]`                                                                | `["openid", "profile", "email", "groups"]` | Scopes OAuth2/OIDC pedidos                                        |
-| `redirectUri`               | `string`                                                                  | `${serverURL}/api/sso/callback`            | URL de callback registado no IdP                                  |
-| `userCollectionSlug`        | `string`                                                                  | `"users"`                                  | Slug da coleção de autenticação                                   |
-| `autoCreateUser`            | `boolean`                                                                 | `false`                                    | Cria automaticamente novos utilizadores SSO                       |
-| `allowedEmailDomains`       | `string[]`                                                                | `undefined`                                | Lista de domínios de email autorizados                            |
-| `requireVerifiedEmail`      | `boolean`                                                                 | `true`                                     | Exige `email_verified: true` ao associar contas locais existentes |
-| `mapUserClaims`             | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`                                | Mapeia claims extra do IdP para campos do utilizador              |
-| `enableAdminSettingsGlobal` | `boolean`                                                                 | `false`                                    | Regista a global `sso-settings`                                   |
-| `adminGroup`                | `string \| Record<string, string>`                                        | `"Administration"`                         | Grupo de navegação para `sso-settings`                            |
-| `settingsAccess`            | `{ read?, update? }`                                                      | Verificação do perfil `"admin"`            | Controlo de acesso para a global `sso-settings`                   |
-| `ui`                        | `OidcUiOptions`                                                           | `{ injection: "manual" }`                  | Injeção do botão, rótulos, ícone e estilos                        |
-| `roleMapping`               | `OidcRoleMappingConfig`                                                   | `undefined`                                | Claim, campo do utilizador, mapa ou resolver                      |
+| Opção                       | Tipo                                                                      | Predefinição                               | Descrição                                                                |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------ |
+| `enabled`                   | `boolean`                                                                 | `true`                                     | Ativa ou desativa globalmente o plugin                                   |
+| `issuer`                    | `string`                                                                  | Obrigatório                                | URL base do fornecedor OIDC                                              |
+| `clientId`                  | `string`                                                                  | Obrigatório                                | Client ID registado no fornecedor                                        |
+| `clientSecret`              | `string`                                                                  | `undefined`                                | Segredo opcional para clientes confidenciais                             |
+| `scopes`                    | `string[]`                                                                | `["openid", "profile", "email", "groups"]` | Scopes OAuth2/OIDC pedidos                                               |
+| `redirectUri`               | `string`                                                                  | `${serverURL}/api/sso/callback`            | URL de callback registado no IdP                                         |
+| `userCollectionSlug`        | `string`                                                                  | `"users"`                                  | Slug da coleção de autenticação                                          |
+| `autoCreateUser`            | `boolean`                                                                 | `false`                                    | Cria automaticamente novos utilizadores SSO                              |
+| `allowedAlgorithms`         | `string[]`                                                                | `DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS`    | Algoritmos JWS assimétricos aceites (inclui `ML-DSA-44/65/87`, RFC 9964) |
+| `allowedEmailDomains`       | `string[]`                                                                | `undefined`                                | Lista de domínios de email autorizados                                   |
+| `requireVerifiedEmail`      | `boolean`                                                                 | `true`                                     | Exige `email_verified: true` ao associar contas locais existentes        |
+| `mapUserClaims`             | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`                                | Mapeia claims extra do IdP para campos do utilizador                     |
+| `enableAdminSettingsGlobal` | `boolean`                                                                 | `false`                                    | Regista a global `sso-settings`                                          |
+| `adminGroup`                | `string \| Record<string, string>`                                        | `"Administration"`                         | Grupo de navegação para `sso-settings`                                   |
+| `settingsAccess`            | `{ read?, update? }`                                                      | Verificação do perfil `"admin"`            | Controlo de acesso para a global `sso-settings`                          |
+| `ui`                        | `OidcUiOptions`                                                           | `{ injection: "manual" }`                  | Injeção do botão, rótulos, ícone e estilos                               |
+| `roleMapping`               | `OidcRoleMappingConfig`                                                   | `undefined`                                | Claim, campo do utilizador, mapa ou resolver                             |
 
 ### Opções de interface (`OidcUiOptions`)
 

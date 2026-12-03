@@ -357,6 +357,20 @@ export interface OidcPluginOptions<TRole = string> {
   autoCreateUser?: boolean;
 
   /**
+  Optional allowlist of asymmetric JWS algorithms accepted when verifying `id_token`
+  signatures against the provider's JWKS. Defaults to classical RSA/ECDSA/EdDSA
+  and post-quantum NIST FIPS 204 ML-DSA (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`, RFC 9964;
+  requires Node.js `>= 24.7.0` with OpenSSL 3.5+).
+
+  Use this option to restrict accepted algorithms (for example, PQC-only `["ML-DSA-65", "ML-DSA-87"]`
+  or hybrid migration `["ES256", "ML-DSA-65"]`) or opt into future asymmetric JWS algorithms
+  supported by `jose`. `"none"` and symmetric (`HS*`) algorithms are always rejected.
+
+  @defaultValue {@link DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS}
+  */
+  allowedAlgorithms?: string[];
+
+  /**
   Optional whitelist of allowed email domains (e.g. `['example.com']`).
   If specified, users with unlisted email domains will be rejected.
   */
