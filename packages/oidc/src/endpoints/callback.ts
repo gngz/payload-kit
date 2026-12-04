@@ -45,6 +45,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         request,
         serverUrl,
         adminRoute,
+        options.stateSigningSecret,
       );
 
       request.payload.logger.debug?.({
@@ -64,7 +65,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         clientSecret: options.clientSecret,
       });
 
-      const claims = await resolveUserClaims({
+      const { claims, idTokenMetadata } = await resolveUserClaims({
         idToken: tokens.id_token,
         accessToken: tokens.access_token,
         userinfoEndpoint: discovery.userinfo_endpoint,
@@ -73,6 +74,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         discoveryIssuer: discovery.issuer,
         clientId: options.clientId,
         expectedNonce: nonce,
+        allowedAlgorithms: options.allowedAlgorithms,
       });
 
       request.payload.logger.debug?.({
@@ -80,6 +82,8 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         hasSub: Boolean(claims.sub),
         hasEmail: Boolean(claims.email),
         emailVerified: claims.email_verified === true,
+        ...(idTokenMetadata?.alg && { idTokenAlg: idTokenMetadata.alg }),
+        ...(idTokenMetadata?.kid && { idTokenKid: idTokenMetadata.kid }),
       });
 
       assertAllowedEmailDomain(claims, options.allowedEmailDomains, request);

@@ -30,11 +30,15 @@ interface MockOidcServer {
   setNextNonce: (nonce: string) => void;
 }
 
-async function startMockOidcServer(): Promise<MockOidcServer> {
-  const { privateKey, publicKey } = await generateKeyPair("RS256");
+async function startMockOidcServer(
+  options: { alg?: "RS256" | "ML-DSA-65" } = {},
+): Promise<MockOidcServer> {
+  const alg = options.alg ?? "RS256";
+  const kid = alg === "RS256" ? "test-key-1" : "test-pqc-key-1";
+  const { privateKey, publicKey } = await generateKeyPair(alg);
   const publicJwk = await exportJWK(publicKey);
-  publicJwk.kid = "test-key-1";
-  publicJwk.alg = "RS256";
+  publicJwk.kid = kid;
+  publicJwk.alg = alg;
   publicJwk.use = "sig";
 
   let nextClaims: MockIdpClaims = {
@@ -61,7 +65,7 @@ async function startMockOidcServer(): Promise<MockOidcServer> {
           userinfo_endpoint: `${issuer}/userinfo`,
           response_types_supported: ["code"],
           subject_types_supported: ["public"],
-          id_token_signing_alg_values_supported: ["RS256"],
+          id_token_signing_alg_values_supported: [alg],
         }),
       );
       return;
@@ -81,7 +85,7 @@ async function startMockOidcServer(): Promise<MockOidcServer> {
         name: nextClaims.name,
         nonce: nextNonce,
       })
-        .setProtectedHeader({ alg: "RS256", kid: "test-key-1" })
+        .setProtectedHeader({ alg, kid })
         .setIssuer(issuer)
         .setSubject(nextClaims.sub)
         .setAudience("test-client-id")
@@ -406,5 +410,118 @@ describe("@payload-kit/oidc integration", () => {
     const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
     expect(authorizeRes.status).toBe(302);
     expect(authorizeRes.headers.get("location")).toContain("error=sso_disabled");
+  });
+
+  async function runAuthorizeAndCallback(
+    ctx: TestPayloadContext,
+    idp: MockOidcServer,
+    code: string,
+  ): Promise<Response> {
+    const authorizeEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH,
+    );
+    const callbackEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_CALLBACK_PATH,
+    );
+
+    const authorizeReq = await createLocalReq(
+      { req: { url: "http://localhost:3000/api/auth/oidc/authorize?returnTo=/admin" } },
+      ctx.payload,
+    );
+    const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
+    expect(authorizeRes.status).toBe(302);
+
+    const idpRedirect = new URL(authorizeRes.headers.get("location")!);
+    const state = idpRedirect.searchParams.get("state")!;
+    const nonce = idpRedirect.searchParams.get("nonce")!;
+    idp.setNextNonce(nonce);
+
+    const callbackReq = await createLocalReq(
+      {
+        req: {
+          url: `http://localhost:3000/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`,
+          headers: new Headers({ cookie: extractCookieHeader(authorizeRes) }),
+        },
+      },
+      ctx.payload,
+    );
+    return callbackEndpoint!.handler(callbackReq);
+  }
+
+  it("completes full PQC ML-DSA-65 authorize -> callback -> PostgreSQL provisioning -> session auth", async () => {
+    const idp = await startMockOidcServer({ alg: "ML-DSA-65" });
+    servers.push(idp);
+
+    idp.setNextClaims({
+      sub: "oidc-pqc-user-1",
+      email: "pqc-user@example.com",
+      name: "PQC User",
+      groups: ["admins"],
+    });
+
+    const ctx = await createTestPayload({
+      collections: [USERS_COLLECTION],
+      plugins: [
+        oidcPlugin({
+          issuer: idp.issuer,
+          clientId: "test-client-id",
+          clientSecret: "test-client-secret",
+          redirectUri: "http://localhost:3000/api/auth/oidc/callback",
+          autoCreateUser: true,
+          allowedAlgorithms: ["ML-DSA-65"],
+          roleMapping: {
+            claim: "groups",
+            defaultRole: "viewer",
+            map: {
+              admins: "admin",
+            },
+          },
+        }),
+      ],
+    });
+    contexts.push(ctx);
+
+    const callbackRes = await runAuthorizeAndCallback(ctx, idp, "mock-pqc-code");
+    expect(callbackRes.status).toBe(302);
+    expect(callbackRes.headers.get("location")).toBe("/admin");
+
+    const users = await ctx.payload.find({
+      collection: "users",
+      where: { email: { equals: "pqc-user@example.com" } },
+    });
+    expect(users.totalDocs).toBe(1);
+    expect(users.docs[0]?.role).toBe("admin");
+
+    const authResult = await ctx.payload.auth({
+      headers: new Headers({ cookie: extractCookieHeader(callbackRes) }),
+    });
+    expect(authResult.user?.email).toBe("pqc-user@example.com");
+  });
+
+  it("rejects classical RS256 id_tokens when allowedAlgorithms restricts to PQC only", async () => {
+    const idp = await startMockOidcServer({ alg: "RS256" });
+    servers.push(idp);
+
+    const ctx = await createTestPayload({
+      collections: [USERS_COLLECTION],
+      plugins: [
+        oidcPlugin({
+          issuer: idp.issuer,
+          clientId: "test-client-id",
+          clientSecret: "test-client-secret",
+          redirectUri: "http://localhost:3000/api/auth/oidc/callback",
+          autoCreateUser: true,
+          allowedAlgorithms: ["ML-DSA-65"],
+        }),
+      ],
+    });
+    contexts.push(ctx);
+
+    const callbackRes = await runAuthorizeAndCallback(ctx, idp, "mock-rs256-code");
+    expect(callbackRes.status).toBe(302);
+    expect(callbackRes.headers.get("location")).toContain("error=sso_invalid_token");
+
+    const count = await ctx.payload.count({ collection: "users" });
+    expect(count.totalDocs).toBe(0);
   });
 });

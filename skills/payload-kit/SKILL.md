@@ -29,6 +29,7 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 - Keep the Next.js subpath split intact: import `oidcPlugin`, types, and server utilities from `@payload-kit/oidc`; import `OidcLoginButtonServer` from `@payload-kit/oidc/rsc`; import `OidcLoginButton` and icons from `@payload-kit/oidc/client`.
 - Set `serverURL` in `payload.config.ts` or pass `redirectUri` explicitly, since the default callback URL is `${serverURL}/api/sso/callback`.
 - Account linking requires `email_verified: true` from the IdP, and `autoCreateUser` defaults to `false`. Without `roleMapping.defaultRole`, unmapped new users are rejected.
+- Post-quantum `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` (RFC 9964) `id_token` verification requires Node.js `>= 24.7.0` (OpenSSL 3.5+). Classical algorithms (`RS*`, `ES*`, `PS*`, `EdDSA`) continue to work on Node.js `>= 20.0.0`. `allowedAlgorithms` always rejects `"none"` and symmetric `HS*` algorithms.
 
 ### `@payload-kit/rbac`
 

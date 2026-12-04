@@ -7,7 +7,7 @@ import {
   COOKIE_STATE_NAME,
   COOKIE_VERIFIER_NAME,
 } from "../constants";
-import { isValidState } from "../lib/crypto";
+import { isConstantTimeEqual, isValidState } from "../lib/crypto";
 import { resolveSsoCookieName } from "../lib/http";
 import type { OidcUserClaims } from "../types";
 
@@ -45,6 +45,7 @@ export function validateCallbackRequest(
   request: PayloadRequest,
   serverUrl: string,
   defaultReturnTo = "/admin",
+  stateSigningSecret?: string,
 ): CallbackRequestContext {
   const url = new URL(request.url || "/api/sso/callback", serverUrl);
   const errorParameter = url.searchParams.get("error");
@@ -73,7 +74,11 @@ export function validateCallbackRequest(
   const cookies = parseCookies(new Headers({ cookie: cookieHeader }));
   const savedState = cookies.get(resolveSsoCookieName(COOKIE_STATE_NAME, serverUrl));
 
-  if (!savedState || savedState !== state || !isValidState(state, request.payload.secret)) {
+  if (
+    !savedState ||
+    !isConstantTimeEqual(savedState, state) ||
+    !isValidState(state, request.payload.secret, stateSigningSecret)
+  ) {
     request.payload.logger.warn({
       msg: "OIDC state validation failed or state was tampered with",
     });
