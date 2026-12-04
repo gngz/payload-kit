@@ -196,6 +196,17 @@ describe("OIDC Plugin Factory", () => {
     expect(() => plugin(baseConfig)).toThrow(OidcTokenError);
   });
 
+  it("should reject blank stateSigningSecret when plugin is enabled", () => {
+    const plugin = oidcPlugin({
+      enabled: true,
+      issuer: "https://id.example.com",
+      clientId: "test-client",
+      stateSigningSecret: " ".repeat(3),
+    });
+
+    expect(() => plugin(baseConfig)).toThrow();
+  });
+
   it("should accept valid PQC allowedAlgorithms configuration", async () => {
     const plugin = oidcPlugin({
       enabled: true,

@@ -989,4 +989,37 @@ describe("OIDC createCallbackHandler", () => {
       }),
     );
   });
+
+  it("should sign and verify state using explicit stateSigningSecret", async () => {
+    const customStateSecret = "dedicated-oidc-state-secret-key";
+    const handler = createCallbackHandler({
+      ...defaultOptions,
+      stateSigningSecret: customStateSecret,
+    });
+    const signedState = signState("state-custom", secret, customStateSecret);
+
+    const mockRequest = {
+      url: `http://localhost:3000/api/sso/callback?code=valid-code&state=${encodeURIComponent(signedState)}`,
+      payload: {
+        config: { serverURL: "http://localhost:3000", cookiePrefix: "payload" },
+        collections: createAuthCollectionsMock(),
+        db: { updateOne: vi.fn() },
+        find: vi.fn().mockResolvedValue({
+          docs: [{ id: "u-1", email: "user@example.com", oidcSub: "sub-123", role: "admin" }],
+        }),
+        update: vi
+          .fn()
+          .mockResolvedValue({ id: "u-1", email: "user@example.com", oidcSub: "sub-123" }),
+        logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+        secret,
+      },
+      headers: new Headers({
+        cookie: `${COOKIE_STATE_NAME}=${encodeURIComponent(signedState)}; ${COOKIE_VERIFIER_NAME}=verifier-123; ${COOKIE_NONCE_NAME}=nonce-123`,
+      }),
+    } as unknown as PayloadRequest;
+
+    const response = await handler(mockRequest);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/admin");
+  });
 });
