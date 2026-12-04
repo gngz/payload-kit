@@ -164,12 +164,8 @@ export async function verifyIdToken(parameters: {
       requiredClaims: ["exp"],
     });
     payload = verified.payload as Record<string, unknown>;
-    onVerified?.({
-      alg:
-        typeof verified.protectedHeader.alg === "string" ? verified.protectedHeader.alg : undefined,
-      kid:
-        typeof verified.protectedHeader.kid === "string" ? verified.protectedHeader.kid : undefined,
-    });
+    const { alg, kid } = verified.protectedHeader;
+    onVerified?.({ alg, kid });
   } catch (error) {
     if (error instanceof joseErrors.JWTExpired) {
       throw new OidcTokenError("sso_token_expired", "OIDC ID token has expired.");
