@@ -21,10 +21,18 @@ export { getNestedProperty, resolveUserRoleData } from "./lib/role-resolver";
 export { readSsoSettingsGlobal, resolveSsoRuntimeSettings } from "./lib/settings";
 export {
   clearJwksCache,
+  DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
   exchangeCodeForTokens,
+  type IdTokenVerificationOptions,
   OidcTokenError,
+  resolveAllowedAlgorithms,
   resolveUserClaims,
+  type ResolveUserClaimsParameters,
+  type ResolveUserClaimsResult,
+  type VerifiedIdTokenMetadata,
   verifyIdToken,
+  type VerifyIdTokenParameters,
+  type VerifyIdTokenResult,
 } from "./lib/token";
 export { isSafeReturnToUrl, sanitizeReturnToUrl } from "./lib/url";
 export { oidcPlugin } from "./plugin";

@@ -23,6 +23,7 @@ trustPolicyExclude:
   - pino@9.14.0
 
 overrides:
+  dompurify: ">=3.5.0"
   happy-dom: ">=21.0.4"
 
 catalog:

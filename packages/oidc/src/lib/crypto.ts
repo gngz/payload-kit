@@ -57,28 +57,88 @@ export function generatePkcePair(): PkcePair {
   };
 }
 
+const STATE_HKDF_INFO = "payload-kit:oidc:state";
+const STATE_KEY_BYTE_LENGTH = 64;
+
 /**
-Creates an HMAC-SHA256 signature for a state value to prevent tampering.
+Validates an explicit `stateSigningSecret` configuration value, rejecting empty or whitespace-only strings.
+
+@param stateSigningSecret - Optional explicit state signing secret.
+@returns Trimmed secret string when provided, or `undefined` when omitted.
+@throws Error if `stateSigningSecret` is provided as an empty or whitespace-only string.
+*/
+export function resolveStateSigningSecret(stateSigningSecret?: string): string | undefined {
+  if (stateSigningSecret === undefined) {
+    return undefined;
+  }
+
+  const trimmed = stateSigningSecret.trim();
+  if (!trimmed) {
+    throw new Error("OIDC stateSigningSecret must be a non-empty string when provided.");
+  }
+
+  return trimmed;
+}
+
+function deriveStateSigningKey(secret: string, stateSigningSecret?: string): Buffer {
+  const explicitSecret = resolveStateSigningSecret(stateSigningSecret);
+  const keyMaterial = explicitSecret ?? secret;
+  return Buffer.from(
+    crypto.hkdfSync("sha512", keyMaterial, "", STATE_HKDF_INFO, STATE_KEY_BYTE_LENGTH),
+  );
+}
+
+/**
+Creates an HMAC-SHA512 signature for a state value using a domain-separated HKDF-SHA512 key
+to prevent cross-protocol key reuse and tampering.
 
 @param state - The raw state token.
-@param secret - Secret key used for signing.
+@param secret - Fallback master secret (e.g. `payload.secret`) used when `stateSigningSecret` is omitted.
+@param stateSigningSecret - Optional dedicated secret for signing OIDC `state`.
 @returns Signed state string in format `${state}.${signature}`.
 */
-export function signState(state: string, secret: string): string {
-  const hmac = crypto.createHmac("sha256", secret).update(state).digest("hex");
+export function signState(state: string, secret: string, stateSigningSecret?: string): string {
+  const key = deriveStateSigningKey(secret, stateSigningSecret);
+  const hmac = crypto.createHmac("sha512", key).update(state).digest("hex");
   return `${state}.${hmac}`;
 }
 
-const HEX_SHA256_REGEX = /^[0-9a-f]{64}$/i;
+const HEX_SHA512_REGEX = /^[0-9a-f]{128}$/i;
 
 /**
-Verifies that a signed state string matches its HMAC-SHA256 signature.
+Compares two strings in constant time to prevent timing side-channel leaks.
+
+@param actual - First string to compare.
+@param expected - Second string to compare.
+@param encoding - Buffer encoding used when converting strings (default: `"utf8"`).
+@returns True when both strings decode to identical byte sequences.
+*/
+export function isConstantTimeEqual(
+  actual: string,
+  expected: string,
+  encoding: BufferEncoding = "utf8",
+): boolean {
+  const actualBuffer = Buffer.from(actual, encoding);
+  const expectedBuffer = Buffer.from(expected, encoding);
+  return (
+    actualBuffer.length === expectedBuffer.length &&
+    crypto.timingSafeEqual(actualBuffer, expectedBuffer)
+  );
+}
+
+/**
+Verifies that a signed state string matches its HMAC-SHA512 signature.
 
 @param signedState - The signed state token (`${state}.${signature}`).
-@param secret - Secret key used for verification.
+@param secret - Fallback master secret (e.g. `payload.secret`) used when `stateSigningSecret` is omitted.
+@param stateSigningSecret - Optional dedicated secret for signing OIDC `state`.
 @returns True if the signature is valid, false otherwise.
 */
-export function isValidState(signedState: string, secret: string): boolean {
+export function isValidState(
+  signedState: string,
+  secret: string,
+  stateSigningSecret?: string,
+): boolean {
   if (!signedState || typeof signedState !== "string") {
     return false;
   }
@@ -89,20 +149,13 @@ export function isValidState(signedState: string, secret: string): boolean {
   }
 
   const [state, signature] = parts;
-  if (!state || !signature || !HEX_SHA256_REGEX.test(signature)) {
+  if (!state || !signature || !HEX_SHA512_REGEX.test(signature)) {
     return false;
   }
 
-  const expectedHmac = crypto.createHmac("sha256", secret).update(state).digest("hex");
-
-  // Constant-time comparison to prevent timing attacks
-  const signatureBuffer = Buffer.from(signature, "hex");
-  const expectedBuffer = Buffer.from(expectedHmac, "hex");
-
-  return (
-    signatureBuffer.length === expectedBuffer.length &&
-    crypto.timingSafeEqual(signatureBuffer, expectedBuffer)
-  );
+  const key = deriveStateSigningKey(secret, stateSigningSecret);
+  const expectedHmac = crypto.createHmac("sha512", key).update(state).digest("hex");
+  return isConstantTimeEqual(signature, expectedHmac, "hex");
 }
 
 /**

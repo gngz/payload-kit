@@ -7,6 +7,7 @@ import {
   OIDC_LOGIN_BUTTON,
   SSO_SETTINGS_GLOBAL_SLUG,
 } from "../src/constants";
+import { OidcTokenError } from "../src/lib/token";
 import { oidcPlugin } from "../src/plugin";
 
 describe("OIDC Plugin Factory", () => {
@@ -182,5 +183,39 @@ describe("OIDC Plugin Factory", () => {
     expect(ssoGlobal?.access?.update?.({ req: { user: { role: "superadmin" } } } as never)).toBe(
       false,
     );
+  });
+
+  it("should reject unsafe allowedAlgorithms when plugin is enabled", () => {
+    const plugin = oidcPlugin({
+      enabled: true,
+      issuer: "https://id.example.com",
+      clientId: "test-client",
+      allowedAlgorithms: ["HS256"],
+    });
+
+    expect(() => plugin(baseConfig)).toThrow(OidcTokenError);
+  });
+
+  it("should reject blank stateSigningSecret when plugin is enabled", () => {
+    const plugin = oidcPlugin({
+      enabled: true,
+      issuer: "https://id.example.com",
+      clientId: "test-client",
+      stateSigningSecret: " ".repeat(3),
+    });
+
+    expect(() => plugin(baseConfig)).toThrow();
+  });
+
+  it("should accept valid PQC allowedAlgorithms configuration", async () => {
+    const plugin = oidcPlugin({
+      enabled: true,
+      issuer: "https://id.example.com",
+      clientId: "test-client",
+      allowedAlgorithms: ["ML-DSA-65", "ML-DSA-87", "ES256"],
+    });
+
+    const result = (await plugin(baseConfig)) as Config;
+    expect(result.endpoints?.length).toBeGreaterThan(0);
   });
 });

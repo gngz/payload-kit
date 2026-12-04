@@ -49,7 +49,7 @@ export function createAuthorizeHandler(options: SanitizedOidcPluginOptions): Pay
       // 2. Generate PKCE pair, cryptographic state, and OIDC nonce
       const pkce = generatePkcePair();
       const rawState = generateRandomString(32);
-      const signedState = signState(rawState, request.payload.secret);
+      const signedState = signState(rawState, request.payload.secret, options.stateSigningSecret);
       const nonce = generateRandomString(32);
 
       // 3. Determine redirect URI
