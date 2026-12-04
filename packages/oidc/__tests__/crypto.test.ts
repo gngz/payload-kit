@@ -86,8 +86,32 @@ describe("OIDC Crypto Utilities", () => {
       expect(isValidState("", secret)).toBe(false);
       expect(isValidState("no-dot-here", secret)).toBe(false);
       expect(isValidState("too.many.dots.here", secret)).toBe(false);
-      expect(isValidState(`state.${"z".repeat(64)}`, secret)).toBe(false);
+      expect(isValidState(`state.${"z".repeat(128)}`, secret)).toBe(false);
       expect(isValidState("state.deadbeef", secret)).toBe(false);
+    });
+
+    it("should derive a distinct 512-bit HMAC-SHA512 key and support explicit stateSigningSecret", () => {
+      const state = generateRandomString(32);
+      const derivedSigned = signState(state, secret);
+      const explicitSigned = signState(state, secret, "dedicated-oidc-state-signing-secret");
+
+      expect(derivedSigned.split(".", 2)[1]).toHaveLength(128);
+      expect(explicitSigned.split(".", 2)[1]).toHaveLength(128);
+      expect(explicitSigned).not.toBe(derivedSigned);
+
+      expect(isValidState(explicitSigned, secret, "dedicated-oidc-state-signing-secret")).toBe(
+        true,
+      );
+      expect(isValidState(explicitSigned, secret)).toBe(false);
+      expect(isValidState(derivedSigned, secret, "dedicated-oidc-state-signing-secret")).toBe(
+        false,
+      );
+    });
+
+    it("should reject empty or whitespace-only stateSigningSecret without falling back", () => {
+      const state = generateRandomString(32);
+      expect(() => signState(state, secret, "")).toThrow();
+      expect(() => signState(state, secret, " ".repeat(3))).toThrow();
     });
   });
 

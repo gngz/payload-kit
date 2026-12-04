@@ -49,9 +49,9 @@ export const PLUGIN_SPECS: readonly PluginSpec[] = [
     pkg: "@payload-kit/oidc",
     exportsList: ". /rsc /client",
     summaryEn:
-      "OpenID Connect Discovery, PKCE S256, JWKS verification, verified-email linking, role mapping, and an RSC-safe Admin login button.",
+      "OpenID Connect Discovery, PKCE S256, JWKS verification with classical and post-quantum ML-DSA (RFC 9964) crypto-agility, verified-email linking, role mapping, and an RSC-safe Admin login button.",
     summaryPt:
-      "OpenID Connect Discovery, PKCE S256, verificação JWKS, associação apenas com email verificado, mapeamento de perfis e botão de início de sessão Admin compatível com RSC.",
+      "OpenID Connect Discovery, PKCE S256, verificação JWKS com cripto-agilidade clássica e pós-quântica ML-DSA (RFC 9964), associação apenas com email verificado, mapeamento de perfis e botão de início de sessão Admin compatível com RSC.",
     slug: "plugins/oidc",
     importRaw: 'import { oidcPlugin } from "@payload-kit/oidc";',
     configRaw: `    oidcPlugin({

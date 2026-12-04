@@ -1,6 +1,6 @@
 {
   "name": "@payload-kit/audit-logs",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Audit trail and activity logging plugin for Payload CMS",
   "type": "module",
   "sideEffects": false,
@@ -56,6 +56,6 @@
     "payload": "^3.0.0"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.20.2"
   }
 }

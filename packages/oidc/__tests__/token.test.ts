@@ -6,8 +6,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import {
   clearJwksCache,
+  DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
   exchangeCodeForTokens,
   OidcTokenError,
+  resolveAllowedAlgorithms,
   resolveUserClaims,
   verifyIdToken,
 } from "../src/lib/token";
@@ -18,6 +20,8 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
 
   let privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
   let publicJwk: JWK;
+  let mlDsaPrivateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"] | undefined;
+  let mlDsaPublicJwk: JWK | undefined;
   let server: http.Server;
   let baseUrl: string;
   let jwksUri: string;
@@ -30,10 +34,24 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
     publicJwk.use = "sig";
     publicJwk.alg = "RS256";
 
+    try {
+      const pqcPair = await generateKeyPair("ML-DSA-65");
+      mlDsaPrivateKey = pqcPair.privateKey;
+      mlDsaPublicJwk = await exportJWK(pqcPair.publicKey);
+      mlDsaPublicJwk.kid = "test-pqc-key-1";
+      mlDsaPublicJwk.use = "sig";
+      mlDsaPublicJwk.alg = "ML-DSA-65";
+    } catch {
+      // Node.js < 24.7.0 / OpenSSL < 3.5 does not provide native ML-DSA primitives
+      mlDsaPrivateKey = undefined;
+      mlDsaPublicJwk = undefined;
+    }
+
     server = http.createServer((request, response) => {
       if (request.url === "/.well-known/jwks.json") {
         response.writeHead(200, { "Content-Type": "application/json" });
-        response.end(JSON.stringify({ keys: [publicJwk] }));
+        const keys = mlDsaPublicJwk ? [publicJwk, mlDsaPublicJwk] : [publicJwk];
+        response.end(JSON.stringify({ keys }));
         return;
       }
       if (request.url === "/oauth/userinfo") {
@@ -147,8 +165,8 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         expectedNonce: "nonce-123",
       });
 
-      expect(verified.sub).toBe("user-456");
-      expect(verified.email).toBe("alice@example.com");
+      expect(verified.claims.sub).toBe("user-456");
+      expect(verified.claims.email).toBe("alice@example.com");
     });
 
     it("should reject an expired id_token with sso_token_expired", async () => {
@@ -281,7 +299,116 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         expectedIssuer: issuer,
         clientId,
       });
-      expect(verified.azp).toBe(clientId);
+      expect(verified.claims.azp).toBe(clientId);
+    });
+
+    it("should return verified JWS header metadata alongside claims", async () => {
+      const idToken = await signTestIdToken({ sub: "user-1" });
+
+      const verified = await verifyIdToken({
+        idToken,
+        jwksUri,
+        expectedIssuer: issuer,
+        clientId,
+      });
+
+      expect(verified.metadata).toEqual({ alg: "RS256", kid: "test-key-1" });
+    });
+
+    it("should reject tokens signed with an algorithm excluded by allowedAlgorithms", async () => {
+      const idToken = await signTestIdToken({ sub: "user-1" });
+
+      await expect(
+        verifyIdToken({
+          idToken,
+          jwksUri,
+          expectedIssuer: issuer,
+          clientId,
+          allowedAlgorithms: ["ML-DSA-65"],
+        }),
+      ).rejects.toMatchObject({ code: "sso_invalid_token" });
+    });
+
+    it("should reject when post-signature claim validation fails without returning metadata", async () => {
+      const idToken = await signTestIdToken({ sub: "user-1", nonce: "actual-nonce" });
+
+      await expect(
+        verifyIdToken({
+          idToken,
+          jwksUri,
+          expectedIssuer: issuer,
+          clientId,
+          expectedNonce: "different-nonce",
+        }),
+      ).rejects.toMatchObject({ code: "sso_invalid_nonce" });
+    });
+
+    it("should verify post-quantum ML-DSA-65 id_tokens via JWKS when runtime supports ML-DSA", async (ctx) => {
+      if (!mlDsaPrivateKey) {
+        ctx.skip();
+        return;
+      }
+
+      const pqcIdToken = await new SignJWT({
+        sub: "pqc-user-1",
+        email: "pqc@example.com",
+        nonce: "pqc-nonce-1",
+      })
+        .setProtectedHeader({ alg: "ML-DSA-65", kid: "test-pqc-key-1" })
+        .setIssuer(issuer)
+        .setAudience(clientId)
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(mlDsaPrivateKey);
+
+      const verifiedDefault = await verifyIdToken({
+        idToken: pqcIdToken,
+        jwksUri,
+        expectedIssuer: issuer,
+        clientId,
+        expectedNonce: "pqc-nonce-1",
+      });
+
+      expect(verifiedDefault.claims.sub).toBe("pqc-user-1");
+      expect(verifiedDefault.metadata).toEqual({ alg: "ML-DSA-65", kid: "test-pqc-key-1" });
+
+      const verifiedPqcOnly = await verifyIdToken({
+        idToken: pqcIdToken,
+        jwksUri,
+        expectedIssuer: issuer,
+        clientId,
+        expectedNonce: "pqc-nonce-1",
+        allowedAlgorithms: ["ML-DSA-65"],
+      });
+
+      expect(verifiedPqcOnly.claims.sub).toBe("pqc-user-1");
+    });
+  });
+
+  describe("resolveAllowedAlgorithms", () => {
+    it("should include NIST FIPS 204 ML-DSA algorithms in the default allowlist", () => {
+      const resolved = resolveAllowedAlgorithms();
+
+      expect(resolved).toEqual([...DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS]);
+      expect(resolved).toContain("ML-DSA-44");
+      expect(resolved).toContain("ML-DSA-65");
+      expect(resolved).toContain("ML-DSA-87");
+    });
+
+    it("should normalize and deduplicate custom asymmetric allowlists", () => {
+      expect(resolveAllowedAlgorithms([" ML-DSA-65 ", "ES256", "ML-DSA-65"])).toEqual([
+        "ML-DSA-65",
+        "ES256",
+      ]);
+    });
+
+    it("should reject empty, none, and symmetric HS* algorithms", () => {
+      expect(() => resolveAllowedAlgorithms([])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["none"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["NONE"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["HS256"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms(["ES256", "hs512"])).toThrow(OidcTokenError);
+      expect(() => resolveAllowedAlgorithms([" ".repeat(3)])).toThrow(OidcTokenError);
     });
   });
 
@@ -292,7 +419,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         email: "alice@example.com",
       });
 
-      const claims = await resolveUserClaims({
+      const { claims, idTokenMetadata } = await resolveUserClaims({
         idToken,
         accessToken: "mock-access-token",
         userinfoEndpoint: `${baseUrl}/oauth/userinfo`,
@@ -304,6 +431,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
       expect(claims.sub).toBe("user-456");
       expect(claims.groups).toEqual(["admin"]);
       expect(claims.name).toBe("Alice");
+      expect(idTokenMetadata).toEqual({ alg: "RS256", kid: "test-key-1" });
     });
 
     it("should reject with sso_subject_mismatch when userinfo sub differs from id_token sub", async () => {
@@ -385,7 +513,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
     it("should preserve verified id_token envelope claims when merging userinfo", async () => {
       const idToken = await signTestIdToken({ sub: "user-456", nonce: "nonce-ok" });
 
-      const claims = await resolveUserClaims({
+      const { claims } = await resolveUserClaims({
         idToken,
         accessToken: "mock-access-token",
         userinfoEndpoint: `${baseUrl}/oauth/userinfo-envelope-spoof`,

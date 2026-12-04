@@ -1,6 +1,6 @@
 {
   "name": "@payload-kit/rbac",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Role-Based Access Control (RBAC) and capability engine for Payload CMS",
   "type": "module",
   "sideEffects": false,
@@ -54,6 +54,6 @@
     "payload": "^3.0.0"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.20.2"
   }
 }

@@ -1,6 +1,11 @@
 import type { OidcUserClaims } from "../types";
 import { fetchWithTimeout, parseJsonObjectResponse, readOAuthErrorDescription } from "./http";
-import { OidcTokenError, verifyIdToken } from "./id-token-verifier";
+import {
+  type IdTokenVerificationOptions,
+  OidcTokenError,
+  type VerifiedIdTokenMetadata,
+  verifyIdToken,
+} from "./id-token-verifier";
 
 /**
 Result of exchanging an authorization code at the token endpoint.
@@ -111,23 +116,33 @@ export async function fetchUserInfo(
 }
 
 /**
+Parameters accepted by {@link resolveUserClaims}.
+*/
+export interface ResolveUserClaimsParameters extends IdTokenVerificationOptions {
+  idToken?: string;
+  accessToken: string;
+  userinfoEndpoint?: string;
+}
+
+/**
+Result returned by {@link resolveUserClaims}.
+*/
+export interface ResolveUserClaimsResult {
+  claims: OidcUserClaims;
+  idTokenMetadata?: VerifiedIdTokenMetadata;
+}
+
+/**
 Verifies the `id_token` (when present) and merges additional profile claims
 from the `userinfo` endpoint, enforcing `sub` consistency per OIDC Core §5.3.2.
 
 @param parameters - Claims resolution and verification parameters.
-@returns Verified unified OIDC user claims.
+@returns Verified unified OIDC user claims and optional `id_token` JWS metadata.
 @throws OidcTokenError when token verification or subject matching fails.
 */
-export async function resolveUserClaims(parameters: {
-  idToken?: string;
-  accessToken: string;
-  userinfoEndpoint?: string;
-  jwksUri?: string;
-  expectedIssuer: string;
-  discoveryIssuer?: string;
-  clientId: string;
-  expectedNonce?: string;
-}): Promise<OidcUserClaims> {
+export async function resolveUserClaims(
+  parameters: ResolveUserClaimsParameters,
+): Promise<ResolveUserClaimsResult> {
   const {
     idToken,
     accessToken,
@@ -137,19 +152,24 @@ export async function resolveUserClaims(parameters: {
     discoveryIssuer,
     clientId,
     expectedNonce,
+    allowedAlgorithms,
   } = parameters;
 
   let claims: Record<string, unknown> = {};
+  let idTokenMetadata: VerifiedIdTokenMetadata | undefined;
 
   if (idToken) {
-    claims = await verifyIdToken({
+    const verifiedIdToken = await verifyIdToken({
       idToken,
       jwksUri,
       expectedIssuer,
       discoveryIssuer,
       clientId,
       expectedNonce,
+      allowedAlgorithms,
     });
+    claims = verifiedIdToken.claims;
+    idTokenMetadata = verifiedIdToken.metadata;
   } else if (expectedNonce) {
     throw new OidcTokenError(
       "sso_invalid_nonce",
@@ -203,7 +223,17 @@ export async function resolveUserClaims(parameters: {
     );
   }
 
-  return claims as OidcUserClaims;
+  return { claims: claims as OidcUserClaims, idTokenMetadata };
 }
 
-export { clearJwksCache, OidcTokenError, verifyIdToken } from "./id-token-verifier";
+export {
+  clearJwksCache,
+  DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
+  type IdTokenVerificationOptions,
+  OidcTokenError,
+  resolveAllowedAlgorithms,
+  type VerifiedIdTokenMetadata,
+  verifyIdToken,
+  type VerifyIdTokenParameters,
+  type VerifyIdTokenResult,
+} from "./id-token-verifier";

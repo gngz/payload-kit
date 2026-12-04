@@ -1,6 +1,6 @@
 {
   "name": "@payload-kit/oidc",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "OpenID Connect (OIDC) & SSO authentication plugin for Payload CMS",
   "type": "module",
   "sideEffects": [
@@ -70,6 +70,6 @@
     "react": "^19.0.0"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.20.2"
   }
 }
