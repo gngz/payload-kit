@@ -331,8 +331,27 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
       ).rejects.toMatchObject({ code: "sso_invalid_token" });
     });
 
-    it("should verify post-quantum ML-DSA-65 id_tokens via JWKS when runtime supports ML-DSA", async () => {
+    it("should not invoke onVerified when post-signature claim validation fails", async () => {
+      const idToken = await signTestIdToken({ sub: "user-1", nonce: "actual-nonce" });
+      const onVerified = vi.fn();
+
+      await expect(
+        verifyIdToken({
+          idToken,
+          jwksUri,
+          expectedIssuer: issuer,
+          clientId,
+          expectedNonce: "different-nonce",
+          onVerified,
+        }),
+      ).rejects.toMatchObject({ code: "sso_invalid_nonce" });
+
+      expect(onVerified).not.toHaveBeenCalled();
+    });
+
+    it("should verify post-quantum ML-DSA-65 id_tokens via JWKS when runtime supports ML-DSA", async (ctx) => {
       if (!mlDsaPrivateKey) {
+        ctx.skip();
         return;
       }
 

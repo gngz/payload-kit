@@ -985,6 +985,7 @@ describe("OIDC createCallbackHandler", () => {
       expect.objectContaining({
         msg: "OIDC claims resolved",
         idTokenAlg: "ML-DSA-65",
+        idTokenKid: "pqc-key-1",
       }),
     );
   });

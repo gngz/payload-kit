@@ -412,6 +412,42 @@ describe("@payload-kit/oidc integration", () => {
     expect(authorizeRes.headers.get("location")).toContain("error=sso_disabled");
   });
 
+  async function runAuthorizeAndCallback(
+    ctx: TestPayloadContext,
+    idp: MockOidcServer,
+    code: string,
+  ): Promise<Response> {
+    const authorizeEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH,
+    );
+    const callbackEndpoint = ctx.payload.config.endpoints.find(
+      (endpoint) => endpoint.path === ENDPOINT_CALLBACK_PATH,
+    );
+
+    const authorizeReq = await createLocalReq(
+      { req: { url: "http://localhost:3000/api/auth/oidc/authorize?returnTo=/admin" } },
+      ctx.payload,
+    );
+    const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
+    expect(authorizeRes.status).toBe(302);
+
+    const idpRedirect = new URL(authorizeRes.headers.get("location")!);
+    const state = idpRedirect.searchParams.get("state")!;
+    const nonce = idpRedirect.searchParams.get("nonce")!;
+    idp.setNextNonce(nonce);
+
+    const callbackReq = await createLocalReq(
+      {
+        req: {
+          url: `http://localhost:3000/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`,
+          headers: new Headers({ cookie: extractCookieHeader(authorizeRes) }),
+        },
+      },
+      ctx.payload,
+    );
+    return callbackEndpoint!.handler(callbackReq);
+  }
+
   it("completes full PQC ML-DSA-65 authorize -> callback -> PostgreSQL provisioning -> session auth", async () => {
     const idp = await startMockOidcServer({ alg: "ML-DSA-65" });
     servers.push(idp);
@@ -445,35 +481,7 @@ describe("@payload-kit/oidc integration", () => {
     });
     contexts.push(ctx);
 
-    const authorizeEndpoint = ctx.payload.config.endpoints.find(
-      (endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH,
-    );
-    const callbackEndpoint = ctx.payload.config.endpoints.find(
-      (endpoint) => endpoint.path === ENDPOINT_CALLBACK_PATH,
-    );
-
-    const authorizeReq = await createLocalReq(
-      { req: { url: "http://localhost:3000/api/auth/oidc/authorize?returnTo=/admin" } },
-      ctx.payload,
-    );
-    const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
-    expect(authorizeRes.status).toBe(302);
-
-    const idpRedirect = new URL(authorizeRes.headers.get("location")!);
-    const state = idpRedirect.searchParams.get("state")!;
-    const nonce = idpRedirect.searchParams.get("nonce")!;
-    idp.setNextNonce(nonce);
-
-    const callbackReq = await createLocalReq(
-      {
-        req: {
-          url: `http://localhost:3000/api/auth/oidc/callback?code=mock-pqc-code&state=${encodeURIComponent(state)}`,
-          headers: new Headers({ cookie: extractCookieHeader(authorizeRes) }),
-        },
-      },
-      ctx.payload,
-    );
-    const callbackRes = await callbackEndpoint!.handler(callbackReq);
+    const callbackRes = await runAuthorizeAndCallback(ctx, idp, "mock-pqc-code");
     expect(callbackRes.status).toBe(302);
     expect(callbackRes.headers.get("location")).toBe("/admin");
 
@@ -509,33 +517,7 @@ describe("@payload-kit/oidc integration", () => {
     });
     contexts.push(ctx);
 
-    const authorizeEndpoint = ctx.payload.config.endpoints.find(
-      (endpoint) => endpoint.path === ENDPOINT_AUTHORIZE_PATH,
-    );
-    const callbackEndpoint = ctx.payload.config.endpoints.find(
-      (endpoint) => endpoint.path === ENDPOINT_CALLBACK_PATH,
-    );
-
-    const authorizeReq = await createLocalReq(
-      { req: { url: "http://localhost:3000/api/auth/oidc/authorize?returnTo=/admin" } },
-      ctx.payload,
-    );
-    const authorizeRes = await authorizeEndpoint!.handler(authorizeReq);
-    const idpRedirect = new URL(authorizeRes.headers.get("location")!);
-    const state = idpRedirect.searchParams.get("state")!;
-    const nonce = idpRedirect.searchParams.get("nonce")!;
-    idp.setNextNonce(nonce);
-
-    const callbackReq = await createLocalReq(
-      {
-        req: {
-          url: `http://localhost:3000/api/auth/oidc/callback?code=mock-rs256-code&state=${encodeURIComponent(state)}`,
-          headers: new Headers({ cookie: extractCookieHeader(authorizeRes) }),
-        },
-      },
-      ctx.payload,
-    );
-    const callbackRes = await callbackEndpoint!.handler(callbackReq);
+    const callbackRes = await runAuthorizeAndCallback(ctx, idp, "mock-rs256-code");
     expect(callbackRes.status).toBe(302);
     expect(callbackRes.headers.get("location")).toContain("error=sso_invalid_token");
 
