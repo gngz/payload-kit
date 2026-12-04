@@ -89,6 +89,37 @@ The package splits server config, RSC wrapper, and client button across three en
 
 ## Auth flow and security behavior
 
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as Browser
+  participant App as Payload (@payload-kit/oidc)
+  participant IdP as OIDC Provider (IdP)
+
+  User->>App: GET /api/sso/authorize?returnTo=/admin
+  App->>IdP: GET /.well-known/openid-configuration (cached)
+  IdP-->>App: Discovery metadata (authorization, token, jwks_uri, userinfo)
+  App-->>User: 302 Redirect to IdP (PKCE S256, signed state, nonce)<br/>Set-Cookie: __sso_state, __sso_verifier, __sso_nonce, __sso_return_to
+
+  User->>IdP: Authenticate & consent
+  IdP-->>User: 302 Redirect /api/sso/callback?code=...&state=...
+
+  User->>App: GET /api/sso/callback (with temporary HttpOnly cookies)
+  App->>App: Verify HMAC-SHA256 state & cookie match
+  App->>IdP: POST token_endpoint (code + code_verifier + client credentials)
+  IdP-->>App: id_token + access_token
+  App->>IdP: GET jwks_uri (cached)
+  IdP-->>App: JWKS public keys (RS*/ES*/PS*/EdDSA / ML-DSA-44/65/87)
+  App->>App: Verify id_token signature, iss, aud, azp, exp, nbf, nonce<br/>Log verified idTokenAlg & idTokenKid (debug)
+  opt userinfo_endpoint configured
+    App->>IdP: GET userinfo_endpoint (Bearer access_token)
+    IdP-->>App: UserInfo claims
+    App->>App: Assert userinfo.sub === id_token.sub
+  end
+  App->>App: Enforce email domain, email_verified, roleMapping & user sync<br/>Run beforeLogin / afterLogin hooks & create Payload session
+  App-->>User: 302 Redirect to sanitized returnTo<br/>Set-Cookie: payload-token & clear temporary SSO cookies
+```
+
 1. `GET /api/sso/authorize` checks runtime settings, fetches and caches OIDC discovery metadata (HTTPS required in production), generates PKCE (`S256`), HMAC-SHA256 signed `state`, and `nonce`, stores them in `HttpOnly`, `SameSite=Lax` cookies (`__sso_state`, `__sso_verifier`, `__sso_nonce`, `__sso_return_to`), and redirects to the provider.
 2. `GET /api/sso/callback` verifies `state` and its HMAC signature, exchanges `code` and `code_verifier` at `token_endpoint`, verifies the `id_token` signature against `jwks_uri` (`iss`, `aud`, `exp`, `nbf` with 60s skew, `nonce`) using `allowedAlgorithms` (supporting classical RSA/ECDSA/EdDSA and post-quantum RFC 9964 `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` on Node.js `>= 24.7.0` with OpenSSL 3.5+), logs the verified `idTokenAlg` and `idTokenKid` at debug level, checks `userinfo.sub === id_token.sub` when `userinfo_endpoint` is present, enforces `allowedEmailDomains`, resolves roles, runs `beforeLogin` and `afterLogin` hooks, creates a Payload session with `addSessionToUser`, and sets the Payload auth cookie.
 3. For post-quantum deployments, pair ML-DSA ID tokens with hybrid TLS (`X25519MLKEM768`) at your edge/reverse proxy and Node.js runtime to mitigate Harvest Now, Decrypt Later (HNDL), and ensure reverse proxy HTTP header and cookie buffers accommodate larger ML-DSA signatures.
