@@ -87,7 +87,7 @@ export function oidcPlugin<TRole = string>(options: OidcPluginOptions<TRole>): P
       return incomingConfig;
     }
 
-    if (options.allowedAlgorithms !== undefined) {
+    if (options.allowedAlgorithms) {
       resolveAllowedAlgorithms(options.allowedAlgorithms);
     }
 
