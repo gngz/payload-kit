@@ -24,6 +24,7 @@ trustPolicyExclude:
 
 overrides:
   dompurify: ">=3.5.0"
+  happy-dom: ">=21.0.4"
 
 catalog:
   "@types/node": ^26.6.11
