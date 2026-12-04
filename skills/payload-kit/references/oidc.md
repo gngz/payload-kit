@@ -64,25 +64,26 @@ pnpm payload generate:importmap
 
 ## Plugin options (`OidcPluginOptions<TRole>`)
 
-| Option                      | Type                                                                      | Default                                    | Notes                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `enabled`                   | `boolean`                                                                 | `true`                                     | Set to `false` to skip plugin registration                                            |
-| `issuer`                    | `string`                                                                  | required when enabled                      | Base issuer URL; fetches `/.well-known/openid-configuration`                          |
-| `clientId`                  | `string`                                                                  | required when enabled                      | Registered OAuth2/OIDC client ID                                                      |
-| `clientSecret`              | `string`                                                                  | `undefined`                                | Optional for public PKCE clients                                                      |
-| `scopes`                    | `string[]`                                                                | `["openid", "profile", "email", "groups"]` | Requested OAuth2 scopes                                                               |
-| `redirectUri`               | `string`                                                                  | `${serverURL}/api/sso/callback`            | Must match the callback URL registered in the IdP                                     |
-| `userCollectionSlug`        | `string`                                                                  | `"users"`                                  | Auth collection to log into and provision                                             |
-| `autoCreateUser`            | `boolean`                                                                 | `false`                                    | When `false`, only pre-existing users can sign in                                     |
-| `allowedAlgorithms`         | `string[]`                                                                | `DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS`    | Allowed asymmetric JWS algorithms (includes RFC 9964 `ML-DSA-44/65/87`; blocks `HS*`) |
-| `allowedEmailDomains`       | `string[]`                                                                | `undefined`                                | Optional email domain allowlist                                                       |
-| `requireVerifiedEmail`      | `boolean`                                                                 | `true`                                     | Set `false` only for trusted IdPs omitting `email_verified`                           |
-| `mapUserClaims`             | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`                                | Maps extra IdP claims into user fields on create/update                               |
-| `ui`                        | `OidcUiOptions`                                                           | `undefined`                                | Admin login button placement and styling                                              |
-| `enableAdminSettingsGlobal` | `boolean`                                                                 | `false`                                    | Registers the `sso-settings` Global for runtime toggles and group mappings            |
-| `adminGroup`                | `string \| Record<string, string>`                                        | `"Administration"`                         | Sidebar group for `sso-settings`                                                      |
-| `settingsAccess`            | `{ read?: Access; update?: Access }`                                      | admin role check                           | Access overrides for `sso-settings`                                                   |
-| `roleMapping`               | `OidcRoleMappingConfig<TRole>`                                            | `undefined`                                | IdP claim-to-role mapping or custom resolver                                          |
+| Option                      | Type                                                                      | Default                                     | Notes                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `enabled`                   | `boolean`                                                                 | `true`                                      | Set to `false` to skip plugin registration                                            |
+| `issuer`                    | `string`                                                                  | required when enabled                       | Base issuer URL; fetches `/.well-known/openid-configuration`                          |
+| `clientId`                  | `string`                                                                  | required when enabled                       | Registered OAuth2/OIDC client ID                                                      |
+| `clientSecret`              | `string`                                                                  | `undefined`                                 | Optional for public PKCE clients                                                      |
+| `scopes`                    | `string[]`                                                                | `["openid", "profile", "email", "groups"]`  | Requested OAuth2 scopes                                                               |
+| `redirectUri`               | `string`                                                                  | `${serverURL}/api/sso/callback`             | Must match the callback URL registered in the IdP                                     |
+| `userCollectionSlug`        | `string`                                                                  | `"users"`                                   | Auth collection to log into and provision                                             |
+| `autoCreateUser`            | `boolean`                                                                 | `false`                                     | When `false`, only pre-existing users can sign in                                     |
+| `stateSigningSecret`        | `string`                                                                  | Derived from `payload.secret` (HKDF-SHA512) | Optional dedicated secret for HMAC-SHA512 `state` signing                             |
+| `allowedAlgorithms`         | `string[]`                                                                | `DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS`     | Allowed asymmetric JWS algorithms (includes RFC 9964 `ML-DSA-44/65/87`; blocks `HS*`) |
+| `allowedEmailDomains`       | `string[]`                                                                | `undefined`                                 | Optional email domain allowlist                                                       |
+| `requireVerifiedEmail`      | `boolean`                                                                 | `true`                                      | Set `false` only for trusted IdPs omitting `email_verified`                           |
+| `mapUserClaims`             | `(params) => Record<string, unknown> \| Promise<Record<string, unknown>>` | `undefined`                                 | Maps extra IdP claims into user fields on create/update                               |
+| `ui`                        | `OidcUiOptions`                                                           | `undefined`                                 | Admin login button placement and styling                                              |
+| `enableAdminSettingsGlobal` | `boolean`                                                                 | `false`                                     | Registers the `sso-settings` Global for runtime toggles and group mappings            |
+| `adminGroup`                | `string \| Record<string, string>`                                        | `"Administration"`                          | Sidebar group for `sso-settings`                                                      |
+| `settingsAccess`            | `{ read?: Access; update?: Access }`                                      | admin role check                            | Access overrides for `sso-settings`                                                   |
+| `roleMapping`               | `OidcRoleMappingConfig<TRole>`                                            | `undefined`                                 | IdP claim-to-role mapping or custom resolver                                          |
 
 ### `ui` (`OidcUiOptions`)
 
@@ -128,7 +129,7 @@ OIDC_CLIENT_SECRET=your-client-secret
 
 ## Security behavior
 
-- Uses PKCE S256, signed `state`, and `nonce` stored in `HttpOnly` cookies (10-minute max age).
+- Uses PKCE S256, HKDF-SHA512 / HMAC-SHA512 signed `state` (with optional `stateSigningSecret`), and `nonce` stored in `HttpOnly` cookies (10-minute max age).
 - Verifies ID tokens against the issuer's JWKS (`jose`), checking issuer, audience, expiry (60s clock skew), and nonce, supporting both classical asymmetric algorithms and post-quantum RFC 9964 `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` (requires Node.js `>= 24.7.0` with OpenSSL 3.5+). `none` and `HS*` algorithms are always rejected. Pair with hybrid TLS (`X25519MLKEM768`) for HNDL mitigation and ensure reverse proxy header/cookie buffers accommodate larger ML-DSA signatures.
 - Blocks account linking when `email_verified` is not `true` (`sso_unverified_email`).
 - Sanitizes `returnTo` redirects to prevent open redirects.
