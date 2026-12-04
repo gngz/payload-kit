@@ -90,12 +90,13 @@ The package splits server config, RSC wrapper, and client button across three en
 ## Auth flow and security behavior
 
 1. `GET /api/sso/authorize` checks runtime settings, fetches and caches OIDC discovery metadata (HTTPS required in production), generates PKCE (`S256`), HMAC-SHA256 signed `state`, and `nonce`, stores them in `HttpOnly`, `SameSite=Lax` cookies (`__sso_state`, `__sso_verifier`, `__sso_nonce`, `__sso_return_to`), and redirects to the provider.
-2. `GET /api/sso/callback` verifies `state` and its HMAC signature, exchanges `code` and `code_verifier` at `token_endpoint`, verifies the `id_token` signature against `jwks_uri` (`iss`, `aud`, `exp`, `nbf` with 60s skew, `nonce`) using `allowedAlgorithms` (supporting classical RSA/ECDSA/EdDSA and post-quantum RFC 9964 `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` on Node.js `>= 24.7.0` with OpenSSL 3.5+), logs the verified `idTokenAlg` at debug level, checks `userinfo.sub === id_token.sub` when `userinfo_endpoint` is present, enforces `allowedEmailDomains`, resolves roles, runs `beforeLogin` and `afterLogin` hooks, creates a Payload session with `addSessionToUser`, and sets the Payload auth cookie.
-3. Linking an incoming OIDC identity to an existing local user by email requires `claims.email_verified === true`.
-4. When `roleMapping.defaultRole` is omitted, unmapped new users are rejected instead of falling back to `"admin"`.
-5. The plugin adds `oidcSub`, `authProvider`, and `lastOidcLogin` to the auth collection with API write access disabled (`create: () => false`, `update: () => false`).
-6. Post-login `returnTo` paths are sanitized against origin parsing, and login error banners only accept codes in `KNOWN_SSO_ERROR_CODES`.
-7. Local TOTP plugins (such as `payload-totp`) continue to enforce their verification or setup step on admin routes after OIDC login.
+2. `GET /api/sso/callback` verifies `state` and its HMAC signature, exchanges `code` and `code_verifier` at `token_endpoint`, verifies the `id_token` signature against `jwks_uri` (`iss`, `aud`, `exp`, `nbf` with 60s skew, `nonce`) using `allowedAlgorithms` (supporting classical RSA/ECDSA/EdDSA and post-quantum RFC 9964 `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` on Node.js `>= 24.7.0` with OpenSSL 3.5+), logs the verified `idTokenAlg` and `idTokenKid` at debug level, checks `userinfo.sub === id_token.sub` when `userinfo_endpoint` is present, enforces `allowedEmailDomains`, resolves roles, runs `beforeLogin` and `afterLogin` hooks, creates a Payload session with `addSessionToUser`, and sets the Payload auth cookie.
+3. For post-quantum deployments, pair ML-DSA ID tokens with hybrid TLS (`X25519MLKEM768`) at your edge/reverse proxy and Node.js runtime to mitigate Harvest Now, Decrypt Later (HNDL), and ensure reverse proxy HTTP header and cookie buffers accommodate larger ML-DSA signatures.
+4. Linking an incoming OIDC identity to an existing local user by email requires `claims.email_verified === true`.
+5. When `roleMapping.defaultRole` is omitted, unmapped new users are rejected instead of falling back to `"admin"`.
+6. The plugin adds `oidcSub`, `authProvider`, and `lastOidcLogin` to the auth collection with API write access disabled (`create: () => false`, `update: () => false`).
+7. Post-login `returnTo` paths are sanitized against origin parsing, and login error banners only accept codes in `KNOWN_SSO_ERROR_CODES`.
+8. Local TOTP plugins (such as `payload-totp`) continue to enforce their verification or setup step on admin routes after OIDC login.
 
 ## License
 

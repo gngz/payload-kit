@@ -129,6 +129,6 @@ OIDC_CLIENT_SECRET=your-client-secret
 ## Security behavior
 
 - Uses PKCE S256, signed `state`, and `nonce` stored in `HttpOnly` cookies (10-minute max age).
-- Verifies ID tokens against the issuer's JWKS (`jose`), checking issuer, audience, expiry (60s clock skew), and nonce, supporting both classical asymmetric algorithms and post-quantum RFC 9964 `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` (requires Node.js `>= 24.7.0` with OpenSSL 3.5+). `none` and `HS*` algorithms are always rejected.
+- Verifies ID tokens against the issuer's JWKS (`jose`), checking issuer, audience, expiry (60s clock skew), and nonce, supporting both classical asymmetric algorithms and post-quantum RFC 9964 `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` (requires Node.js `>= 24.7.0` with OpenSSL 3.5+). `none` and `HS*` algorithms are always rejected. Pair with hybrid TLS (`X25519MLKEM768`) for HNDL mitigation and ensure reverse proxy header/cookie buffers accommodate larger ML-DSA signatures.
 - Blocks account linking when `email_verified` is not `true` (`sso_unverified_email`).
 - Sanitizes `returnTo` redirects to prevent open redirects.
