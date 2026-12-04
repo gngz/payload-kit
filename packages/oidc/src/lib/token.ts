@@ -1,6 +1,11 @@
 import type { OidcUserClaims } from "../types";
 import { fetchWithTimeout, parseJsonObjectResponse, readOAuthErrorDescription } from "./http";
-import { OidcTokenError, type VerifiedIdTokenMetadata, verifyIdToken } from "./id-token-verifier";
+import {
+  type IdTokenVerificationOptions,
+  OidcTokenError,
+  type VerifiedIdTokenMetadata,
+  verifyIdToken,
+} from "./id-token-verifier";
 
 /**
 Result of exchanging an authorization code at the token endpoint.
@@ -111,6 +116,16 @@ export async function fetchUserInfo(
 }
 
 /**
+Parameters accepted by {@link resolveUserClaims}.
+*/
+export interface ResolveUserClaimsParameters extends IdTokenVerificationOptions {
+  idToken?: string;
+  accessToken: string;
+  userinfoEndpoint?: string;
+  onIdTokenVerified?: (metadata: VerifiedIdTokenMetadata) => void;
+}
+
+/**
 Verifies the `id_token` (when present) and merges additional profile claims
 from the `userinfo` endpoint, enforcing `sub` consistency per OIDC Core §5.3.2.
 
@@ -118,18 +133,9 @@ from the `userinfo` endpoint, enforcing `sub` consistency per OIDC Core §5.3.2.
 @returns Verified unified OIDC user claims.
 @throws OidcTokenError when token verification or subject matching fails.
 */
-export async function resolveUserClaims(parameters: {
-  idToken?: string;
-  accessToken: string;
-  userinfoEndpoint?: string;
-  jwksUri?: string;
-  expectedIssuer: string;
-  discoveryIssuer?: string;
-  clientId: string;
-  expectedNonce?: string;
-  allowedAlgorithms?: readonly string[];
-  onIdTokenVerified?: (metadata: VerifiedIdTokenMetadata) => void;
-}): Promise<OidcUserClaims> {
+export async function resolveUserClaims(
+  parameters: ResolveUserClaimsParameters,
+): Promise<OidcUserClaims> {
   const {
     idToken,
     accessToken,
@@ -215,8 +221,10 @@ export async function resolveUserClaims(parameters: {
 export {
   clearJwksCache,
   DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
+  type IdTokenVerificationOptions,
   OidcTokenError,
   resolveAllowedAlgorithms,
   type VerifiedIdTokenMetadata,
   verifyIdToken,
+  type VerifyIdTokenParameters,
 } from "./id-token-verifier";

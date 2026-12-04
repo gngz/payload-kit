@@ -23,11 +23,14 @@ export {
   clearJwksCache,
   DEFAULT_ALLOWED_ASYMMETRIC_ALGORITHMS,
   exchangeCodeForTokens,
+  type IdTokenVerificationOptions,
   OidcTokenError,
   resolveAllowedAlgorithms,
   resolveUserClaims,
+  type ResolveUserClaimsParameters,
   type VerifiedIdTokenMetadata,
   verifyIdToken,
+  type VerifyIdTokenParameters,
 } from "./lib/token";
 export { isSafeReturnToUrl, sanitizeReturnToUrl } from "./lib/url";
 export { oidcPlugin } from "./plugin";

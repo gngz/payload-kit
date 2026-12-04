@@ -117,6 +117,26 @@ export function clearJwksCache(): void {
 }
 
 /**
+Shared JWKS and claim verification options for OIDC `id_token` validation.
+*/
+export interface IdTokenVerificationOptions {
+  jwksUri?: string;
+  expectedIssuer: string;
+  discoveryIssuer?: string;
+  clientId: string;
+  expectedNonce?: string;
+  allowedAlgorithms?: readonly string[];
+}
+
+/**
+Parameters accepted by {@link verifyIdToken}.
+*/
+export interface VerifyIdTokenParameters extends IdTokenVerificationOptions {
+  idToken: string;
+  onVerified?: (metadata: VerifiedIdTokenMetadata) => void;
+}
+
+/**
 Cryptographically verifies an OIDC `id_token` using the provider's remote JWKS,
 validating signature, `exp`, `nbf`, `aud`, `iss`, and optional `nonce`.
 
@@ -124,16 +144,9 @@ validating signature, `exp`, `nbf`, `aud`, `iss`, and optional `nonce`.
 @returns Verified JWT claims object.
 @throws OidcTokenError if signature or any mandatory claim verification fails.
 */
-export async function verifyIdToken(parameters: {
-  idToken: string;
-  jwksUri?: string;
-  expectedIssuer: string;
-  discoveryIssuer?: string;
-  clientId: string;
-  expectedNonce?: string;
-  allowedAlgorithms?: readonly string[];
-  onVerified?: (metadata: VerifiedIdTokenMetadata) => void;
-}): Promise<Record<string, unknown>> {
+export async function verifyIdToken(
+  parameters: VerifyIdTokenParameters,
+): Promise<Record<string, unknown>> {
   const {
     idToken,
     jwksUri,
@@ -155,6 +168,7 @@ export async function verifyIdToken(parameters: {
   const algorithms = resolveAllowedAlgorithms(allowedAlgorithms);
 
   let payload: Record<string, unknown>;
+  let verifiedMetadata: VerifiedIdTokenMetadata;
   try {
     const jwks = getRemoteJwks(jwksUri);
     const verified = await jwtVerify(idToken, jwks, {
@@ -165,7 +179,7 @@ export async function verifyIdToken(parameters: {
     });
     payload = verified.payload as Record<string, unknown>;
     const { alg, kid } = verified.protectedHeader;
-    onVerified?.({ alg, kid });
+    verifiedMetadata = { alg, kid };
   } catch (error) {
     if (error instanceof joseErrors.JWTExpired) {
       throw new OidcTokenError("sso_token_expired", "OIDC ID token has expired.");
@@ -220,6 +234,8 @@ export async function verifyIdToken(parameters: {
       "OIDC ID token authorized party (azp) does not match client_id.",
     );
   }
+
+  onVerified?.(verifiedMetadata);
 
   return payload;
 }

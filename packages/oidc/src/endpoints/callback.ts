@@ -10,7 +10,12 @@ import {
   resolveServerUrl,
 } from "../lib/http";
 import { resolveSsoRuntimeSettings } from "../lib/settings";
-import { exchangeCodeForTokens, OidcTokenError, resolveUserClaims } from "../lib/token";
+import {
+  exchangeCodeForTokens,
+  OidcTokenError,
+  resolveUserClaims,
+  type VerifiedIdTokenMetadata,
+} from "../lib/token";
 import type { SanitizedOidcPluginOptions } from "../types";
 import { createPayloadSessionResponse } from "./callback-session";
 import { syncOrProvisionUser } from "./callback-user-sync";
@@ -64,7 +69,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         clientSecret: options.clientSecret,
       });
 
-      let verifiedIdTokenAlg: string | undefined;
+      let verifiedIdTokenMetadata: VerifiedIdTokenMetadata | undefined;
       const claims = await resolveUserClaims({
         idToken: tokens.id_token,
         accessToken: tokens.access_token,
@@ -76,7 +81,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         expectedNonce: nonce,
         allowedAlgorithms: options.allowedAlgorithms,
         onIdTokenVerified: (metadata) => {
-          verifiedIdTokenAlg = metadata.alg;
+          verifiedIdTokenMetadata = metadata;
         },
       });
 
@@ -85,7 +90,8 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         hasSub: Boolean(claims.sub),
         hasEmail: Boolean(claims.email),
         emailVerified: claims.email_verified === true,
-        ...(verifiedIdTokenAlg && { idTokenAlg: verifiedIdTokenAlg }),
+        ...(verifiedIdTokenMetadata?.alg && { idTokenAlg: verifiedIdTokenMetadata.alg }),
+        ...(verifiedIdTokenMetadata?.kid && { idTokenKid: verifiedIdTokenMetadata.kid }),
       });
 
       assertAllowedEmailDomain(claims, options.allowedEmailDomains, request);
