@@ -8,13 +8,13 @@ Modular ESM plugins for [Payload CMS](https://payloadcms.com). Read the full doc
 
 ## Packages
 
-| Package                                                      | Version                                                                                                                         | Description                                                                       |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [`@payload-kit/audit-logs`](./packages/audit-logs)           | [![npm](https://img.shields.io/npm/v/@payload-kit/audit-logs)](https://www.npmjs.com/package/@payload-kit/audit-logs)           | Audit trail and activity logging with field diffs, snapshots, and pruning tasks   |
-| [`@payload-kit/rbac`](./packages/rbac)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/rbac)](https://www.npmjs.com/package/@payload-kit/rbac)                       | Role-based access control and capability engine with typed guards and combinators |
-| [`@payload-kit/oidc`](./packages/oidc)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/oidc)](https://www.npmjs.com/package/@payload-kit/oidc)                       | OpenID Connect and SSO authentication with PKCE, JWKS verification, and Admin UI  |
-| [`@payload-kit/password-policy`](./packages/password-policy) | [![npm](https://img.shields.io/npm/v/@payload-kit/password-policy)](https://www.npmjs.com/package/@payload-kit/password-policy) | Configurable password rules and validation for auth collections                   |
-| [`@payload-kit/language-pt-pt`](./packages/language-pt-pt)   | [![npm](https://img.shields.io/npm/v/@payload-kit/language-pt-pt)](https://www.npmjs.com/package/@payload-kit/language-pt-pt)   | European Portuguese (`pt-PT`) translations for the Payload Admin UI               |
+| Package                                                      | Version                                                                                                                               | Description                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`@payload-kit/audit-logs`](./packages/audit-logs)           | [![npm](https://img.shields.io/npm/v/@payload-kit/audit-logs/alpha)](https://www.npmjs.com/package/@payload-kit/audit-logs)           | Audit trail and activity logging with field diffs, snapshots, and pruning tasks   |
+| [`@payload-kit/rbac`](./packages/rbac)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/rbac/alpha)](https://www.npmjs.com/package/@payload-kit/rbac)                       | Role-based access control and capability engine with typed guards and combinators |
+| [`@payload-kit/oidc`](./packages/oidc)                       | [![npm](https://img.shields.io/npm/v/@payload-kit/oidc/alpha)](https://www.npmjs.com/package/@payload-kit/oidc)                       | OpenID Connect and SSO authentication with PKCE, JWKS verification, and Admin UI  |
+| [`@payload-kit/password-policy`](./packages/password-policy) | [![npm](https://img.shields.io/npm/v/@payload-kit/password-policy/alpha)](https://www.npmjs.com/package/@payload-kit/password-policy) | Configurable password rules and validation for auth collections                   |
+| [`@payload-kit/language-pt-pt`](./packages/language-pt-pt)   | [![npm](https://img.shields.io/npm/v/@payload-kit/language-pt-pt/alpha)](https://www.npmjs.com/package/@payload-kit/language-pt-pt)   | European Portuguese (`pt-PT`) translations for the Payload Admin UI               |
 
 ## Compatibility
 
