@@ -122,7 +122,14 @@ export interface ResolveUserClaimsParameters extends IdTokenVerificationOptions 
   idToken?: string;
   accessToken: string;
   userinfoEndpoint?: string;
-  onIdTokenVerified?: (metadata: VerifiedIdTokenMetadata) => void;
+}
+
+/**
+Result returned by {@link resolveUserClaims}.
+*/
+export interface ResolveUserClaimsResult {
+  claims: OidcUserClaims;
+  idTokenMetadata?: VerifiedIdTokenMetadata;
 }
 
 /**
@@ -130,12 +137,12 @@ Verifies the `id_token` (when present) and merges additional profile claims
 from the `userinfo` endpoint, enforcing `sub` consistency per OIDC Core §5.3.2.
 
 @param parameters - Claims resolution and verification parameters.
-@returns Verified unified OIDC user claims.
+@returns Verified unified OIDC user claims and optional `id_token` JWS metadata.
 @throws OidcTokenError when token verification or subject matching fails.
 */
 export async function resolveUserClaims(
   parameters: ResolveUserClaimsParameters,
-): Promise<OidcUserClaims> {
+): Promise<ResolveUserClaimsResult> {
   const {
     idToken,
     accessToken,
@@ -146,13 +153,13 @@ export async function resolveUserClaims(
     clientId,
     expectedNonce,
     allowedAlgorithms,
-    onIdTokenVerified,
   } = parameters;
 
   let claims: Record<string, unknown> = {};
+  let idTokenMetadata: VerifiedIdTokenMetadata | undefined;
 
   if (idToken) {
-    claims = await verifyIdToken({
+    const verifiedIdToken = await verifyIdToken({
       idToken,
       jwksUri,
       expectedIssuer,
@@ -160,8 +167,9 @@ export async function resolveUserClaims(
       clientId,
       expectedNonce,
       allowedAlgorithms,
-      onVerified: onIdTokenVerified,
     });
+    claims = verifiedIdToken.claims;
+    idTokenMetadata = verifiedIdToken.metadata;
   } else if (expectedNonce) {
     throw new OidcTokenError(
       "sso_invalid_nonce",
@@ -215,7 +223,7 @@ export async function resolveUserClaims(
     );
   }
 
-  return claims as OidcUserClaims;
+  return { claims: claims as OidcUserClaims, idTokenMetadata };
 }
 
 export {
@@ -227,4 +235,5 @@ export {
   type VerifiedIdTokenMetadata,
   verifyIdToken,
   type VerifyIdTokenParameters,
+  type VerifyIdTokenResult,
 } from "./id-token-verifier";

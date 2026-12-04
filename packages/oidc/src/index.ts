@@ -28,9 +28,11 @@ export {
   resolveAllowedAlgorithms,
   resolveUserClaims,
   type ResolveUserClaimsParameters,
+  type ResolveUserClaimsResult,
   type VerifiedIdTokenMetadata,
   verifyIdToken,
   type VerifyIdTokenParameters,
+  type VerifyIdTokenResult,
 } from "./lib/token";
 export { isSafeReturnToUrl, sanitizeReturnToUrl } from "./lib/url";
 export { oidcPlugin } from "./plugin";

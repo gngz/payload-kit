@@ -165,8 +165,8 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         expectedNonce: "nonce-123",
       });
 
-      expect(verified.sub).toBe("user-456");
-      expect(verified.email).toBe("alice@example.com");
+      expect(verified.claims.sub).toBe("user-456");
+      expect(verified.claims.email).toBe("alice@example.com");
     });
 
     it("should reject an expired id_token with sso_token_expired", async () => {
@@ -299,22 +299,20 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         expectedIssuer: issuer,
         clientId,
       });
-      expect(verified.azp).toBe(clientId);
+      expect(verified.claims.azp).toBe(clientId);
     });
 
-    it("should report verified JWS header metadata via onVerified", async () => {
+    it("should return verified JWS header metadata alongside claims", async () => {
       const idToken = await signTestIdToken({ sub: "user-1" });
-      const onVerified = vi.fn();
 
-      await verifyIdToken({
+      const verified = await verifyIdToken({
         idToken,
         jwksUri,
         expectedIssuer: issuer,
         clientId,
-        onVerified,
       });
 
-      expect(onVerified).toHaveBeenCalledWith({ alg: "RS256", kid: "test-key-1" });
+      expect(verified.metadata).toEqual({ alg: "RS256", kid: "test-key-1" });
     });
 
     it("should reject tokens signed with an algorithm excluded by allowedAlgorithms", async () => {
@@ -331,9 +329,8 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
       ).rejects.toMatchObject({ code: "sso_invalid_token" });
     });
 
-    it("should not invoke onVerified when post-signature claim validation fails", async () => {
+    it("should reject when post-signature claim validation fails without returning metadata", async () => {
       const idToken = await signTestIdToken({ sub: "user-1", nonce: "actual-nonce" });
-      const onVerified = vi.fn();
 
       await expect(
         verifyIdToken({
@@ -342,11 +339,8 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
           expectedIssuer: issuer,
           clientId,
           expectedNonce: "different-nonce",
-          onVerified,
         }),
       ).rejects.toMatchObject({ code: "sso_invalid_nonce" });
-
-      expect(onVerified).not.toHaveBeenCalled();
     });
 
     it("should verify post-quantum ML-DSA-65 id_tokens via JWKS when runtime supports ML-DSA", async (ctx) => {
@@ -367,18 +361,16 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         .setExpirationTime("5m")
         .sign(mlDsaPrivateKey);
 
-      const onVerified = vi.fn();
       const verifiedDefault = await verifyIdToken({
         idToken: pqcIdToken,
         jwksUri,
         expectedIssuer: issuer,
         clientId,
         expectedNonce: "pqc-nonce-1",
-        onVerified,
       });
 
-      expect(verifiedDefault.sub).toBe("pqc-user-1");
-      expect(onVerified).toHaveBeenCalledWith({ alg: "ML-DSA-65", kid: "test-pqc-key-1" });
+      expect(verifiedDefault.claims.sub).toBe("pqc-user-1");
+      expect(verifiedDefault.metadata).toEqual({ alg: "ML-DSA-65", kid: "test-pqc-key-1" });
 
       const verifiedPqcOnly = await verifyIdToken({
         idToken: pqcIdToken,
@@ -389,7 +381,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         allowedAlgorithms: ["ML-DSA-65"],
       });
 
-      expect(verifiedPqcOnly.sub).toBe("pqc-user-1");
+      expect(verifiedPqcOnly.claims.sub).toBe("pqc-user-1");
     });
   });
 
@@ -427,7 +419,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
         email: "alice@example.com",
       });
 
-      const claims = await resolveUserClaims({
+      const { claims, idTokenMetadata } = await resolveUserClaims({
         idToken,
         accessToken: "mock-access-token",
         userinfoEndpoint: `${baseUrl}/oauth/userinfo`,
@@ -439,6 +431,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
       expect(claims.sub).toBe("user-456");
       expect(claims.groups).toEqual(["admin"]);
       expect(claims.name).toBe("Alice");
+      expect(idTokenMetadata).toEqual({ alg: "RS256", kid: "test-key-1" });
     });
 
     it("should reject with sso_subject_mismatch when userinfo sub differs from id_token sub", async () => {
@@ -520,7 +513,7 @@ describe("OIDC Token & Claims (JWKS Cryptographic Verification)", () => {
     it("should preserve verified id_token envelope claims when merging userinfo", async () => {
       const idToken = await signTestIdToken({ sub: "user-456", nonce: "nonce-ok" });
 
-      const claims = await resolveUserClaims({
+      const { claims } = await resolveUserClaims({
         idToken,
         accessToken: "mock-access-token",
         userinfoEndpoint: `${baseUrl}/oauth/userinfo-envelope-spoof`,

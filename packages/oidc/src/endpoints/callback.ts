@@ -10,12 +10,7 @@ import {
   resolveServerUrl,
 } from "../lib/http";
 import { resolveSsoRuntimeSettings } from "../lib/settings";
-import {
-  exchangeCodeForTokens,
-  OidcTokenError,
-  resolveUserClaims,
-  type VerifiedIdTokenMetadata,
-} from "../lib/token";
+import { exchangeCodeForTokens, OidcTokenError, resolveUserClaims } from "../lib/token";
 import type { SanitizedOidcPluginOptions } from "../types";
 import { createPayloadSessionResponse } from "./callback-session";
 import { syncOrProvisionUser } from "./callback-user-sync";
@@ -70,8 +65,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         clientSecret: options.clientSecret,
       });
 
-      let verifiedIdTokenMetadata: VerifiedIdTokenMetadata | undefined;
-      const claims = await resolveUserClaims({
+      const { claims, idTokenMetadata } = await resolveUserClaims({
         idToken: tokens.id_token,
         accessToken: tokens.access_token,
         userinfoEndpoint: discovery.userinfo_endpoint,
@@ -81,9 +75,6 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         clientId: options.clientId,
         expectedNonce: nonce,
         allowedAlgorithms: options.allowedAlgorithms,
-        onIdTokenVerified: (metadata) => {
-          verifiedIdTokenMetadata = metadata;
-        },
       });
 
       request.payload.logger.debug?.({
@@ -91,8 +82,8 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         hasSub: Boolean(claims.sub),
         hasEmail: Boolean(claims.email),
         emailVerified: claims.email_verified === true,
-        ...(verifiedIdTokenMetadata?.alg && { idTokenAlg: verifiedIdTokenMetadata.alg }),
-        ...(verifiedIdTokenMetadata?.kid && { idTokenKid: verifiedIdTokenMetadata.kid }),
+        ...(idTokenMetadata?.alg && { idTokenAlg: idTokenMetadata.alg }),
+        ...(idTokenMetadata?.kid && { idTokenKid: idTokenMetadata.kid }),
       });
 
       assertAllowedEmailDomain(claims, options.allowedEmailDomains, request);

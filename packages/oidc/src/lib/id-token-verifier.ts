@@ -134,7 +134,14 @@ Parameters accepted by {@link verifyIdToken}.
 */
 export interface VerifyIdTokenParameters extends IdTokenVerificationOptions {
   idToken: string;
-  onVerified?: (metadata: VerifiedIdTokenMetadata) => void;
+}
+
+/**
+Result returned by {@link verifyIdToken}.
+*/
+export interface VerifyIdTokenResult {
+  claims: Record<string, unknown>;
+  metadata: VerifiedIdTokenMetadata;
 }
 
 /**
@@ -142,12 +149,12 @@ Cryptographically verifies an OIDC `id_token` using the provider's remote JWKS,
 validating signature, `exp`, `nbf`, `aud`, `iss`, and optional `nonce`.
 
 @param parameters - Verification parameters.
-@returns Verified JWT claims object.
+@returns Verified JWT claims and JWS header metadata.
 @throws OidcTokenError if signature or any mandatory claim verification fails.
 */
 export async function verifyIdToken(
   parameters: VerifyIdTokenParameters,
-): Promise<Record<string, unknown>> {
+): Promise<VerifyIdTokenResult> {
   const {
     idToken,
     jwksUri,
@@ -156,7 +163,6 @@ export async function verifyIdToken(
     clientId,
     expectedNonce,
     allowedAlgorithms,
-    onVerified,
   } = parameters;
 
   if (!jwksUri) {
@@ -239,7 +245,5 @@ export async function verifyIdToken(
     );
   }
 
-  onVerified?.(verifiedMetadata);
-
-  return payload;
+  return { claims: payload, metadata: verifiedMetadata };
 }
