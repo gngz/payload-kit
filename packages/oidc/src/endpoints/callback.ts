@@ -50,6 +50,7 @@ export function createCallbackHandler(options: SanitizedOidcPluginOptions): Payl
         request,
         serverUrl,
         adminRoute,
+        options.stateSigningSecret,
       );
 
       request.payload.logger.debug?.({

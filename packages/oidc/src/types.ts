@@ -357,6 +357,13 @@ export interface OidcPluginOptions<TRole = string> {
   autoCreateUser?: boolean;
 
   /**
+  Optional dedicated secret used to sign and verify OIDC `state` tokens via HMAC-SHA512.
+  When omitted, a domain-separated 512-bit key is derived automatically from `payload.secret`
+  using HKDF-SHA512. Must be non-empty when provided.
+  */
+  stateSigningSecret?: string;
+
+  /**
   Optional allowlist of asymmetric JWS algorithms accepted when verifying `id_token`
   signatures against the provider's JWKS. Defaults to classical RSA/ECDSA/EdDSA
   and post-quantum NIST FIPS 204 ML-DSA (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`, RFC 9964;

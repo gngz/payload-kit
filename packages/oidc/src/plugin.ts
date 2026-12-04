@@ -10,6 +10,7 @@ import {
 import { createAuthorizeHandler } from "./endpoints/authorize";
 import { createCallbackHandler } from "./endpoints/callback";
 import { createSsoSettingsGlobal } from "./globals/sso-settings";
+import { resolveStateSigningSecret } from "./lib/crypto";
 import { getOidcDiscovery } from "./lib/discovery";
 import { resolveAllowedAlgorithms } from "./lib/id-token-verifier";
 import type { OidcPluginOptions, SanitizedOidcPluginOptions } from "./types";
@@ -89,6 +90,10 @@ export function oidcPlugin<TRole = string>(options: OidcPluginOptions<TRole>): P
 
     if (options.allowedAlgorithms) {
       resolveAllowedAlgorithms(options.allowedAlgorithms);
+    }
+
+    if (options.stateSigningSecret !== undefined) {
+      resolveStateSigningSecret(options.stateSigningSecret);
     }
 
     const config: Config = { ...incomingConfig };

@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify } from "jose";
 
 import { DEFAULT_FETCH_TIMEOUT_MS, TOKEN_CLOCK_SKEW_SECONDS } from "../constants";
+import { isConstantTimeEqual } from "./crypto";
 import { isMatchingIssuer } from "./discovery";
 
 /**
@@ -219,7 +220,10 @@ export async function verifyIdToken(
     );
   }
 
-  if (expectedNonce && payload.nonce !== expectedNonce) {
+  if (
+    expectedNonce &&
+    (typeof payload.nonce !== "string" || !isConstantTimeEqual(payload.nonce, expectedNonce))
+  ) {
     throw new OidcTokenError("sso_invalid_nonce", "OIDC ID token nonce validation failed.");
   }
 
