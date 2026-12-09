@@ -32,6 +32,9 @@ jobs:
           NEXT_PUBLIC_SITE_URL: ${{ vars.WEBSITE_SITE_URL || 'https://payload-kit.pages.dev' }}
         run: pnpm docs:build
 
+      - name: Install Wrangler
+        run: npm install -g wrangler@4.171.0
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
