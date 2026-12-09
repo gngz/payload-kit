@@ -6,7 +6,9 @@ on:
     paths:
       - "apps/website/**"
       - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/docs.yml"
+      - ".github/actions/setup/**"
   workflow_dispatch:
 
 permissions:
@@ -23,23 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 26.14.0
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       - name: Build static website
         env:
           NEXT_PUBLIC_SITE_URL: ${{ vars.WEBSITE_SITE_URL || 'https://payload-kit.pages.dev' }}
         run: pnpm docs:build
-
-      - name: Install Wrangler
-        run: npm install -g wrangler@4.170.0
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3

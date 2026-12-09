@@ -1,7 +1,7 @@
 import type { Config } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { languagePtPtPlugin, payloadPluginPtPt, ptPtPlugin } from "../src/plugin";
+import { languagePtPtPlugin } from "../src/plugin";
 import { ptPT } from "../src/translations/pt-pt";
 
 describe("@payload-kit/language-pt-pt", () => {
@@ -117,11 +117,6 @@ describe("@payload-kit/language-pt-pt", () => {
       const registeredPt = updatedConfig.i18n?.supportedLanguages?.pt;
       expect(registeredPt?.translations.general.dashboard).toBe("Painel Seguro");
       expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    });
-
-    it("should export aliases for backwards compatibility", () => {
-      expect(payloadPluginPtPt).toBe(languagePtPtPlugin);
-      expect(ptPtPlugin).toBe(languagePtPtPlugin);
     });
   });
 });

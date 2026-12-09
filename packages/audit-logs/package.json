@@ -46,9 +46,6 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
     "@payload-kit/internal-utils": "workspace:*"
   },

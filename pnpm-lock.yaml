@@ -272,9 +272,6 @@ importers:
       husky:
         specifier: ^9.1.7
         version: 9.1.7
-      jose:
-        specifier: 'catalog:'
-        version: 6.3.0
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
@@ -378,9 +375,6 @@ importers:
       payload:
         specifier: ^3.0.0
         version: 3.94.2(graphql@16.15.0)(supports-color@7.2.0)(typescript@6.0.3)
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@payload-kit/internal-utils':
         specifier: workspace:*
