@@ -1,14 +1,36 @@
 import type { PayloadHandler } from "payload";
-import { z } from "zod";
 
 import type { AuditPluginOptions } from "../types";
 import { isDefaultAdminUser } from "../utils/access";
 import { pruneAuditLogs } from "../utils/prune";
 
-const pruneBodySchema = z.object({
-  days: z.number().int().min(1).max(36_500).optional(),
-  maxRecords: z.number().int().min(1).max(1_000_000).optional(),
-});
+interface PruneBody {
+  days?: number;
+  maxRecords?: number;
+}
+
+function isPositiveBoundedInt(value: unknown, max: number): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value <= max;
+}
+
+function parsePruneBody(raw: unknown): PruneBody | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const record = raw as Record<string, unknown>;
+  const days = Object.hasOwn(record, "days") ? record.days : undefined;
+  const maxRecords = Object.hasOwn(record, "maxRecords") ? record.maxRecords : undefined;
+
+  if (days !== undefined && !isPositiveBoundedInt(days, 36_500)) {
+    return undefined;
+  }
+  if (maxRecords !== undefined && !isPositiveBoundedInt(maxRecords, 1_000_000)) {
+    return undefined;
+  }
+
+  return { days, maxRecords };
+}
 
 /**
 Creates the POST `/prune` endpoint handler for the Audit Logs collection.
@@ -31,7 +53,7 @@ export function createPruneAuditLogsHandler(
       return Response.json({ error: "Unauthorized" }, { status: 403 });
     }
 
-    let body: z.infer<typeof pruneBodySchema> = {};
+    let body: PruneBody = {};
     if (typeof request.text === "function") {
       const bodyText = await request.text();
       const rawText = bodyText.trim();
@@ -42,11 +64,11 @@ export function createPruneAuditLogsHandler(
         } catch {
           return Response.json({ error: "Invalid JSON body" }, { status: 400 });
         }
-        const validation = pruneBodySchema.safeParse(parsedJson);
-        if (!validation.success) {
+        const validated = parsePruneBody(parsedJson);
+        if (!validated) {
           return Response.json({ error: "Invalid prune parameters" }, { status: 400 });
         }
-        body = validation.data;
+        body = validated;
       }
     } else if (typeof request.json === "function") {
       let rawJson: unknown;
@@ -59,11 +81,11 @@ export function createPruneAuditLogsHandler(
         rawJson = undefined;
       }
       if (rawJson !== undefined) {
-        const validation = pruneBodySchema.safeParse(rawJson);
-        if (!validation.success) {
+        const validated = parsePruneBody(rawJson);
+        if (!validated) {
           return Response.json({ error: "Invalid prune parameters" }, { status: 400 });
         }
-        body = validation.data;
+        body = validated;
       }
     }
 

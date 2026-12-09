@@ -85,11 +85,3 @@ export interface LanguagePtPtPluginOptions {
   */
   overrides?: DeepPartial<Language["translations"]>;
 }
-
-/**
-Backward compatibility alias for {@link LanguagePtPtPluginOptions}.
-
-@deprecated Prefer using {@link LanguagePtPtPluginOptions}.
-@public
-*/
-export type PtPtPluginOptions = LanguagePtPtPluginOptions;
