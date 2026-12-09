@@ -1,6 +1,6 @@
 {
   "name": "@payload-kit/oidc",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "OpenID Connect (OIDC) & SSO authentication plugin for Payload CMS",
   "type": "module",
   "sideEffects": [

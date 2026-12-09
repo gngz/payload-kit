@@ -1,6 +1,6 @@
 {
   "name": "@payload-kit/audit-logs",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Audit trail and activity logging plugin for Payload CMS",
   "type": "module",
   "sideEffects": false,
