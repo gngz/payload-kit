@@ -22,9 +22,6 @@ export default defineConfig([
     dts: true,
     sourcemap: true,
     clean: false,
-    deps: {
-      alwaysBundle: [/^@payload-kit\/internal-utils/],
-    },
     plugins: [
       {
         name: "externalize-css-module",
