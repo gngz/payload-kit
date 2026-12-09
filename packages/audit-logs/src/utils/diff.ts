@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { AuditDiff } from "../types";
 import {
   DEFAULT_INTERNAL_FIELDS,
@@ -19,33 +21,6 @@ export interface DiffOptions {
   Whitelist of fields to include in diff comparison.
   */
   includeFields?: string[];
-}
-
-/**
-Compares two objects or primitive values to determine structural equality.
-
-@param a - First value.
-@param b - Second value.
-@returns True if both values are deeply equivalent.
-*/
-function isEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) {
-    return true;
-  }
-
-  if (a instanceof Date && b instanceof Date) {
-    return a.getTime() === b.getTime();
-  }
-
-  if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) {
-    try {
-      return JSON.stringify(a) === JSON.stringify(b);
-    } catch {
-      return false;
-    }
-  }
-
-  return false;
 }
 
 /**
@@ -92,7 +67,7 @@ export function calculateDiff(
     const sanitizedPrevious = sanitizeDataWithSet(previous[key], allExcludedLower);
     const sanitizedCurrent = sanitizeDataWithSet(current[key], allExcludedLower);
 
-    if (isEqual(sanitizedPrevious, sanitizedCurrent)) {
+    if (isDeepStrictEqual(sanitizedPrevious, sanitizedCurrent)) {
       continue;
     }
 
@@ -146,7 +121,7 @@ export function getChangedSensitiveFields(
       continue;
     }
 
-    if (!isEqual(previous[key], current[key])) {
+    if (!isDeepStrictEqual(previous[key], current[key])) {
       changed.push(key);
     }
   }

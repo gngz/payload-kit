@@ -17,5 +17,8 @@ describe("@payload-kit/language-pt-pt types", () => {
     expectTypeOf<{ nested?: { label?: string } }>().toExtend<
       DeepPartial<{ nested: { label: string } }>
     >();
+    expectTypeOf<{ format?: (count: number) => string }>().toExtend<
+      DeepPartial<{ format: (count: number) => string }>
+    >();
   });
 });
