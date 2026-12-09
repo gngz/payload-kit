@@ -59,7 +59,7 @@ export interface LanguagePtPtPluginOptions {
   languagePtPtPlugin({ languageKey: 'pt-PT' })
   ```
   */
-  languageKey?: "pt" | "pt-PT" | string;
+  languageKey?: "pt" | "pt-PT" | (string & {});
 
   /**
   Custom translation overrides to deeply extend or replace specific dictionary keys.
