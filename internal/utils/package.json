@@ -13,6 +13,6 @@
     "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=20.20.2"
+    "node": ">=26.15.0"
   }
 }
