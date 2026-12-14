@@ -40,5 +40,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: "4.171.0"
+          wranglerVersion: "4.173.1"
           command: pages deploy apps/website/out --project-name=payload-kit --branch=main
