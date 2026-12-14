@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=22.24.0"
+    "node": ">=26.15.0"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "^3.96.0",
