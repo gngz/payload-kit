@@ -6,6 +6,7 @@
     "installation",
     "---Security & Access---",
     "plugins/oidc",
+    "plugins/totp",
     "plugins/rbac",
     "plugins/audit-logs",
     "plugins/password-policy",

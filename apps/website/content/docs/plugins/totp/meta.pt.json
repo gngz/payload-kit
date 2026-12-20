@@ -1,0 +1,6 @@
+{
+  "title": "TOTP 2FA",
+  "icon": "ShieldCheck",
+  "defaultOpen": false,
+  "pages": ["index"]
+}
