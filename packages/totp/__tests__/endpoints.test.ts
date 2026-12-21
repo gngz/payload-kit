@@ -31,6 +31,8 @@ vi.mock("payload/shared", () => ({
 }));
 
 const PAYLOAD_SECRET = "test-secret-for-totp-endpoint-suite-123456";
+const HOST_PENDING_MFA_COOKIE = `__Host-${COOKIE_PENDING_MFA_NAME}`;
+const HOST_PENDING_SETUP_COOKIE = `__Host-${COOKIE_PENDING_SETUP_NAME}`;
 
 function extractCookieValue(response: Response, cookieName: string): string | undefined {
   const setCookies = response.headers.getSetCookie?.() ?? [];
@@ -56,6 +58,9 @@ function createHarness(pluginOptions: TotpPluginOptions = {}) {
         totpBackupCodes: null,
         totpLastUsedCounter: null,
         totpVerifiedAt: null,
+        totpFailedAttempts: 0,
+        totpChallengeNonce: null,
+        sessions: [],
       },
     ],
   ]);
@@ -86,7 +91,9 @@ function createHarness(pluginOptions: TotpPluginOptions = {}) {
     },
     login: vi.fn(async ({ data }: { data: { email: string; password: string } }) => {
       if (data.email === "alice@example.com" && data.password === "CorrectHorse1!") {
-        return { token: "direct-login-jwt", user: usersStore.get("user-1") };
+        const user = usersStore.get("user-1")!;
+        user.sessions = [...(user.sessions ?? []), { id: "temp-login-sid" }];
+        return { token: "direct-login-jwt", sid: "temp-login-sid", user: { ...user } };
       }
       throw new Error("Invalid credentials");
     }),
@@ -97,15 +104,37 @@ function createHarness(pluginOptions: TotpPluginOptions = {}) {
       }
       return { ...user };
     }),
-    update: vi.fn(async ({ id, data }: { id: string | number; data: Record<string, unknown> }) => {
-      const existing = usersStore.get(String(id));
-      if (!existing) {
-        throw new Error("Not found");
-      }
-      const updated = { ...existing, ...data } as TotpUserDocument;
-      usersStore.set(String(id), updated);
-      return { ...updated };
-    }),
+    update: vi.fn(
+      async (arguments_: {
+        id?: string | number;
+        where?: { and?: Array<Record<string, { equals: unknown }>> };
+        data: Record<string, unknown>;
+      }) => {
+        if (arguments_.where?.and) {
+          const idClause = arguments_.where.and.find((clause) => "id" in clause);
+          const nonceClause = arguments_.where.and.find((clause) => "totpChallengeNonce" in clause);
+          const targetId = String(idClause?.id?.equals ?? "");
+          const expectedNonce = nonceClause?.totpChallengeNonce?.equals;
+          const existing = usersStore.get(targetId);
+
+          if (!existing || existing.totpChallengeNonce !== expectedNonce) {
+            return { docs: [] };
+          }
+
+          const updated = { ...existing, ...arguments_.data } as TotpUserDocument;
+          usersStore.set(targetId, updated);
+          return { docs: [{ ...updated }] };
+        }
+
+        const existing = usersStore.get(String(arguments_.id));
+        if (!existing) {
+          throw new Error("Not found");
+        }
+        const updated = { ...existing, ...arguments_.data } as TotpUserDocument;
+        usersStore.set(String(arguments_.id), updated);
+        return { ...updated };
+      },
+    ),
   };
 
   async function callEndpoint(
@@ -148,7 +177,7 @@ function createHarness(pluginOptions: TotpPluginOptions = {}) {
 
 describe("TOTP endpoints end-to-end flows", () => {
   it("completes setup, verify-setup, status, two-step login, backup code consumption, and disable", async () => {
-    const { callEndpoint } = createHarness({ issuer: "Acme", backupCodeCount: 4 });
+    const { callEndpoint, usersStore } = createHarness({ issuer: "Acme", backupCodeCount: 4 });
 
     // 1. Unauthenticated status -> 401
     const unauthStatus = await callEndpoint("get", "/totp/status");
@@ -166,20 +195,20 @@ describe("TOTP endpoints end-to-end flows", () => {
     });
     expect(extractCookieValue(directLogin, "payload-token")).toBe("direct-login-jwt");
 
-    // 3. Setup generates secret + otpauthUrl + pending setup cookie
+    // 3. Setup generates secret + otpauthUrl + __Host- pending setup cookie
     const setupResponse = await callEndpoint("post", "/totp/setup", {
       user: { id: "user-1", collection: "users" },
     });
     expect(setupResponse.status).toBe(200);
     const setupData = (await setupResponse.json()) as { secret: string; otpauthUrl: string };
     expect(setupData.otpauthUrl).toContain("otpauth://totp/Acme:alice%40example.com");
-    const setupCookie = extractCookieValue(setupResponse, COOKIE_PENDING_SETUP_NAME);
+    const setupCookie = extractCookieValue(setupResponse, HOST_PENDING_SETUP_COOKIE);
     expect(setupCookie).toBeDefined();
 
     // 4. Verify setup with wrong code fails
     const badVerifySetup = await callEndpoint("post", "/totp/verify-setup", {
       user: { id: "user-1", collection: "users" },
-      cookies: { [COOKIE_PENDING_SETUP_NAME]: setupCookie! },
+      cookies: { [HOST_PENDING_SETUP_COOKIE]: setupCookie! },
       body: { code: "000000" },
     });
     expect(badVerifySetup.status).toBe(400);
@@ -188,7 +217,7 @@ describe("TOTP endpoints end-to-end flows", () => {
     const initialCode = generateTotpCode(setupData.secret);
     const verifySetupResponse = await callEndpoint("post", "/totp/verify-setup", {
       user: { id: "user-1", collection: "users" },
-      cookies: { [COOKIE_PENDING_SETUP_NAME]: setupCookie! },
+      cookies: { [HOST_PENDING_SETUP_COOKIE]: setupCookie! },
       body: { code: initialCode },
     });
     expect(verifySetupResponse.status).toBe(200);
@@ -210,26 +239,27 @@ describe("TOTP endpoints end-to-end flows", () => {
       required: false,
     });
 
-    // 7. Login now requires TOTP and does NOT emit payload-token
+    // 7. Login now requires TOTP, strips premature session, and ignores unsafe returnTo
     const mfaLogin = await callEndpoint("post", "/totp/login", {
       body: { email: "alice@example.com", password: "CorrectHorse1!", returnTo: "/admin" },
     });
     expect(mfaLogin.status).toBe(200);
     expect(await mfaLogin.json()).toEqual({ requiresTotp: true, requiresSetup: false });
     expect(extractCookieValue(mfaLogin, "payload-token")).toBeUndefined();
-    const pendingMfaCookie = extractCookieValue(mfaLogin, COOKIE_PENDING_MFA_NAME);
+    expect(usersStore.get("user-1")?.sessions).toEqual([]);
+    const pendingMfaCookie = extractCookieValue(mfaLogin, HOST_PENDING_MFA_COOKIE);
     expect(pendingMfaCookie).toBeDefined();
 
     // 8. Replay of the exact code used during setup is rejected (anti-replay)
     const replayAttempt = await callEndpoint("post", "/totp/verify", {
-      cookies: { [COOKIE_PENDING_MFA_NAME]: pendingMfaCookie! },
+      cookies: { [HOST_PENDING_MFA_COOKIE]: pendingMfaCookie! },
       body: { code: initialCode },
     });
     expect(replayAttempt.status).toBe(401);
 
-    // 9. Backup code succeeds, consumes 1 code, and issues Payload session cookie
+    // 9. Backup code succeeds, consumes 1 code, clears challenge nonce, and issues Payload session cookie
     const backupVerify = await callEndpoint("post", "/totp/verify", {
-      cookies: { [COOKIE_PENDING_MFA_NAME]: pendingMfaCookie! },
+      cookies: { [HOST_PENDING_MFA_COOKIE]: pendingMfaCookie! },
       body: { code: verifySetupData.backupCodes[0]! },
     });
     expect(backupVerify.status).toBe(200);
@@ -245,9 +275,17 @@ describe("TOTP endpoints end-to-end flows", () => {
     expect(backupVerifyData.remainingBackupCodes).toBe(3);
     expect(backupVerifyData.returnTo).toBe("/admin");
     expect(backupVerifyData.user.totpSecret).toBeUndefined();
+    expect(backupVerifyData.user.totpChallengeNonce).toBeUndefined();
     expect(extractCookieValue(backupVerify, "payload-token")).toBe("mock-payload-jwt");
 
-    // 10. Disable with another backup code succeeds
+    // 10. Replaying the already-consumed MFA cookie fails with 401
+    const consumedReplay = await callEndpoint("post", "/totp/verify", {
+      cookies: { [HOST_PENDING_MFA_COOKIE]: pendingMfaCookie! },
+      body: { code: verifySetupData.backupCodes[1]! },
+    });
+    expect(consumedReplay.status).toBe(401);
+
+    // 11. Disable with another backup code succeeds
     const disableResponse = await callEndpoint("post", "/totp/disable", {
       user: { id: "user-1", collection: "users" },
       body: { code: verifySetupData.backupCodes[1]! },
@@ -259,28 +297,32 @@ describe("TOTP endpoints end-to-end flows", () => {
   it("enforces TOTP setup during login and blocks disabling when enforce is true", async () => {
     const { callEndpoint } = createHarness({ enforce: true });
 
-    // Login triggers requiresSetup
+    // Login triggers requiresSetup and strips unsafe returnTo
     const loginResponse = await callEndpoint("post", "/totp/login", {
-      body: { email: "alice@example.com", password: "CorrectHorse1!" },
+      body: {
+        email: "alice@example.com",
+        password: "CorrectHorse1!",
+        returnTo: "https://evil.example/phish",
+      },
     });
     expect(loginResponse.status).toBe(200);
     expect(await loginResponse.json()).toEqual({ requiresTotp: false, requiresSetup: true });
-    const pendingSetupAuthCookie = extractCookieValue(loginResponse, COOKIE_PENDING_MFA_NAME);
+    const pendingSetupAuthCookie = extractCookieValue(loginResponse, HOST_PENDING_MFA_COOKIE);
     expect(pendingSetupAuthCookie).toBeDefined();
 
     // User can call /totp/setup using the pending setup MFA cookie
     const setupResponse = await callEndpoint("post", "/totp/setup", {
-      cookies: { [COOKIE_PENDING_MFA_NAME]: pendingSetupAuthCookie! },
+      cookies: { [HOST_PENDING_MFA_COOKIE]: pendingSetupAuthCookie! },
     });
     expect(setupResponse.status).toBe(200);
     const { secret } = (await setupResponse.json()) as { secret: string };
-    const setupSecretCookie = extractCookieValue(setupResponse, COOKIE_PENDING_SETUP_NAME);
+    const setupSecretCookie = extractCookieValue(setupResponse, HOST_PENDING_SETUP_COOKIE);
 
     // Completing verify-setup mints the Payload session cookie directly
     const verifyResponse = await callEndpoint("post", "/totp/verify-setup", {
       cookies: {
-        [COOKIE_PENDING_MFA_NAME]: pendingSetupAuthCookie!,
-        [COOKIE_PENDING_SETUP_NAME]: setupSecretCookie!,
+        [HOST_PENDING_MFA_COOKIE]: pendingSetupAuthCookie!,
+        [HOST_PENDING_SETUP_COOKIE]: setupSecretCookie!,
       },
       body: { code: generateTotpCode(secret) },
     });
@@ -295,7 +337,7 @@ describe("TOTP endpoints end-to-end flows", () => {
     expect(disableResponse.status).toBe(403);
   });
 
-  it("invalidates pending MFA challenge after maxPendingAttempts and supports backup code regeneration", async () => {
+  it("enforces server-side attempt limits even if the attacker replays the original cookie", async () => {
     const { callEndpoint, usersStore } = createHarness({ maxPendingAttempts: 2 });
 
     // Enroll user
@@ -303,10 +345,10 @@ describe("TOTP endpoints end-to-end flows", () => {
       user: { id: "user-1", collection: "users" },
     });
     const { secret } = (await setupResponse.json()) as { secret: string };
-    const setupCookie = extractCookieValue(setupResponse, COOKIE_PENDING_SETUP_NAME)!;
+    const setupCookie = extractCookieValue(setupResponse, HOST_PENDING_SETUP_COOKIE)!;
     await callEndpoint("post", "/totp/verify-setup", {
       user: { id: "user-1", collection: "users" },
-      cookies: { [COOKIE_PENDING_SETUP_NAME]: setupCookie },
+      cookies: { [HOST_PENDING_SETUP_COOKIE]: setupCookie },
       body: { code: generateTotpCode(secret) },
     });
 
@@ -328,26 +370,33 @@ describe("TOTP endpoints end-to-end flows", () => {
     expect(goodRegen.status).toBe(200);
     expect(((await goodRegen.json()) as { backupCodes: string[] }).backupCodes).toHaveLength(8);
 
-    // Attempt limiting on /totp/verify
+    // Attempt limiting on /totp/verify — replay the EXACT SAME initial cookie twice
     const loginResponse = await callEndpoint("post", "/totp/login", {
       body: { email: "alice@example.com", password: "CorrectHorse1!" },
     });
-    const cookie1 = extractCookieValue(loginResponse, COOKIE_PENDING_MFA_NAME)!;
+    const initialCookie = extractCookieValue(loginResponse, HOST_PENDING_MFA_COOKIE)!;
 
     const fail1 = await callEndpoint("post", "/totp/verify", {
-      cookies: { [COOKIE_PENDING_MFA_NAME]: cookie1 },
+      cookies: { [HOST_PENDING_MFA_COOKIE]: initialCookie },
       body: { code: "000000" },
     });
     expect(fail1.status).toBe(401);
     expect(await fail1.json()).toMatchObject({ remainingAttempts: 1 });
-    const cookie2 = extractCookieValue(fail1, COOKIE_PENDING_MFA_NAME)!;
 
+    // Replaying initialCookie still hits 429 because attempts are tracked server-side
     const fail2 = await callEndpoint("post", "/totp/verify", {
-      cookies: { [COOKIE_PENDING_MFA_NAME]: cookie2 },
+      cookies: { [HOST_PENDING_MFA_COOKIE]: initialCookie },
       body: { code: "000000" },
     });
     expect(fail2.status).toBe(429);
-    expect(extractCookieValue(fail2, COOKIE_PENDING_MFA_NAME)).toBe("");
+    expect(extractCookieValue(fail2, HOST_PENDING_MFA_COOKIE)).toBe("");
+
+    // Subsequent replay is rejected immediately because challenge nonce was revoked
+    const fail3 = await callEndpoint("post", "/totp/verify", {
+      cookies: { [HOST_PENDING_MFA_COOKIE]: initialCookie },
+      body: { code: generateTotpCode(secret) },
+    });
+    expect(fail3.status).toBe(401);
   });
 
   it("rejects bad login credentials with 401", async () => {

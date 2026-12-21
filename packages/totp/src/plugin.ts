@@ -18,7 +18,7 @@ import { createLoginHandler, createVerifyLoginHandler } from "./endpoints/login"
 import { createDisableHandler, createRegenerateBackupCodesHandler } from "./endpoints/manage";
 import { createSetupHandler, createVerifySetupHandler } from "./endpoints/setup";
 import { createStatusHandler } from "./endpoints/status";
-import { resolveExplicitSecret } from "./lib/crypto";
+import { resolveOptionalKeyMaterial } from "./lib/crypto";
 import type { ResolvedTotpPluginOptions, TotpPluginOptions } from "./types";
 
 function normalizeEndpointPrefix(prefix: string | undefined): string {
@@ -36,13 +36,16 @@ Resolves and validates user-provided {@link TotpPluginOptions} into internal def
 @param options - User plugin options.
 @returns Validated resolved options.
 */
+const OPTION_ENCRYPTION = "encryptionSecret";
+const OPTION_TOKEN_SIGNING = "tokenSigningSecret";
+
 export function resolveTotpPluginOptions(
   options: TotpPluginOptions = {},
 ): ResolvedTotpPluginOptions {
-  const encryptionSecret = resolveExplicitSecret(options.encryptionSecret, "encryptionSecret");
-  const tokenSigningSecret = resolveExplicitSecret(
+  const encryptionKey = resolveOptionalKeyMaterial(options.encryptionSecret, OPTION_ENCRYPTION);
+  const tokenSigningKey = resolveOptionalKeyMaterial(
     options.tokenSigningSecret,
-    "tokenSigningSecret",
+    OPTION_TOKEN_SIGNING,
   );
 
   const period = options.period ?? DEFAULT_TOTP_PERIOD;
@@ -86,8 +89,8 @@ export function resolveTotpPluginOptions(
     window,
     backupCodeCount,
     enforce: options.enforce ?? false,
-    encryptionSecret,
-    tokenSigningSecret,
+    encryptionSecret: encryptionKey,
+    tokenSigningSecret: tokenSigningKey,
     pendingTokenTtlSeconds,
     setupTokenTtlSeconds,
     maxPendingAttempts,

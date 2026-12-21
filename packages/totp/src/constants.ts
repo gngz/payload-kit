@@ -77,4 +77,6 @@ export const TOTP_FIELDS = {
   backupCodes: "totpBackupCodes",
   lastUsedCounter: "totpLastUsedCounter",
   verifiedAt: "totpVerifiedAt",
+  failedAttempts: "totpFailedAttempts",
+  challengeNonce: "totpChallengeNonce",
 } as const;

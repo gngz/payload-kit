@@ -6,6 +6,7 @@ import {
   encryptTotpSecret,
   generateBackupCodes,
   hashBackupCode,
+  isConstantTimeEqual,
   serializeCookie,
   signPendingToken,
 } from "../lib/crypto";
@@ -25,6 +26,7 @@ import {
   parseJsonBody,
   readPendingMfaCookie,
   readPendingSetupCookie,
+  resolveTotpCookieName,
   sanitizeUserForResponse,
 } from "./helpers";
 
@@ -58,11 +60,16 @@ async function resolveSetupActor(
   }
 
   const pendingMfa = readPendingMfaCookie(request, options);
-  if (pendingMfa && pendingMfa.purpose === "setup") {
+  if (pendingMfa && pendingMfa.purpose === "setup" && pendingMfa.nonce) {
     const user = await findUserById(request, options.userCollectionSlug, pendingMfa.userId);
-    return user
+    return user &&
+      typeof user.totpChallengeNonce === "string" &&
+      isConstantTimeEqual(pendingMfa.nonce, user.totpChallengeNonce)
       ? { user, pendingMfa }
-      : jsonResponse({ error: "user_not_found", message: "User account not found." }, 404);
+      : jsonResponse(
+          { error: "totp_challenge_expired", message: "MFA setup challenge expired or invalid." },
+          401,
+        );
   }
 
   return jsonResponse(
@@ -126,16 +133,21 @@ export function createSetupHandler(options: ResolvedTotpPluginOptions): PayloadH
       period: options.period,
     });
 
+    const isSecure = isSecureRequest(request);
     const headers = new Headers();
     headers.append(
       "Set-Cookie",
-      serializeCookie(COOKIE_PENDING_SETUP_NAME, signedCookieValue, {
-        maxAge: options.setupTokenTtlSeconds,
-        httpOnly: true,
-        sameSite: "Lax",
-        secure: isSecureRequest(request),
-        path: "/",
-      }),
+      serializeCookie(
+        resolveTotpCookieName(COOKIE_PENDING_SETUP_NAME, isSecure),
+        signedCookieValue,
+        {
+          maxAge: options.setupTokenTtlSeconds,
+          httpOnly: true,
+          sameSite: "Lax",
+          secure: isSecure,
+          path: "/",
+        },
+      ),
     );
 
     return jsonResponse(
@@ -233,6 +245,8 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
         [TOTP_FIELDS.backupCodes]: hashedBackupCodes,
         [TOTP_FIELDS.lastUsedCounter]: verification.counter,
         [TOTP_FIELDS.verifiedAt]: new Date().toISOString(),
+        [TOTP_FIELDS.challengeNonce]: null,
+        [TOTP_FIELDS.failedAttempts]: 0,
       } as Record<string, unknown>,
       req: request,
     })) as unknown as TotpUserDocument;

@@ -4,6 +4,9 @@ import { generatePayloadCookie } from "payload";
 import { COOKIE_PENDING_MFA_NAME, TOTP_FIELDS } from "../constants";
 import {
   decryptTotpSecret,
+  generateChallengeNonce,
+  isConstantTimeEqual,
+  isSafeReturnToUrl,
   serializeCookie,
   signPendingToken,
   verifyAndConsumeBackupCode,
@@ -20,14 +23,24 @@ import {
   jsonResponse,
   parseJsonBody,
   readPendingMfaCookie,
+  resolveTotpCookieName,
   sanitizeUserForResponse,
 } from "./helpers";
+
+function stripSessionById(
+  sessions: TotpUserDocument["sessions"],
+  sid: string | undefined,
+): Array<{ id?: string; [key: string]: unknown }> | undefined {
+  return sid && Array.isArray(sessions)
+    ? sessions.filter((session) => session?.id !== sid)
+    : undefined;
+}
 
 /**
 Creates the `POST /totp/login` endpoint handler for two-step password + TOTP authentication.
 When TOTP is enabled (or enforced) for the user, no Payload session cookie is emitted; instead
-a short-lived signed `HttpOnly` pending MFA cookie is set and `{ requiresTotp }` or
-`{ requiresSetup }` is returned.
+a short-lived signed `HttpOnly` pending MFA cookie bound to a server-side challenge nonce is set
+and `{ requiresTotp }` or `{ requiresSetup }` is returned.
 
 @param options - Resolved TOTP plugin options.
 @returns PayloadHandler.
@@ -45,15 +58,24 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
       );
     }
 
-    const returnTo = typeof body?.returnTo === "string" ? body.returnTo : undefined;
+    const safeReturnTo = isSafeReturnToUrl(body?.returnTo) ? body.returnTo : undefined;
 
-    let loginResult: { token?: string; user?: { id: string | number } };
+    // Suppress premature audit-log login entries until we know whether TOTP is required.
+    const loginRequest = {
+      ...request,
+      context: {
+        ...request.context,
+        skipAudit: true,
+      },
+    } as PayloadRequest;
+
+    let loginResult: { token?: string; sid?: string; user?: { id: string | number } };
     try {
       loginResult = (await request.payload.login({
         collection: options.userCollectionSlug as "users",
         data: { email, password },
-        req: request,
-      })) as { token?: string; user?: { id: string | number } };
+        req: loginRequest,
+      })) as { token?: string; sid?: string; user?: { id: string | number } };
     } catch {
       return jsonResponse(
         { error: "invalid_credentials", message: "Invalid email or password." },
@@ -78,17 +100,32 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
 
     const isTotpEnabled = user.totpEnabled === true && Boolean(user.totpSecret);
     const isRequired = isTotpRequiredForUser(options, user, request);
-    const secure = isSecureRequest(request);
+    const isSecure = isSecureRequest(request);
 
     if (isTotpEnabled || isRequired) {
       const purpose: "login" | "setup" = isTotpEnabled ? "login" : "setup";
+      const nonce = generateChallengeNonce();
+      const cleanedSessions = stripSessionById(user.sessions, loginResult.sid);
+
+      await request.payload.update({
+        collection: options.userCollectionSlug as "users",
+        id: user.id,
+        overrideAccess: true,
+        data: {
+          [TOTP_FIELDS.challengeNonce]: nonce,
+          [TOTP_FIELDS.failedAttempts]: 0,
+          ...(cleanedSessions && { sessions: cleanedSessions }),
+        } as Record<string, unknown>,
+        req: loginRequest,
+      });
+
       const pendingPayload: PendingMfaPayload = {
         userId: String(user.id),
         collection: options.userCollectionSlug,
         purpose,
+        nonce,
         exp: Math.floor(Date.now() / 1000) + options.pendingTokenTtlSeconds,
-        attempts: 0,
-        ...(returnTo && { returnTo }),
+        ...(safeReturnTo && { returnTo: safeReturnTo }),
       };
 
       const signedToken = signPendingToken(
@@ -100,11 +137,11 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
       const headers = new Headers();
       headers.append(
         "Set-Cookie",
-        serializeCookie(COOKIE_PENDING_MFA_NAME, signedToken, {
+        serializeCookie(resolveTotpCookieName(COOKIE_PENDING_MFA_NAME, isSecure), signedToken, {
           maxAge: options.pendingTokenTtlSeconds,
           httpOnly: true,
           sameSite: "Lax",
-          secure,
+          secure: isSecure,
           path: "/",
         }),
       );
@@ -119,10 +156,23 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
       );
     }
 
-    // TOTP is neither enabled nor enforced — issue the standard Payload auth cookie.
+    // TOTP is neither enabled nor enforced — issue the standard Payload auth cookie
+    // and run afterLogin hooks with the original (non-skipped) request context.
     const collectionConfig = getAuthCollectionConfig(request, options.userCollectionSlug);
     const collectionAuthConfig =
       collectionConfig && typeof collectionConfig.auth === "object" ? collectionConfig.auth : {};
+
+    if (loginResult.token && collectionConfig?.hooks?.afterLogin?.length) {
+      for (const hook of collectionConfig.hooks.afterLogin) {
+        await hook({
+          collection: collectionConfig as never,
+          context: request.context,
+          req: request,
+          token: loginResult.token,
+          user: user as never,
+        });
+      }
+    }
 
     const headers = new Headers();
     if (loginResult.token) {
@@ -150,37 +200,25 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
 
 /**
 Creates the `POST /totp/verify` endpoint handler.
-Verifies a 6/8-digit TOTP code or single-use backup code against the pending MFA challenge,
-enforces anti-replay and attempt limits, and mints a native Payload session cookie on success.
+Verifies a 6/8-digit TOTP code or single-use backup code against the server-bound MFA challenge,
+enforces server-side attempt limits and atomic nonce consumption, and mints a native Payload
+session cookie on success.
 
 @param options - Resolved TOTP plugin options.
 @returns PayloadHandler.
 */
 export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): PayloadHandler {
   return async (request: PayloadRequest): Promise<Response> => {
-    const secure = isSecureRequest(request);
+    const isSecure = isSecureRequest(request);
     const pendingMfa = readPendingMfaCookie(request, options);
 
-    if (!pendingMfa || pendingMfa.purpose !== "login") {
+    if (!pendingMfa || pendingMfa.purpose !== "login" || !pendingMfa.nonce) {
       return jsonResponse(
         {
           error: "totp_challenge_expired",
           message: "MFA challenge expired or missing. Please sign in again.",
         },
         401,
-      );
-    }
-
-    if (pendingMfa.attempts >= options.maxPendingAttempts) {
-      const headers = new Headers();
-      clearCookie(headers, COOKIE_PENDING_MFA_NAME, secure);
-      return jsonResponse(
-        {
-          error: "totp_max_attempts",
-          message: "Too many failed verification attempts. Please sign in again.",
-        },
-        429,
-        headers,
       );
     }
 
@@ -193,13 +231,55 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
     const user = await findUserById(request, options.userCollectionSlug, pendingMfa.userId);
     if (!user || user.totpEnabled !== true || !user.totpSecret) {
       const headers = new Headers();
-      clearCookie(headers, COOKIE_PENDING_MFA_NAME, secure);
+      clearCookie(headers, COOKIE_PENDING_MFA_NAME, isSecure);
       return jsonResponse(
         {
           error: "totp_not_enabled",
           message: "TOTP is not enabled for this account.",
         },
         400,
+        headers,
+      );
+    }
+
+    // Bind cookie to active server-side challenge nonce so replayed/revoked cookies cannot be reused.
+    if (
+      typeof user.totpChallengeNonce !== "string" ||
+      !isConstantTimeEqual(pendingMfa.nonce, user.totpChallengeNonce)
+    ) {
+      const headers = new Headers();
+      clearCookie(headers, COOKIE_PENDING_MFA_NAME, isSecure);
+      return jsonResponse(
+        {
+          error: "totp_challenge_expired",
+          message: "MFA challenge expired or already consumed. Please sign in again.",
+        },
+        401,
+        headers,
+      );
+    }
+
+    const currentAttempts =
+      typeof user.totpFailedAttempts === "number" && user.totpFailedAttempts > 0
+        ? user.totpFailedAttempts
+        : 0;
+
+    if (currentAttempts >= options.maxPendingAttempts) {
+      await request.payload.update({
+        collection: options.userCollectionSlug as "users",
+        id: user.id,
+        overrideAccess: true,
+        data: { [TOTP_FIELDS.challengeNonce]: null } as Record<string, unknown>,
+        req: request,
+      });
+      const headers = new Headers();
+      clearCookie(headers, COOKIE_PENDING_MFA_NAME, isSecure);
+      return jsonResponse(
+        {
+          error: "totp_max_attempts",
+          message: "Too many failed verification attempts. Please sign in again.",
+        },
+        429,
         headers,
       );
     }
@@ -235,6 +315,8 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
     if (totpResult.valid) {
       updateData = {
         [TOTP_FIELDS.lastUsedCounter]: totpResult.counter,
+        [TOTP_FIELDS.challengeNonce]: null,
+        [TOTP_FIELDS.failedAttempts]: 0,
       };
     } else {
       const backupResult = verifyAndConsumeBackupCode(
@@ -250,16 +332,30 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
         remainingBackupCodes = backupResult.remainingHashes.length;
         updateData = {
           [TOTP_FIELDS.backupCodes]: backupResult.remainingHashes,
+          [TOTP_FIELDS.challengeNonce]: null,
+          [TOTP_FIELDS.failedAttempts]: 0,
         };
       }
     }
 
     if (!updateData) {
-      const nextAttempts = pendingMfa.attempts + 1;
-      const headers = new Headers();
+      const nextAttempts = currentAttempts + 1;
+      const isExhausted = nextAttempts >= options.maxPendingAttempts;
 
-      if (nextAttempts >= options.maxPendingAttempts) {
-        clearCookie(headers, COOKIE_PENDING_MFA_NAME, secure);
+      await request.payload.update({
+        collection: options.userCollectionSlug as "users",
+        id: user.id,
+        overrideAccess: true,
+        data: {
+          [TOTP_FIELDS.failedAttempts]: nextAttempts,
+          ...(isExhausted && { [TOTP_FIELDS.challengeNonce]: null }),
+        } as Record<string, unknown>,
+        req: request,
+      });
+
+      const headers = new Headers();
+      if (isExhausted) {
+        clearCookie(headers, COOKIE_PENDING_MFA_NAME, isSecure);
         return jsonResponse(
           {
             error: "totp_max_attempts",
@@ -269,23 +365,6 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           headers,
         );
       }
-
-      const remainingTtl = Math.max(1, pendingMfa.exp - Math.floor(Date.now() / 1000));
-      const updatedToken = signPendingToken(
-        { ...pendingMfa, attempts: nextAttempts },
-        request.payload.secret,
-        options.tokenSigningSecret,
-      );
-      headers.append(
-        "Set-Cookie",
-        serializeCookie(COOKIE_PENDING_MFA_NAME, updatedToken, {
-          maxAge: remainingTtl,
-          httpOnly: true,
-          sameSite: "Lax",
-          secure,
-          path: "/",
-        }),
-      );
 
       return jsonResponse(
         {
@@ -298,13 +377,33 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
       );
     }
 
-    const updatedUser = (await request.payload.update({
+    // Conditionally consume the active challenge nonce to prevent concurrent replay races.
+    const updateResult = (await request.payload.update({
       collection: options.userCollectionSlug as "users",
-      id: user.id,
+      where: {
+        and: [
+          { id: { equals: user.id } },
+          { [TOTP_FIELDS.challengeNonce]: { equals: pendingMfa.nonce } },
+        ],
+      },
       overrideAccess: true,
       data: updateData,
       req: request,
-    })) as unknown as TotpUserDocument;
+    })) as unknown as { docs?: TotpUserDocument[] };
+
+    const updatedUser = updateResult?.docs?.[0];
+    if (!updatedUser) {
+      const headers = new Headers();
+      clearCookie(headers, COOKIE_PENDING_MFA_NAME, isSecure);
+      return jsonResponse(
+        {
+          error: "totp_challenge_expired",
+          message: "MFA challenge expired or already consumed. Please sign in again.",
+        },
+        401,
+        headers,
+      );
+    }
 
     const session = await mintPayloadSession({
       request,
@@ -312,8 +411,9 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
       initialUser: updatedUser,
     });
 
+    const safeReturnTo = isSafeReturnToUrl(pendingMfa.returnTo) ? pendingMfa.returnTo : undefined;
     const headers = new Headers();
-    clearCookie(headers, COOKIE_PENDING_MFA_NAME, secure);
+    clearCookie(headers, COOKIE_PENDING_MFA_NAME, isSecure);
     headers.append("Set-Cookie", session.authCookie);
 
     return jsonResponse(
@@ -321,7 +421,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
         verified: true,
         usedBackupCode: isBackupCodeUsed,
         remainingBackupCodes,
-        ...(pendingMfa.returnTo && { returnTo: pendingMfa.returnTo }),
+        ...(safeReturnTo && { returnTo: safeReturnTo }),
         user: sanitizeUserForResponse(session.user),
       },
       200,

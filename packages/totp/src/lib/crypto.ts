@@ -9,6 +9,7 @@ const HKDF_INFO_BACKUP_CODE = "payload-kit:totp:backup-code";
 const ENCRYPTION_VERSION = "v1";
 const AES_KEY_BYTES = 32;
 const AES_IV_BYTES = 12;
+const AES_AUTH_TAG_BYTES = 16;
 const HMAC_KEY_BYTES = 64;
 
 const BACKUP_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -26,37 +27,37 @@ function base64UrlDecode(input: string): Buffer {
 }
 
 /**
-Validates an optional explicit secret configuration value, rejecting empty or whitespace-only strings.
+Validates an optional explicit key configuration value, rejecting empty or whitespace-only strings.
 
-@param secret - Optional configured secret.
-@param label - Option name included in validation errors.
-@returns Trimmed secret or `undefined` when omitted.
+@param value - Optional configured key string.
+@param optionName - Option name included in validation errors.
+@returns Trimmed string or `undefined` when omitted.
 */
-export function resolveExplicitSecret(
-  secret: string | undefined,
-  label: string,
+export function resolveOptionalKeyMaterial(
+  value: string | undefined,
+  optionName: string,
 ): string | undefined {
-  if (secret === undefined) {
+  if (typeof value !== "string") {
     return undefined;
   }
 
-  const trimmed = secret.trim();
+  const trimmed = value.trim();
   if (!trimmed) {
-    throw new Error(`TOTP ${label} must be a non-empty string when provided.`);
+    throw new Error(`TOTP ${optionName} must be a non-empty string when provided.`);
   }
 
   return trimmed;
 }
 
 function deriveKey(
-  fallbackSecret: string,
-  explicitSecret: string | undefined,
+  fallbackKey: string,
+  explicitKey: string | undefined,
   info: string,
   length: number,
 ): Buffer {
-  const keyMaterial = resolveExplicitSecret(explicitSecret, "secret") ?? fallbackSecret;
+  const keyMaterial = resolveOptionalKeyMaterial(explicitKey, "key") ?? fallbackKey;
   if (!keyMaterial) {
-    throw new Error("A non-empty secret is required for TOTP cryptographic operations.");
+    throw new Error("A non-empty key is required for TOTP cryptographic operations.");
   }
 
   return Buffer.from(crypto.hkdfSync("sha512", keyMaterial, "", info, length));
@@ -77,7 +78,9 @@ export function encryptTotpSecret(
 ): string {
   const key = deriveKey(fallbackSecret, explicitSecret, HKDF_INFO_ENCRYPTION, AES_KEY_BYTES);
   const iv = crypto.randomBytes(AES_IV_BYTES);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv, {
+    authTagLength: AES_AUTH_TAG_BYTES,
+  });
   const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
@@ -113,12 +116,19 @@ export function decryptTotpSecret(
     throw new Error("Incomplete encrypted TOTP secret payload.");
   }
 
-  const key = deriveKey(fallbackSecret, explicitSecret, HKDF_INFO_ENCRYPTION, AES_KEY_BYTES);
   const iv = base64UrlDecode(ivPart);
   const authTag = base64UrlDecode(tagPart);
+
+  if (iv.length !== AES_IV_BYTES || authTag.length !== AES_AUTH_TAG_BYTES) {
+    throw new Error("Invalid AES-256-GCM IV or authentication tag length.");
+  }
+
+  const key = deriveKey(fallbackSecret, explicitSecret, HKDF_INFO_ENCRYPTION, AES_KEY_BYTES);
   const encrypted = base64UrlDecode(dataPart);
 
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, {
+    authTagLength: AES_AUTH_TAG_BYTES,
+  });
   decipher.setAuthTag(authTag);
 
   return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
@@ -390,4 +400,60 @@ export function serializeCookie(
   }
 
   return parts.join("; ");
+}
+
+/**
+Generates a high-entropy random challenge nonce for binding pending MFA cookies to server state.
+
+@returns Base64URL-encoded 24-byte nonce string.
+*/
+export function generateChallengeNonce(): string {
+  return base64UrlEncode(crypto.randomBytes(24));
+}
+
+/**
+Compares two strings in constant time to prevent timing side-channel leaks.
+
+@param actual - First string.
+@param expected - Second string.
+@returns `true` when both strings have identical UTF-8 byte sequences.
+*/
+export function isConstantTimeEqual(actual: string, expected: string): boolean {
+  const actualBuffer = Buffer.from(actual, "utf8");
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  return (
+    actualBuffer.length === expectedBuffer.length &&
+    crypto.timingSafeEqual(actualBuffer, expectedBuffer)
+  );
+}
+
+/**
+Validates that a `returnTo` path is a strictly relative internal route to prevent Open Redirect attacks.
+
+@param candidate - Candidate redirect path.
+@returns Type predicate confirming the path is a safe relative internal route.
+*/
+export function isSafeReturnToUrl(candidate?: unknown): candidate is string {
+  if (
+    typeof candidate !== "string" ||
+    !candidate.startsWith("/") ||
+    candidate.startsWith("//") ||
+    candidate.includes("\\")
+  ) {
+    return false;
+  }
+
+  for (let index = 0; index < candidate.length; index += 1) {
+    const code = candidate.codePointAt(index) ?? 0;
+    if (code === 0x7f || code <= 0x1f) {
+      return false;
+    }
+  }
+
+  try {
+    const parsed = new URL(candidate, "http://localhost");
+    return parsed.origin === "http://localhost" && !parsed.pathname.endsWith("/login");
+  } catch {
+    return false;
+  }
 }

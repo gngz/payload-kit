@@ -5,6 +5,7 @@ import {
   encryptTotpSecret,
   generateBackupCodes,
   hashBackupCode,
+  isSafeReturnToUrl,
   normalizeBackupCode,
   parseCookieHeader,
   serializeCookie,
@@ -40,6 +41,23 @@ describe("TOTP cryptographic helpers", () => {
     const parts = encrypted.split(":");
     parts[3] = `${parts[3]}X`;
     expect(() => decryptTotpSecret(parts.join(":"), MASTER_SECRET)).toThrow();
+
+    // Rejects shortened AES-GCM auth tag
+    const shortTagParts = encrypted.split(":");
+    shortTagParts[2] = Buffer.alloc(4).toString("base64url");
+    expect(() => decryptTotpSecret(shortTagParts.join(":"), MASTER_SECRET)).toThrow(
+      /authentication tag length/,
+    );
+  });
+
+  it("validates safe relative returnTo URLs", () => {
+    expect(isSafeReturnToUrl("/admin")).toBe(true);
+    expect(isSafeReturnToUrl("/admin/collections/posts?page=2")).toBe(true);
+    expect(isSafeReturnToUrl("https://evil.example")).toBe(false);
+    expect(isSafeReturnToUrl("//evil.example")).toBe(false);
+    expect(isSafeReturnToUrl(String.raw`/\evil.example`)).toBe(false);
+    expect(isSafeReturnToUrl("/admin/login")).toBe(false);
+    expect(isSafeReturnToUrl("/admin\r\nSet-Cookie: a=b")).toBe(false);
   });
 
   it("signs, verifies, and expires pending tokens", () => {

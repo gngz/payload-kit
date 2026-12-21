@@ -84,6 +84,23 @@ export function extendUserCollection(collection: CollectionConfig): CollectionCo
         hidden: true,
       },
     },
+    {
+      name: TOTP_FIELDS.failedAttempts,
+      type: "number",
+      defaultValue: 0,
+      access: hiddenPrivateAccess,
+      admin: {
+        hidden: true,
+      },
+    },
+    {
+      name: TOTP_FIELDS.challengeNonce,
+      type: "text",
+      access: hiddenPrivateAccess,
+      admin: {
+        hidden: true,
+      },
+    },
   ];
 
   const existingFieldNames = new Set(

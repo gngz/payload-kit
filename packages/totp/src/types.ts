@@ -23,6 +23,9 @@ export interface TotpUserDocument {
   totpBackupCodes?: string[] | null;
   totpLastUsedCounter?: number | null;
   totpVerifiedAt?: string | null;
+  totpFailedAttempts?: number | null;
+  totpChallengeNonce?: string | null;
+  sessions?: Array<{ id?: string; [key: string]: unknown }> | null;
   [key: string]: unknown;
 }
 
@@ -197,8 +200,8 @@ export interface PendingMfaPayload {
   userId: string;
   collection: string;
   purpose: "login" | "setup";
+  nonce: string;
   exp: number;
-  attempts: number;
   returnTo?: string;
 }
 

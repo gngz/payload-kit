@@ -69,6 +69,18 @@ export function isSecureRequest(request: PayloadRequest): boolean {
 }
 
 /**
+Resolves the effective cookie name, adding the `__Host-` prefix when running over HTTPS
+to prevent subdomain cookie tossing.
+
+@param baseName - Base cookie name.
+@param isSecure - Whether the cookie is emitted with `Secure`.
+@returns Effective cookie name.
+*/
+export function resolveTotpCookieName(baseName: string, isSecure: boolean): string {
+  return isSecure ? `__Host-${baseName}` : baseName;
+}
+
+/**
 Reads a named cookie from a `PayloadRequest`.
 
 @param request - Incoming Payload request.
@@ -85,13 +97,13 @@ export function readRequestCookie(request: PayloadRequest, cookieName: string): 
 Appends a `Set-Cookie` header that clears a cookie immediately.
 
 @param headers - Target response headers.
-@param name - Cookie name.
-@param secure - Whether the `Secure` attribute should be set.
+@param name - Base cookie name.
+@param isSecure - Whether the `Secure` attribute should be set.
 */
 export function clearCookie(headers: Headers, name: string, isSecure: boolean): void {
   headers.append(
     "Set-Cookie",
-    serializeCookie(name, "", {
+    serializeCookie(resolveTotpCookieName(name, isSecure), "", {
       maxAge: 0,
       httpOnly: true,
       sameSite: "Lax",
@@ -112,7 +124,8 @@ export function readPendingMfaCookie(
   request: PayloadRequest,
   options: ResolvedTotpPluginOptions,
 ): PendingMfaPayload | null {
-  const raw = readRequestCookie(request, COOKIE_PENDING_MFA_NAME);
+  const cookieName = resolveTotpCookieName(COOKIE_PENDING_MFA_NAME, isSecureRequest(request));
+  const raw = readRequestCookie(request, cookieName);
   const payload = verifyPendingToken<PendingMfaPayload>(
     raw,
     request.payload.secret,
@@ -132,7 +145,8 @@ export function readPendingSetupCookie(
   request: PayloadRequest,
   options: ResolvedTotpPluginOptions,
 ): PendingSetupPayload | null {
-  const raw = readRequestCookie(request, COOKIE_PENDING_SETUP_NAME);
+  const cookieName = resolveTotpCookieName(COOKIE_PENDING_SETUP_NAME, isSecureRequest(request));
+  const raw = readRequestCookie(request, cookieName);
   const payload = verifyPendingToken<PendingSetupPayload>(
     raw,
     request.payload.secret,
@@ -198,6 +212,9 @@ export function sanitizeUserForResponse(user: TotpUserDocument): Record<string, 
     TOTP_FIELDS.secret,
     TOTP_FIELDS.backupCodes,
     TOTP_FIELDS.lastUsedCounter,
+    TOTP_FIELDS.failedAttempts,
+    TOTP_FIELDS.challengeNonce,
+    "sessions",
     "hash",
     "salt",
     "password",

@@ -127,6 +127,8 @@ export function createDisableHandler(options: ResolvedTotpPluginOptions): Payloa
         [TOTP_FIELDS.backupCodes]: null,
         [TOTP_FIELDS.lastUsedCounter]: null,
         [TOTP_FIELDS.verifiedAt]: null,
+        [TOTP_FIELDS.challengeNonce]: null,
+        [TOTP_FIELDS.failedAttempts]: 0,
       } as Record<string, unknown>,
       req: request,
     });
