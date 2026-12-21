@@ -1,42 +1,44 @@
 export { extendUserCollection } from "./collection";
 export {
-  COOKIE_PENDING_MFA_NAME,
   COOKIE_PENDING_SETUP_NAME,
+  COOKIE_VERIFIED_MFA_NAME,
   DEFAULT_AUTH_COLLECTION_SLUG,
   DEFAULT_BACKUP_CODE_COUNT,
-  DEFAULT_ENDPOINT_PREFIX,
-  DEFAULT_MAX_PENDING_ATTEMPTS,
-  DEFAULT_PENDING_TOKEN_TTL_SECONDS,
   DEFAULT_SECRET_BYTE_LENGTH,
-  DEFAULT_SETUP_TOKEN_TTL_SECONDS,
-  DEFAULT_TOTP_ALGORITHM,
+  DEFAULT_SETUP_ROUTE,
   DEFAULT_TOTP_DIGITS,
   DEFAULT_TOTP_ISSUER,
   DEFAULT_TOTP_PERIOD,
   DEFAULT_TOTP_WINDOW,
+  DEFAULT_VERIFY_ROUTE,
   HTTP_STATUS,
+  MAX_FAILED_ATTEMPTS,
   MIN_SECRET_BYTE_LENGTH,
   MS_PER_SECOND,
+  SETUP_TOKEN_TTL_SECONDS,
+  TOTP_ACCOUNT_FIELD,
+  TOTP_ENDPOINT_PREFIX,
   TOTP_FIELDS,
+  TOTP_GUARD_COMPONENT,
+  TOTP_SETUP_VIEW,
+  TOTP_VERIFY_VIEW,
+  VERIFIED_TOKEN_TTL_SECONDS,
 } from "./constants";
-export { base32Decode, base32Encode } from "./lib/base32";
+export { isRequestTotpVerified, resolveTotpCookieName } from "./endpoints";
 export {
   decryptTotpSecret,
   encryptTotpSecret,
   generateBackupCodes,
-  generateChallengeNonce,
   hashBackupCode,
   isConstantTimeEqual,
-  isSafeReturnToUrl,
-  normalizeBackupCode,
-  parseCookieHeader,
-  resolveOptionalKeyMaterial,
   serializeCookie,
-  signPendingToken,
+  signToken,
   verifyAndConsumeBackupCode,
-  verifyPendingToken,
+  verifyToken,
 } from "./lib/crypto";
 export {
+  base32Decode,
+  base32Encode,
   buildOtpauthUri,
   generateHotpCode,
   generateTotpCode,
@@ -44,16 +46,14 @@ export {
   getTotpCounter,
   verifyTotpCode,
 } from "./lib/totp";
-export { resolveTotpPluginOptions, totpPlugin } from "./plugin";
+export { getActiveTotpOptions, resolveTotpPluginOptions, totpPlugin } from "./plugin";
 export type {
-  PendingMfaPayload,
   PendingSetupPayload,
   ResolvedTotpPluginOptions,
-  TotpAlgorithm,
   TotpCodeOptions,
-  TotpDigits,
   TotpPluginOptions,
   TotpUserDocument,
   TotpVerificationResult,
+  VerifiedTotpPayload,
   VerifyTotpOptions,
 } from "./types";

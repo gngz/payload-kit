@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field, FieldAccess } from "payload";
 
-import { TOTP_FIELDS } from "./constants";
+import { COOKIE_VERIFIED_MFA_NAME, TOTP_ACCOUNT_FIELD, TOTP_FIELDS } from "./constants";
+import { clearCookie, isSecureRequest } from "./endpoints";
 
 const denyAccess: FieldAccess = () => false;
 
@@ -16,16 +17,33 @@ const readOnlyAccess = {
 };
 
 /**
-Extends a Payload auth collection with TOTP two-factor authentication fields.
-Sensitive fields (`totpSecret`, `totpBackupCodes`, `totpLastUsedCounter`) are hidden
-and fail-closed (`read`/`create`/`update` denied via API; only mutated internally with
-`overrideAccess: true`).
+Extends a Payload auth collection with TOTP fields, optional Admin UI account field,
+and an `afterLogout` hook that clears the TOTP verification cookie.
 
 @param collection - Existing Payload collection configuration.
-@returns Enhanced collection configuration with TOTP fields appended.
+@param options - Extension options.
+@returns Enhanced collection configuration.
 */
-export function extendUserCollection(collection: CollectionConfig): CollectionConfig {
+export function extendUserCollection(
+  collection: CollectionConfig,
+  options: { includeAccountUi?: boolean } = {},
+): CollectionConfig {
+  const { includeAccountUi = true } = options;
+
   const totpFields: Field[] = [
+    ...(includeAccountUi
+      ? [
+          {
+            name: TOTP_FIELDS.accountUi,
+            type: "ui" as const,
+            admin: {
+              components: {
+                Field: TOTP_ACCOUNT_FIELD,
+              },
+            },
+          },
+        ]
+      : []),
     {
       name: TOTP_FIELDS.enabled,
       type: "checkbox",
@@ -93,14 +111,6 @@ export function extendUserCollection(collection: CollectionConfig): CollectionCo
         hidden: true,
       },
     },
-    {
-      name: TOTP_FIELDS.challengeNonce,
-      type: "text",
-      access: hiddenPrivateAccess,
-      admin: {
-        hidden: true,
-      },
-    },
   ];
 
   const existingFieldNames = new Set(
@@ -113,5 +123,32 @@ export function extendUserCollection(collection: CollectionConfig): CollectionCo
   return {
     ...collection,
     fields: [...collection.fields, ...fieldsToAdd],
+    hooks: {
+      ...collection.hooks,
+      afterLogin: [
+        ...(collection.hooks?.afterLogin ?? []),
+        async ({ req, user }) => {
+          const failed = (user as { totpFailedAttempts?: unknown } | null)?.totpFailedAttempts;
+          if (typeof failed === "number" && failed > 0 && user?.id) {
+            await req.payload.update({
+              collection: collection.slug as "users",
+              id: user.id,
+              overrideAccess: true,
+              data: { [TOTP_FIELDS.failedAttempts]: 0 } as Record<string, unknown>,
+              req,
+            });
+          }
+          return user;
+        },
+      ],
+      afterLogout: [
+        ...(collection.hooks?.afterLogout ?? []),
+        ({ req }) => {
+          if (req.responseHeaders) {
+            clearCookie(req.responseHeaders, COOKIE_VERIFIED_MFA_NAME, isSecureRequest(req));
+          }
+        },
+      ],
+    },
   };
 }

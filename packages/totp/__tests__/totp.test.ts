@@ -144,13 +144,10 @@ describe("RFC 6238 TOTP & RFC 4226 HOTP", () => {
       secret: "JBSWY3DPEHPK3PXP",
       accountName: "alice@example.com",
       issuer: "Acme App",
-      algorithm: "SHA256",
-      digits: 6,
-      period: 30,
     });
 
     expect(uri).toBe(
-      "otpauth://totp/Acme%20App:alice%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Acme+App&algorithm=SHA256&digits=6&period=30",
+      "otpauth://totp/Acme%20App:alice%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Acme+App&algorithm=SHA1&digits=6&period=30",
     );
   });
 });

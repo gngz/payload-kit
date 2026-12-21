@@ -34,9 +34,10 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 
 ### `@payload-kit/totp`
 
-- Run `payload generate:types` after enabling `totpPlugin` so the injected user fields (`totpEnabled`, `totpVerifiedAt`, `totpSecret`, `totpBackupCodes`, `totpLastUsedCounter`) are typed.
-- Use `POST /api/totp/login` + `POST /api/totp/verify` for two-step password + TOTP login; Payload's default `/api/users/login` issues a session cookie immediately without checking TOTP.
-- Private TOTP fields deny `read`, `create`, and `update` via API (`overrideAccess: true` is used internally). `@payload-kit/audit-logs` redacts `totpSecret`, `totpBackupCodes`, `totpLastUsedCounter`, `totpChallengeNonce`, and `totpFailedAttempts` by default.
+- Run `payload generate:importmap` and `payload generate:types` after enabling `totpPlugin` (unless `adminUi: false`).
+- Keep the Next.js subpath split intact: import `totpPlugin` and helpers from `@payload-kit/totp`; Server Components (`TotpGuardServer`, `TotpVerifyView`, `TotpSetupView`) from `@payload-kit/totp/rsc`; Client Components (`TotpChallengeForm`, `TotpAccountField`) from `@payload-kit/totp/client`.
+- Uses Payload's native `/admin/login` without a custom login endpoint; enforces a signed `__totp_verified` cookie (`__Host-` on HTTPS) across Admin views and collection access (`skipForOidc: true` by default).
+- `@payload-kit/audit-logs` redacts `totpSecret`, `totpBackupCodes`, `totpLastUsedCounter`, `totpChallengeNonce`, and `totpFailedAttempts` by default.
 
 ### `@payload-kit/rbac`
 

@@ -1,22 +1,11 @@
 import type { PayloadRequest } from "payload";
 
 /**
-Supported HMAC digest algorithms for RFC 6238 TOTP generation.
-*/
-export type TotpAlgorithm = "SHA1" | "SHA256" | "SHA512";
-
-/**
-Supported number of digits for generated TOTP codes.
-*/
-export type TotpDigits = 6 | 8;
-
-/**
-Minimal user document shape accessed by the TOTP plugin.
+Minimal user document shape accessed by `@payload-kit/totp`.
 */
 export interface TotpUserDocument {
   id: string | number;
   email: string;
-  _verified?: boolean | null;
   authProvider?: string | null;
   totpEnabled?: boolean | null;
   totpSecret?: string | null;
@@ -24,8 +13,6 @@ export interface TotpUserDocument {
   totpLastUsedCounter?: number | null;
   totpVerifiedAt?: string | null;
   totpFailedAttempts?: number | null;
-  totpChallengeNonce?: string | null;
-  sessions?: Array<{ id?: string; [key: string]: unknown }> | null;
   [key: string]: unknown;
 }
 
@@ -34,179 +21,102 @@ Configuration options for {@link totpPlugin}.
 */
 export interface TotpPluginOptions {
   /**
-  Explicitly enable or disable the plugin without removing it from `payload.config.ts`.
-  @default true
+  Enable or disable the plugin. Default: `true`.
   */
   enabled?: boolean;
   /**
-  Target Payload auth collection slug to extend with TOTP fields.
-  @default "users"
+  Target Payload auth collection slug. Default: `"users"`.
   */
   userCollectionSlug?: string;
   /**
-  Issuer name embedded in `otpauth://` URIs and displayed by authenticator apps.
-  @default "Payload CMS"
+  Issuer label displayed in authenticator apps. Default: `"Payload CMS"`.
   */
   issuer?: string;
   /**
-  TOTP time step in seconds.
-  @default 30
-  */
-  period?: number;
-  /**
-  Number of digits in generated TOTP codes (`6` or `8`).
-  @default 6
-  */
-  digits?: TotpDigits;
-  /**
-  HMAC algorithm used to derive TOTP codes.
-  @default "SHA1"
-  */
-  algorithm?: TotpAlgorithm;
-  /**
-  Number of adjacent time steps tolerated in either direction during verification.
-  @default 1
-  */
-  window?: number;
-  /**
-  Number of single-use backup codes generated upon enrollment or regeneration.
-  Set to `0` to disable backup codes.
-  @default 8
+  Number of single-use backup codes generated (`0` disables). Default: `8`.
   */
   backupCodeCount?: number;
   /**
-  Require TOTP for all users (or selectively via a predicate).
-  Users without TOTP enabled receive `{ requiresSetup: true }` during login.
-  @default false
+  Require TOTP for all users or selectively via a predicate. Default: `false`.
   */
-  enforce?: boolean | ((user: TotpUserDocument, request: PayloadRequest) => boolean);
+  enforce?: boolean | ((user: TotpUserDocument, request?: PayloadRequest) => boolean);
   /**
-  Dedicated secret used to derive the AES-256-GCM key for encrypting stored TOTP secrets.
-  When omitted, derives a domain-separated key from `payload.secret` via HKDF-SHA512.
+  Skip TOTP for users authenticated via `@payload-kit/oidc`. Default: `true`.
   */
-  encryptionSecret?: string;
+  skipForOidc?: boolean;
   /**
-  Dedicated secret used to sign pending MFA challenge and setup cookies.
-  When omitted, derives a domain-separated key from `payload.secret` via HKDF-SHA512.
+  Auto-register Admin guard, verify/setup views, and account field. Default: `true`.
   */
-  tokenSigningSecret?: string;
-  /**
-  Lifetime of the pending MFA login cookie in seconds.
-  @default 300
-  */
-  pendingTokenTtlSeconds?: number;
-  /**
-  Lifetime of the pending TOTP setup cookie in seconds.
-  @default 600
-  */
-  setupTokenTtlSeconds?: number;
-  /**
-  Maximum failed verification attempts allowed per pending MFA challenge before invalidation.
-  @default 5
-  */
-  maxPendingAttempts?: number;
-  /**
-  API path prefix for TOTP endpoints (relative to Payload `routes.api`).
-  @default "/totp"
-  */
-  endpointPrefix?: string;
+  adminUi?: boolean;
 }
 
 /**
-Normalized, validated internal plugin options.
+Normalized internal plugin options.
 */
 export interface ResolvedTotpPluginOptions {
   enabled: boolean;
   userCollectionSlug: string;
   issuer: string;
-  period: number;
-  digits: TotpDigits;
-  algorithm: TotpAlgorithm;
-  window: number;
   backupCodeCount: number;
-  enforce: boolean | ((user: TotpUserDocument, request: PayloadRequest) => boolean);
-  encryptionSecret?: string;
-  tokenSigningSecret?: string;
-  pendingTokenTtlSeconds: number;
-  setupTokenTtlSeconds: number;
-  maxPendingAttempts: number;
-  endpointPrefix: string;
+  enforce: boolean | ((user: TotpUserDocument, request?: PayloadRequest) => boolean);
+  skipForOidc: boolean;
+  adminUi: boolean;
 }
 
 /**
-Options controlling TOTP code generation and verification.
+Options controlling TOTP/HOTP code generation.
 */
 export interface TotpCodeOptions {
   /**
-  Time step in seconds.
-  @default 30
+  Time step in seconds (default: `30`).
   */
   period?: number;
   /**
-  Number of digits (`6` or `8`).
-  @default 6
+  Number of digits in generated codes (`6` or `8`).
   */
-  digits?: TotpDigits;
+  digits?: 6 | 8;
   /**
-  HMAC digest algorithm.
-  @default "SHA1"
+  HMAC digest algorithm (default: `"SHA1"`).
   */
-  algorithm?: TotpAlgorithm;
+  algorithm?: "SHA1" | "SHA256" | "SHA512";
   /**
-  Unix timestamp in milliseconds. Defaults to `Date.now()`.
+  Unix timestamp in milliseconds (default: `Date.now()`).
   */
   timestamp?: number;
 }
 
 /**
-Options for verifying a TOTP code against a Base32 secret.
+Options for verifying a user-submitted TOTP code.
 */
 export interface VerifyTotpOptions extends TotpCodeOptions {
   /**
-  Number of time steps before and after the current step to accept.
-  @default 1
+  Accepted clock-skew steps in either direction (default: `1`).
   */
   window?: number;
   /**
-  Last accepted TOTP time-step counter for anti-replay enforcement.
-  Any matching counter less than or equal to this value is rejected.
+  Last accepted time-step counter for anti-replay protection.
   */
   lastUsedCounter?: number | null;
 }
 
 /**
-Result of verifying a TOTP code.
+Result returned by {@link verifyTotpCode}.
 */
 export type TotpVerificationResult =
-  | {
-      valid: true;
-      /**
-      Time-step counter that matched the submitted code. Persist this as `totpLastUsedCounter`.
-      */
-      counter: number;
-      /**
-      Offset in time steps relative to the current counter (`0` = current window).
-      */
-      delta: number;
-    }
-  | {
-      valid: false;
-    };
+  { valid: true; counter: number; delta: number } | { valid: false };
 
 /**
-Signed payload embedded inside the pending MFA login cookie.
+Signed payload stored in the `__totp_verified` `HttpOnly` cookie.
 */
-export interface PendingMfaPayload {
+export interface VerifiedTotpPayload {
   userId: string;
   collection: string;
-  purpose: "login" | "setup";
-  nonce: string;
+  sid?: string;
   exp: number;
-  returnTo?: string;
 }
 
 /**
-Signed payload embedded inside the pending TOTP setup cookie.
+Signed payload stored in the `__totp_setup` `HttpOnly` cookie prior to confirmation.
 */
 export interface PendingSetupPayload {
   userId: string;

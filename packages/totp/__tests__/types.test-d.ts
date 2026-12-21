@@ -15,8 +15,8 @@ describe("@payload-kit/totp types", () => {
   it("returns a Payload Plugin from totpPlugin", () => {
     const options: TotpPluginOptions = {
       issuer: "Acme",
-      digits: 6,
-      algorithm: "SHA1",
+      skipForOidc: true,
+      adminUi: true,
       enforce: (user) => user.email.endsWith("@acme.com"),
     };
     const plugin = totpPlugin(options);

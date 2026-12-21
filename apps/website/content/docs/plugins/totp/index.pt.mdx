@@ -1,13 +1,20 @@
 ---
 title: Visão Geral e Fluxo
-description: Autenticação de dois fatores TOTP (RFC 6238) sem dependências externas para Payload CMS.
+description: Autenticação de dois fatores TOTP (RFC 6238) integrada nativamente no painel Admin do Payload CMS.
 ---
 
-O `@payload-kit/totp` adiciona autenticação de dois fatores TOTP (RFC 6238) às coleções `auth` do Payload CMS utilizando apenas `node:crypto`.
+O `@payload-kit/totp` adiciona autenticação de dois fatores TOTP (RFC 6238) ao Payload CMS utilizando apenas `node:crypto`. Mantém o ecrã `/admin/login` nativo intacto, redireciona automaticamente utilizadores pendentes para `/admin/totp-verify` ou `/admin/totp-setup`, gere o TOTP dentro de `/admin/account` e protege o acesso à API até à verificação.
 
 ## Instalação
 
 <PackageInstall packages="@payload-kit/totp" />
+
+Após ativar o plugin, regenera o import map e os tipos do Payload:
+
+```bash
+pnpm payload generate:importmap
+pnpm payload generate:types
+```
 
 ## Configuração base
 
@@ -21,6 +28,7 @@ export default buildConfig({
       issuer: "Acme CMS",
       userCollectionSlug: "users",
       enforce: false,
+      skipForOidc: true,
       backupCodeCount: 8,
     }),
   ],
@@ -29,45 +37,30 @@ export default buildConfig({
 
 ## Fluxo de autenticação
 
-1. **Ativação**: um utilizador autenticado chama `POST /api/totp/setup`, recebe o segredo Base32 e o URI `otpauth://` (guardado cifrado num cookie `HttpOnly` assinado) e confirma a posse com `POST /api/totp/verify-setup` para ativar o TOTP e receber os códigos de recuperação de uso único.
-2. **Início de sessão em dois passos**: `POST /api/totp/login` valida email e palavra-passe. Quando o TOTP está ativo, não é emitido o cookie de sessão do Payload; em vez disso, é devolvido um cookie temporário assinado `HttpOnly` (`__totp_pending`) juntamente com `{ requiresTotp: true }`. Ao submeter um código TOTP ou código de recuperação válido em `POST /api/totp/verify`, é emitida a sessão nativa do Payload.
-3. **Obrigatoriedade (`enforce`)**: quando `enforce: true` (ou um predicado devolve `true`), utilizadores sem TOTP configurado recebem `{ requiresSetup: true }` no início de sessão e concluem `/api/totp/setup` e `/api/totp/verify-setup` antes de receberem o cookie de sessão.
+1. **Login nativo do Admin**: os utilizadores iniciam sessão normalmente em `/admin/login` (ou via `@payload-kit/oidc`).
+2. **Verificação pós-login**: o `TotpGuardServer` (injetado em `admin.components.beforeNavLinks`) verifica o cookie assinado `HttpOnly` `__totp_verified` (com prefixo `__Host-` em HTTPS). Utilizadores com TOTP ativo são redirecionados para `/admin/totp-verify`; utilizadores sujeitos a `enforce` sem TOTP configurado seguem para `/admin/totp-setup`.
+3. **Proteção na API**: o acesso às coleções é envolvido para negar operações a sessões sem TOTP verificado até `POST /api/totp/verify` (ou `/api/totp/verify-setup`) concluir com sucesso.
+4. **Gestão na conta**: o `TotpAccountField` aparece diretamente na coleção de utilizadores no painel Admin para ativar TOTP, regenerar códigos de recuperação ou desativar TOTP.
 
 ## Endpoints
 
-| Método | Caminho              | Descrição                                                                  |
-| ------ | -------------------- | -------------------------------------------------------------------------- |
-| `GET`  | `/totp/status`       | Devolve `{ enabled, verifiedAt, remainingBackupCodes, required }`          |
-| `POST` | `/totp/setup`        | Gera segredo Base32 e URI `otpauth://`                                     |
-| `POST` | `/totp/verify-setup` | Valida o código inicial, guarda o segredo cifrado e devolve códigos backup |
-| `POST` | `/totp/login`        | Valida credenciais e inicia desafio MFA quando necessário                  |
-| `POST` | `/totp/verify`       | Valida código TOTP ou de recuperação e emite o cookie de sessão Payload    |
-| `POST` | `/totp/disable`      | Desativa o TOTP após confirmar um código válido (bloqueado se obrigatório) |
-| `POST` | `/totp/backup-codes` | Regenera códigos de recuperação após confirmar um código TOTP válido       |
+| Método | Caminho              | Descrição                                                                   |
+| ------ | -------------------- | --------------------------------------------------------------------------- |
+| `GET`  | `/totp/status`       | Devolve `{ enabled, verified, verifiedAt, remainingBackupCodes, required }` |
+| `POST` | `/totp/setup`        | Gera segredo Base32 e URI `otpauth://` num cookie assinado                  |
+| `POST` | `/totp/verify-setup` | Valida o código inicial, guarda o segredo cifrado e emite cookie verificado |
+| `POST` | `/totp/verify`       | Valida código TOTP ou de recuperação e emite o cookie `__totp_verified`     |
+| `POST` | `/totp/disable`      | Desativa o TOTP após confirmar um código válido (bloqueado se obrigatório)  |
+| `POST` | `/totp/backup-codes` | Regenera códigos de recuperação após confirmar um código TOTP válido        |
 
 ## Opções
 
-| Opção                    | Tipo                                  | Predefinição     | Finalidade                                                         |
-| ------------------------ | ------------------------------------- | ---------------- | ------------------------------------------------------------------ |
-| `enabled`                | `boolean`                             | `true`           | Ativa ou desativa o plugin                                         |
-| `userCollectionSlug`     | `string`                              | `"users"`        | Slug da coleção de autenticação alvo                               |
-| `issuer`                 | `string`                              | `"Payload CMS"`  | Nome do emissor apresentado nas apps autenticadoras                |
-| `period`                 | `number`                              | `30`             | Intervalo de tempo TOTP em segundos                                |
-| `digits`                 | `6 \| 8`                              | `6`              | Número de dígitos dos códigos gerados                              |
-| `algorithm`              | `"SHA1" \| "SHA256" \| "SHA512"`      | `"SHA1"`         | Algoritmo HMAC utilizado na geração TOTP                           |
-| `window`                 | `number`                              | `1`              | Tolerância de desvio de relógio em passos de tempo (`+/- window`)  |
-| `backupCodeCount`        | `number`                              | `8`              | Número de códigos de recuperação gerados (`0` desativa-os)         |
-| `enforce`                | `boolean \| ((user, req) => boolean)` | `false`          | Exige ativação de TOTP globalmente ou por utilizador               |
-| `encryptionSecret`       | `string`                              | `payload.secret` | Segredo dedicado opcional para cifra AES-256-GCM dos segredos TOTP |
-| `tokenSigningSecret`     | `string`                              | `payload.secret` | Segredo dedicado opcional para assinatura dos cookies pendentes    |
-| `pendingTokenTtlSeconds` | `number`                              | `300`            | Validade do cookie de desafio MFA em segundos                      |
-| `setupTokenTtlSeconds`   | `number`                              | `600`            | Validade do cookie temporário de configuração em segundos          |
-| `maxPendingAttempts`     | `number`                              | `5`              | Máximo de tentativas falhadas antes de invalidar o desafio         |
-| `endpointPrefix`         | `string`                              | `"/totp"`        | Prefixo dos endpoints TOTP relativo a `routes.api`                 |
-
-## Predefinições de segurança
-
-- Os segredos `totpSecret` são cifrados em repouso com AES-256-GCM usando uma chave derivada por HKDF-SHA512 com separação de domínio.
-- Os campos privados (`totpSecret`, `totpBackupCodes`, `totpLastUsedCounter`) ficam ocultos no painel Admin e falham fechados (`read`, `create` e `update` devolvem `false`).
-- A proteção anti-replay guarda `totpLastUsedCounter` para impedir a reutilização de um código dentro da mesma janela de tempo.
-- Compatível com `@payload-kit/oidc` (inícios de sessão SSO permanecem independentes) e `@payload-kit/audit-logs` (`totpSecret` é ocultado automaticamente).
+| Opção                | Tipo                                   | Predefinição    | Finalidade                                                         |
+| -------------------- | -------------------------------------- | --------------- | ------------------------------------------------------------------ |
+| `enabled`            | `boolean`                              | `true`          | Ativa ou desativa o plugin                                         |
+| `userCollectionSlug` | `string`                               | `"users"`       | Slug da coleção de autenticação alvo                               |
+| `issuer`             | `string`                               | `"Payload CMS"` | Nome do emissor apresentado nas apps autenticadoras                |
+| `backupCodeCount`    | `number`                               | `8`             | Número de códigos de recuperação gerados (`0` desativa-os)         |
+| `enforce`            | `boolean \| ((user, req?) => boolean)` | `false`         | Exige ativação de TOTP globalmente ou por utilizador               |
+| `skipForOidc`        | `boolean`                              | `true`          | Ignora TOTP para utilizadores autenticados via `@payload-kit/oidc` |
+| `adminUi`            | `boolean`                              | `true`          | Regista guarda, views de verificação/setup e campo de conta Admin  |

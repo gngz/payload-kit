@@ -71,11 +71,11 @@ export const PLUGIN_SPECS: readonly PluginSpec[] = [
     labelEn: "TOTP 2FA",
     labelPt: "TOTP 2FA",
     pkg: "@payload-kit/totp",
-    exportsList: ".",
+    exportsList: ". /rsc /client",
     summaryEn:
-      "Zero-dependency RFC 6238 TOTP two-factor authentication with AES-256-GCM encrypted secrets, anti-replay protection, single-use backup codes, and two-step login endpoints.",
+      "Zero-dependency RFC 6238 TOTP two-factor authentication working natively with Payload's Admin login UI, AES-256-GCM encrypted secrets, anti-replay protection, and single-use backup codes.",
     summaryPt:
-      "Autenticação de dois fatores TOTP (RFC 6238) sem dependências externas, com segredos cifrados em AES-256-GCM, proteção anti-replay, códigos de recuperação de uso único e endpoints de início de sessão em dois passos.",
+      "Autenticação de dois fatores TOTP (RFC 6238) sem dependências externas, compatível nativamente com o login do painel Admin do Payload, segredos cifrados em AES-256-GCM, proteção anti-replay e códigos de recuperação de uso único.",
     slug: "plugins/totp",
     importRaw: 'import { totpPlugin } from "@payload-kit/totp";',
     configRaw: `    totpPlugin({
