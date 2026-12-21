@@ -36,16 +36,16 @@ Resolves and validates user-provided {@link TotpPluginOptions} into internal def
 @param options - User plugin options.
 @returns Validated resolved options.
 */
-const OPTION_ENCRYPTION = "encryptionSecret";
-const OPTION_TOKEN_SIGNING = "tokenSigningSecret";
-
 export function resolveTotpPluginOptions(
   options: TotpPluginOptions = {},
 ): ResolvedTotpPluginOptions {
-  const encryptionKey = resolveOptionalKeyMaterial(options.encryptionSecret, OPTION_ENCRYPTION);
-  const tokenSigningKey = resolveOptionalKeyMaterial(
+  const resolvedCipherMaterial = resolveOptionalKeyMaterial(
+    options.encryptionSecret,
+    "encryptionSecret",
+  );
+  const resolvedSigningMaterial = resolveOptionalKeyMaterial(
     options.tokenSigningSecret,
-    OPTION_TOKEN_SIGNING,
+    "tokenSigningSecret",
   );
 
   const period = options.period ?? DEFAULT_TOTP_PERIOD;
@@ -89,8 +89,8 @@ export function resolveTotpPluginOptions(
     window,
     backupCodeCount,
     enforce: options.enforce ?? false,
-    encryptionSecret: encryptionKey,
-    tokenSigningSecret: tokenSigningKey,
+    encryptionSecret: resolvedCipherMaterial,
+    tokenSigningSecret: resolvedSigningMaterial,
     pendingTokenTtlSeconds,
     setupTokenTtlSeconds,
     maxPendingAttempts,
