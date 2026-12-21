@@ -163,7 +163,8 @@ export function verifyTotpCode(
     const candidateCounter = currentCounter + delta;
     if (candidateCounter < 0) continue;
 
-    const expectedBuffer = Buffer.from(generateHotpCode(secret, candidateCounter, options), "utf8");
+    const expectedCode = generateHotpCode(secret, candidateCounter, options);
+    const expectedBuffer = Buffer.from(expectedCode, "utf8");
     if (!(
       matchedCounter === undefined &&
       actualBuffer.length === expectedBuffer.length &&
