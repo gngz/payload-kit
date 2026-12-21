@@ -1,6 +1,11 @@
 import type { CollectionConfig, PayloadRequest } from "payload";
 
-import { COOKIE_PENDING_MFA_NAME, COOKIE_PENDING_SETUP_NAME, TOTP_FIELDS } from "../constants";
+import {
+  COOKIE_PENDING_MFA_NAME,
+  COOKIE_PENDING_SETUP_NAME,
+  HTTP_STATUS,
+  TOTP_FIELDS,
+} from "../constants";
 import { parseCookieHeader, serializeCookie, verifyPendingToken } from "../lib/crypto";
 import type {
   PendingMfaPayload,
@@ -17,7 +22,11 @@ Builds a `Cache-Control: no-store` JSON `Response`.
 @param headers - Optional existing `Headers` instance to attach cookies or extra headers.
 @returns Standard `Response`.
 */
-export function jsonResponse(body: unknown, status = 200, headers?: Headers): Response {
+export function jsonResponse(
+  body: unknown,
+  status: number = HTTP_STATUS.OK,
+  headers?: Headers,
+): Response {
   const responseHeaders = headers ?? new Headers();
   responseHeaders.set("Content-Type", "application/json; charset=utf-8");
   responseHeaders.set("Cache-Control", "no-store");

@@ -1,6 +1,12 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 
-import { COOKIE_PENDING_MFA_NAME, COOKIE_PENDING_SETUP_NAME, TOTP_FIELDS } from "../constants";
+import {
+  COOKIE_PENDING_MFA_NAME,
+  COOKIE_PENDING_SETUP_NAME,
+  HTTP_STATUS,
+  MS_PER_SECOND,
+  TOTP_FIELDS,
+} from "../constants";
 import {
   decryptTotpSecret,
   encryptTotpSecret,
@@ -49,14 +55,17 @@ async function resolveSetupActor(
           error: "forbidden",
           message: `TOTP is only configured for the '${options.userCollectionSlug}' collection.`,
         },
-        403,
+        HTTP_STATUS.FORBIDDEN,
       );
     }
 
     const user = await findUserById(request, options.userCollectionSlug, requestUser.id);
     return user
       ? { user, pendingMfa: null }
-      : jsonResponse({ error: "user_not_found", message: "User account not found." }, 404);
+      : jsonResponse(
+          { error: "user_not_found", message: "User account not found." },
+          HTTP_STATUS.NOT_FOUND,
+        );
   }
 
   const pendingMfa = readPendingMfaCookie(request, options);
@@ -68,13 +77,13 @@ async function resolveSetupActor(
       ? { user, pendingMfa }
       : jsonResponse(
           { error: "totp_challenge_expired", message: "MFA setup challenge expired or invalid." },
-          401,
+          HTTP_STATUS.UNAUTHORIZED,
         );
   }
 
   return jsonResponse(
     { error: "unauthorized", message: "Authentication is required to configure TOTP." },
-    401,
+    HTTP_STATUS.UNAUTHORIZED,
   );
 }
 
@@ -100,7 +109,7 @@ export function createSetupHandler(options: ResolvedTotpPluginOptions): PayloadH
           error: "totp_already_enabled",
           message: "TOTP is already enabled for this account. Disable it first to reconfigure.",
         },
-        409,
+        HTTP_STATUS.CONFLICT,
       );
     }
 
@@ -115,7 +124,7 @@ export function createSetupHandler(options: ResolvedTotpPluginOptions): PayloadH
       userId: String(user.id),
       collection: options.userCollectionSlug,
       encryptedSecret,
-      exp: Math.floor(Date.now() / 1000) + options.setupTokenTtlSeconds,
+      exp: Math.floor(Date.now() / MS_PER_SECOND) + options.setupTokenTtlSeconds,
     };
 
     const signedCookieValue = signPendingToken(
@@ -159,7 +168,7 @@ export function createSetupHandler(options: ResolvedTotpPluginOptions): PayloadH
         digits: options.digits,
         period: options.period,
       },
-      200,
+      HTTP_STATUS.OK,
       headers,
     );
   };
@@ -185,7 +194,10 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
     const code = typeof body?.code === "string" ? body.code : "";
 
     if (!code.trim()) {
-      return jsonResponse({ error: "totp_missing_code", message: "TOTP code is required." }, 400);
+      return jsonResponse(
+        { error: "totp_missing_code", message: "TOTP code is required." },
+        HTTP_STATUS.BAD_REQUEST,
+      );
     }
 
     const pendingSetup = readPendingSetupCookie(request, options);
@@ -195,7 +207,7 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_setup_expired",
           message: "TOTP setup session expired or missing. Please restart setup.",
         },
-        400,
+        HTTP_STATUS.BAD_REQUEST,
       );
     }
 
@@ -212,7 +224,7 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_setup_invalid",
           message: "Could not decrypt pending TOTP secret. Please restart setup.",
         },
-        400,
+        HTTP_STATUS.BAD_REQUEST,
       );
     }
 
@@ -226,7 +238,7 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
     if (!verification.valid) {
       return jsonResponse(
         { error: "totp_invalid_code", message: "Invalid TOTP verification code." },
-        400,
+        HTTP_STATUS.BAD_REQUEST,
       );
     }
 
@@ -270,7 +282,7 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
           backupCodes,
           user: sanitizeUserForResponse(session.user),
         },
-        200,
+        HTTP_STATUS.OK,
         headers,
       );
     }
@@ -280,7 +292,7 @@ export function createVerifySetupHandler(options: ResolvedTotpPluginOptions): Pa
         enabled: true,
         backupCodes,
       },
-      200,
+      HTTP_STATUS.OK,
       headers,
     );
   };

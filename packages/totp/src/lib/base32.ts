@@ -1,4 +1,8 @@
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const BITS_PER_BYTE = 8;
+const BASE32_BITS_PER_CHAR = 5;
+const BASE32_CHAR_MASK = 0x1f;
+const BYTE_MASK = 0xff;
 
 const BASE32_LOOKUP = new Map<string, number>();
 for (const [index, character] of [...BASE32_ALPHABET].entries()) {
@@ -21,17 +25,17 @@ export function base32Encode(input: Uint8Array): string {
   let value = 0;
 
   for (const byte of input) {
-    value = (value << 8) | byte;
-    bits += 8;
+    value = (value << BITS_PER_BYTE) | byte;
+    bits += BITS_PER_BYTE;
 
-    while (bits >= 5) {
-      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
-      bits -= 5;
+    while (bits >= BASE32_BITS_PER_CHAR) {
+      output += BASE32_ALPHABET[(value >>> (bits - BASE32_BITS_PER_CHAR)) & BASE32_CHAR_MASK];
+      bits -= BASE32_BITS_PER_CHAR;
     }
   }
 
   if (bits > 0) {
-    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+    output += BASE32_ALPHABET[(value << (BASE32_BITS_PER_CHAR - bits)) & BASE32_CHAR_MASK];
   }
 
   return output;
@@ -61,15 +65,15 @@ export function base32Decode(input: string): Buffer {
       throw new Error(`Invalid Base32 character: "${character}"`);
     }
 
-    value = (value << 5) | mapped;
-    bits += 5;
+    value = (value << BASE32_BITS_PER_CHAR) | mapped;
+    bits += BASE32_BITS_PER_CHAR;
 
-    if (bits < 8) {
+    if (bits < BITS_PER_BYTE) {
       continue;
     }
 
-    bytes.push((value >>> (bits - 8)) & 0xff);
-    bits -= 8;
+    bytes.push((value >>> (bits - BITS_PER_BYTE)) & BYTE_MASK);
+    bits -= BITS_PER_BYTE;
   }
 
   return Buffer.from(bytes);

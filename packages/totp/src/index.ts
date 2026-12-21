@@ -14,6 +14,9 @@ export {
   DEFAULT_TOTP_ISSUER,
   DEFAULT_TOTP_PERIOD,
   DEFAULT_TOTP_WINDOW,
+  HTTP_STATUS,
+  MIN_SECRET_BYTE_LENGTH,
+  MS_PER_SECOND,
   TOTP_FIELDS,
 } from "./constants";
 export { base32Decode, base32Encode } from "./lib/base32";

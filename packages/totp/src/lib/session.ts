@@ -2,6 +2,7 @@ import type { CollectionConfig, PayloadRequest } from "payload";
 import { generatePayloadCookie, getFieldsToSign, jwtSign } from "payload";
 import { addSessionToUser } from "payload/shared";
 
+import { DEFAULT_PAYLOAD_TOKEN_EXPIRATION_SECONDS } from "../constants";
 import type { TotpUserDocument } from "../types";
 
 /**
@@ -40,7 +41,8 @@ export async function mintPayloadSession(parameters: {
 
   const collectionAuthConfig =
     typeof collectionConfig.auth === "object" ? collectionConfig.auth : {};
-  const tokenExpiration = collectionAuthConfig.tokenExpiration || 7200;
+  const tokenExpiration =
+    collectionAuthConfig.tokenExpiration || DEFAULT_PAYLOAD_TOKEN_EXPIRATION_SECONDS;
 
   if (collectionConfig.hooks?.beforeLogin?.length) {
     for (const hook of collectionConfig.hooks.beforeLogin) {

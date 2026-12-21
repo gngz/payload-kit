@@ -69,6 +69,35 @@ Default endpoint prefix relative to Payload's API route.
 export const DEFAULT_ENDPOINT_PREFIX = "/totp";
 
 /**
+Milliseconds in one second.
+*/
+export const MS_PER_SECOND = 1000;
+
+/**
+Default Payload JWT token expiration in seconds (2 hours) when not specified on the collection.
+*/
+export const DEFAULT_PAYLOAD_TOKEN_EXPIRATION_SECONDS = 7200;
+
+/**
+Minimum allowed byte length for generated TOTP shared secrets (128 bits).
+*/
+export const MIN_SECRET_BYTE_LENGTH = 16;
+
+/**
+Standard HTTP status codes used by TOTP endpoints.
+*/
+export const HTTP_STATUS = {
+  OK: 200,
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  TOO_MANY_REQUESTS: 429,
+  INTERNAL_SERVER_ERROR: 500,
+} as const;
+
+/**
 User collection field names managed by `@payload-kit/totp`.
 */
 export const TOTP_FIELDS = {

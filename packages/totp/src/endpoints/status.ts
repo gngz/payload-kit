@@ -1,5 +1,6 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 
+import { HTTP_STATUS } from "../constants";
 import type { ResolvedTotpPluginOptions } from "../types";
 import { findUserById, isTotpRequiredForUser, jsonResponse } from "./helpers";
 
@@ -17,7 +18,7 @@ export function createStatusHandler(options: ResolvedTotpPluginOptions): Payload
     if (!requestUser?.id) {
       return jsonResponse(
         { error: "unauthorized", message: "Authentication is required to check TOTP status." },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
@@ -27,13 +28,16 @@ export function createStatusHandler(options: ResolvedTotpPluginOptions): Payload
           error: "forbidden",
           message: `TOTP is only configured for the '${options.userCollectionSlug}' collection.`,
         },
-        403,
+        HTTP_STATUS.FORBIDDEN,
       );
     }
 
     const user = await findUserById(request, options.userCollectionSlug, requestUser.id);
     if (!user) {
-      return jsonResponse({ error: "user_not_found", message: "User account not found." }, 404);
+      return jsonResponse(
+        { error: "user_not_found", message: "User account not found." },
+        HTTP_STATUS.NOT_FOUND,
+      );
     }
 
     const backupCodes = Array.isArray(user.totpBackupCodes) ? user.totpBackupCodes : [];

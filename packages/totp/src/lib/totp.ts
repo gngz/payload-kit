@@ -6,6 +6,8 @@ import {
   DEFAULT_TOTP_DIGITS,
   DEFAULT_TOTP_PERIOD,
   DEFAULT_TOTP_WINDOW,
+  MIN_SECRET_BYTE_LENGTH,
+  MS_PER_SECOND,
 } from "../constants";
 import type {
   TotpAlgorithm,
@@ -15,6 +17,15 @@ import type {
   VerifyTotpOptions,
 } from "../types";
 import { base32Decode, base32Encode } from "./base32";
+
+const HOTP_COUNTER_BYTES = 8;
+const HOTP_OFFSET_MASK = 0x0f;
+const HOTP_MSB_MASK = 0x7f;
+const BYTE_MASK = 0xff;
+const SHIFT_BYTE_3 = 24;
+const SHIFT_BYTE_2 = 16;
+const SHIFT_BYTE_1 = 8;
+const DECIMAL_RADIX = 10;
 
 const ALGORITHM_MAP: Record<TotpAlgorithm, string> = {
   SHA1: "sha1",
@@ -29,8 +40,8 @@ Generates a cryptographically secure Base32-encoded TOTP shared secret.
 @returns Uppercase RFC 4648 Base32 secret string without padding.
 */
 export function generateTotpSecret(byteLength = DEFAULT_SECRET_BYTE_LENGTH): string {
-  if (!Number.isSafeInteger(byteLength) || byteLength < 16) {
-    throw new Error("TOTP secret byteLength must be an integer >= 16.");
+  if (!Number.isSafeInteger(byteLength) || byteLength < MIN_SECRET_BYTE_LENGTH) {
+    throw new Error(`TOTP secret byteLength must be an integer >= ${MIN_SECRET_BYTE_LENGTH}.`);
   }
 
   return base32Encode(crypto.randomBytes(byteLength));
@@ -61,19 +72,19 @@ export function generateHotpCode(
     throw new Error("TOTP secret must not be empty.");
   }
 
-  const counterBuffer = Buffer.alloc(8);
+  const counterBuffer = Buffer.alloc(HOTP_COUNTER_BYTES);
   counterBuffer.writeBigUInt64BE(BigInt(counter), 0);
 
   const digest = crypto.createHmac(ALGORITHM_MAP[algorithm], key).update(counterBuffer).digest();
-  const offset = (digest.at(-1) ?? 0) & 0x0f;
+  const offset = (digest.at(-1) ?? 0) & HOTP_OFFSET_MASK;
 
   const binary =
-    (((digest[offset] ?? 0) & 0x7f) << 24) |
-    (((digest[offset + 1] ?? 0) & 0xff) << 16) |
-    (((digest[offset + 2] ?? 0) & 0xff) << 8) |
-    ((digest[offset + 3] ?? 0) & 0xff);
+    (((digest[offset] ?? 0) & HOTP_MSB_MASK) << SHIFT_BYTE_3) |
+    (((digest[offset + 1] ?? 0) & BYTE_MASK) << SHIFT_BYTE_2) |
+    (((digest[offset + 2] ?? 0) & BYTE_MASK) << SHIFT_BYTE_1) |
+    ((digest[offset + 3] ?? 0) & BYTE_MASK);
 
-  const modulo = 10 ** digits;
+  const modulo = DECIMAL_RADIX ** digits;
   return String(binary % modulo).padStart(digits, "0");
 }
 
@@ -89,7 +100,7 @@ export function getTotpCounter(timestamp = Date.now(), period = DEFAULT_TOTP_PER
     throw new Error("TOTP period must be a positive number.");
   }
 
-  return Math.floor(timestamp / 1000 / period);
+  return Math.floor(timestamp / MS_PER_SECOND / period);
 }
 
 /**

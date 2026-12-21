@@ -1,7 +1,7 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 import { generatePayloadCookie } from "payload";
 
-import { COOKIE_PENDING_MFA_NAME, TOTP_FIELDS } from "../constants";
+import { COOKIE_PENDING_MFA_NAME, HTTP_STATUS, MS_PER_SECOND, TOTP_FIELDS } from "../constants";
 import {
   decryptTotpSecret,
   generateChallengeNonce,
@@ -54,7 +54,7 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
     if (!email || !password) {
       return jsonResponse(
         { error: "missing_credentials", message: "Email and password are required." },
-        400,
+        HTTP_STATUS.BAD_REQUEST,
       );
     }
 
@@ -79,14 +79,14 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
     } catch {
       return jsonResponse(
         { error: "invalid_credentials", message: "Invalid email or password." },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
     if (!loginResult?.user?.id) {
       return jsonResponse(
         { error: "invalid_credentials", message: "Invalid email or password." },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
@@ -94,7 +94,7 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
     if (!user) {
       return jsonResponse(
         { error: "invalid_credentials", message: "Invalid email or password." },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
@@ -124,7 +124,7 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
         collection: options.userCollectionSlug,
         purpose,
         nonce,
-        exp: Math.floor(Date.now() / 1000) + options.pendingTokenTtlSeconds,
+        exp: Math.floor(Date.now() / MS_PER_SECOND) + options.pendingTokenTtlSeconds,
         ...(safeReturnTo && { returnTo: safeReturnTo }),
       };
 
@@ -151,7 +151,7 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
           requiresTotp: purpose === "login",
           requiresSetup: purpose === "setup",
         },
-        200,
+        HTTP_STATUS.OK,
         headers,
       );
     }
@@ -192,7 +192,7 @@ export function createLoginHandler(options: ResolvedTotpPluginOptions): PayloadH
         requiresSetup: false,
         user: sanitizeUserForResponse(user),
       },
-      200,
+      HTTP_STATUS.OK,
       headers,
     );
   };
@@ -218,14 +218,17 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_challenge_expired",
           message: "MFA challenge expired or missing. Please sign in again.",
         },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
     const body = await parseJsonBody(request);
     const code = typeof body?.code === "string" ? body.code : "";
     if (!code.trim()) {
-      return jsonResponse({ error: "totp_missing_code", message: "TOTP code is required." }, 400);
+      return jsonResponse(
+        { error: "totp_missing_code", message: "TOTP code is required." },
+        HTTP_STATUS.BAD_REQUEST,
+      );
     }
 
     const user = await findUserById(request, options.userCollectionSlug, pendingMfa.userId);
@@ -237,7 +240,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_not_enabled",
           message: "TOTP is not enabled for this account.",
         },
-        400,
+        HTTP_STATUS.BAD_REQUEST,
         headers,
       );
     }
@@ -254,7 +257,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_challenge_expired",
           message: "MFA challenge expired or already consumed. Please sign in again.",
         },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
         headers,
       );
     }
@@ -279,7 +282,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_max_attempts",
           message: "Too many failed verification attempts. Please sign in again.",
         },
-        429,
+        HTTP_STATUS.TOO_MANY_REQUESTS,
         headers,
       );
     }
@@ -294,7 +297,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
     } catch {
       return jsonResponse(
         { error: "totp_secret_corrupted", message: "Unable to decrypt stored TOTP secret." },
-        500,
+        HTTP_STATUS.INTERNAL_SERVER_ERROR,
       );
     }
 
@@ -361,7 +364,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
             error: "totp_max_attempts",
             message: "Too many failed verification attempts. Please sign in again.",
           },
-          429,
+          HTTP_STATUS.TOO_MANY_REQUESTS,
           headers,
         );
       }
@@ -372,7 +375,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           message: "Invalid verification code.",
           remainingAttempts: options.maxPendingAttempts - nextAttempts,
         },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
         headers,
       );
     }
@@ -400,7 +403,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
           error: "totp_challenge_expired",
           message: "MFA challenge expired or already consumed. Please sign in again.",
         },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
         headers,
       );
     }
@@ -424,7 +427,7 @@ export function createVerifyLoginHandler(options: ResolvedTotpPluginOptions): Pa
         ...(safeReturnTo && { returnTo: safeReturnTo }),
         user: sanitizeUserForResponse(session.user),
       },
-      200,
+      HTTP_STATUS.OK,
       headers,
     );
   };

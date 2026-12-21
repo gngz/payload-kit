@@ -1,18 +1,28 @@
 import crypto from "node:crypto";
 
-import { DEFAULT_BACKUP_CODE_COUNT } from "../constants";
+import { DEFAULT_BACKUP_CODE_COUNT, MS_PER_SECOND } from "../constants";
 
 const HKDF_INFO_ENCRYPTION = "payload-kit:totp:secret-encryption";
 const HKDF_INFO_TOKEN_SIGNING = "payload-kit:totp:pending-token";
 const HKDF_INFO_BACKUP_CODE = "payload-kit:totp:backup-code";
 
 const ENCRYPTION_VERSION = "v1";
+const ENCRYPTION_SEGMENT_COUNT = 4;
+const SIGNED_TOKEN_SEGMENT_COUNT = 2;
+const BASE64_BLOCK_LENGTH = 4;
 const AES_KEY_BYTES = 32;
 const AES_IV_BYTES = 12;
 const AES_AUTH_TAG_BYTES = 16;
 const HMAC_KEY_BYTES = 64;
+const BACKUP_CODE_KEY_BYTES = 32;
+const BACKUP_CODE_LENGTH = 8;
+const BACKUP_CODE_GROUP_LENGTH = 4;
+const CHALLENGE_NONCE_BYTES = 24;
+const ASCII_CONTROL_CHAR_MAX = 0x1f;
+const ASCII_DELETE_CHAR = 0x7f;
 
 const BACKUP_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const HEX_SHA256_REGEX = /^[0-9a-f]{64}$/i;
 
 function base64UrlEncode(input: Buffer | string): string {
   const buffer = typeof input === "string" ? Buffer.from(input, "utf8") : input;
@@ -21,8 +31,8 @@ function base64UrlEncode(input: Buffer | string): string {
 
 function base64UrlDecode(input: string): Buffer {
   const padded = input.replaceAll("-", "+").replaceAll("_", "/");
-  const remainder = padded.length % 4;
-  const suffix = remainder === 0 ? "" : "=".repeat(4 - remainder);
+  const remainder = padded.length % BASE64_BLOCK_LENGTH;
+  const suffix = remainder === 0 ? "" : "=".repeat(BASE64_BLOCK_LENGTH - remainder);
   return Buffer.from(`${padded}${suffix}`, "base64");
 }
 
@@ -107,7 +117,7 @@ export function decryptTotpSecret(
   explicitSecret?: string,
 ): string {
   const parts = ciphertext.split(":");
-  if (parts.length !== 4 || parts[0] !== ENCRYPTION_VERSION) {
+  if (parts.length !== ENCRYPTION_SEGMENT_COUNT || parts[0] !== ENCRYPTION_VERSION) {
     throw new Error("Invalid encrypted TOTP secret format.");
   }
 
@@ -176,7 +186,7 @@ export function verifyPendingToken<T extends { exp: number }>(
   }
 
   const parts = token.split(".");
-  if (parts.length !== 2) {
+  if (parts.length !== SIGNED_TOKEN_SEGMENT_COUNT) {
     return null;
   }
 
@@ -202,7 +212,7 @@ export function verifyPendingToken<T extends { exp: number }>(
     return typeof parsed === "object" &&
       parsed !== null &&
       typeof parsed.exp === "number" &&
-      parsed.exp > Math.floor(now / 1000)
+      parsed.exp > Math.floor(now / MS_PER_SECOND)
       ? parsed
       : null;
   } catch {
@@ -224,12 +234,14 @@ export function generateBackupCodes(count = DEFAULT_BACKUP_CODE_COUNT): string[]
 
   const codes: string[] = [];
   for (let index = 0; index < count; index += 1) {
-    const randomBytes = crypto.randomBytes(8);
+    const randomBytes = crypto.randomBytes(BACKUP_CODE_LENGTH);
     let raw = "";
     for (const byte of randomBytes) {
       raw += BACKUP_CODE_ALPHABET[byte % BACKUP_CODE_ALPHABET.length];
     }
-    codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}`);
+    codes.push(
+      `${raw.slice(0, BACKUP_CODE_GROUP_LENGTH)}-${raw.slice(BACKUP_CODE_GROUP_LENGTH, BACKUP_CODE_LENGTH)}`,
+    );
   }
 
   return codes;
@@ -260,7 +272,12 @@ export function hashBackupCode(
   fallbackSecret: string,
   explicitSecret?: string,
 ): string {
-  const key = deriveKey(fallbackSecret, explicitSecret, HKDF_INFO_BACKUP_CODE, 32);
+  const key = deriveKey(
+    fallbackSecret,
+    explicitSecret,
+    HKDF_INFO_BACKUP_CODE,
+    BACKUP_CODE_KEY_BYTES,
+  );
   const normalized = normalizeBackupCode(code);
   return crypto
     .createHmac("sha256", key)
@@ -295,7 +312,7 @@ export function verifyAndConsumeBackupCode(
   let matchedIndex = -1;
 
   for (const [index, storedHash] of storedHashes.entries()) {
-    if (typeof storedHash !== "string" || !/^[0-9a-f]{64}$/i.test(storedHash)) {
+    if (typeof storedHash !== "string" || !HEX_SHA256_REGEX.test(storedHash)) {
       continue;
     }
 
@@ -408,7 +425,7 @@ Generates a high-entropy random challenge nonce for binding pending MFA cookies 
 @returns Base64URL-encoded 24-byte nonce string.
 */
 export function generateChallengeNonce(): string {
-  return base64UrlEncode(crypto.randomBytes(24));
+  return base64UrlEncode(crypto.randomBytes(CHALLENGE_NONCE_BYTES));
 }
 
 /**
@@ -445,7 +462,7 @@ export function isSafeReturnToUrl(candidate?: unknown): candidate is string {
 
   for (let index = 0; index < candidate.length; index += 1) {
     const code = candidate.codePointAt(index) ?? 0;
-    if (code === 0x7f || code <= 0x1f) {
+    if (code === ASCII_DELETE_CHAR || code <= ASCII_CONTROL_CHAR_MAX) {
       return false;
     }
   }

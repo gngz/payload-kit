@@ -1,6 +1,6 @@
 import type { PayloadHandler, PayloadRequest } from "payload";
 
-import { TOTP_FIELDS } from "../constants";
+import { HTTP_STATUS, TOTP_FIELDS } from "../constants";
 import {
   decryptTotpSecret,
   generateBackupCodes,
@@ -19,7 +19,10 @@ async function resolveAuthenticatedTotpUser(
     { id?: string | number; collection?: string } | null | undefined;
 
   if (!requestUser?.id) {
-    return jsonResponse({ error: "unauthorized", message: "Authentication is required." }, 401);
+    return jsonResponse(
+      { error: "unauthorized", message: "Authentication is required." },
+      HTTP_STATUS.UNAUTHORIZED,
+    );
   }
 
   if (requestUser.collection && requestUser.collection !== options.userCollectionSlug) {
@@ -28,19 +31,22 @@ async function resolveAuthenticatedTotpUser(
         error: "forbidden",
         message: `TOTP is only configured for the '${options.userCollectionSlug}' collection.`,
       },
-      403,
+      HTTP_STATUS.FORBIDDEN,
     );
   }
 
   const user = await findUserById(request, options.userCollectionSlug, requestUser.id);
   if (!user) {
-    return jsonResponse({ error: "user_not_found", message: "User account not found." }, 404);
+    return jsonResponse(
+      { error: "user_not_found", message: "User account not found." },
+      HTTP_STATUS.NOT_FOUND,
+    );
   }
 
   if (user.totpEnabled !== true || !user.totpSecret) {
     return jsonResponse(
       { error: "totp_not_enabled", message: "TOTP is not currently enabled for this account." },
-      400,
+      HTTP_STATUS.BAD_REQUEST,
     );
   }
 
@@ -54,7 +60,7 @@ async function resolveAuthenticatedTotpUser(
   } catch {
     return jsonResponse(
       { error: "totp_secret_corrupted", message: "Unable to decrypt stored TOTP secret." },
-      500,
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
     );
   }
 }
@@ -82,14 +88,17 @@ export function createDisableHandler(options: ResolvedTotpPluginOptions): Payloa
           error: "totp_enforced",
           message: "TOTP is required for this account and cannot be disabled.",
         },
-        403,
+        HTTP_STATUS.FORBIDDEN,
       );
     }
 
     const body = await parseJsonBody(request);
     const code = typeof body?.code === "string" ? body.code : "";
     if (!code.trim()) {
-      return jsonResponse({ error: "totp_missing_code", message: "TOTP code is required." }, 400);
+      return jsonResponse(
+        { error: "totp_missing_code", message: "TOTP code is required." },
+        HTTP_STATUS.BAD_REQUEST,
+      );
     }
 
     const totpResult = verifyTotpCode(secret, code, {
@@ -113,7 +122,7 @@ export function createDisableHandler(options: ResolvedTotpPluginOptions): Payloa
     if (!isValid) {
       return jsonResponse(
         { error: "totp_invalid_code", message: "Invalid verification code." },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
@@ -158,7 +167,10 @@ export function createRegenerateBackupCodesHandler(
     const body = await parseJsonBody(request);
     const code = typeof body?.code === "string" ? body.code : "";
     if (!code.trim()) {
-      return jsonResponse({ error: "totp_missing_code", message: "TOTP code is required." }, 400);
+      return jsonResponse(
+        { error: "totp_missing_code", message: "TOTP code is required." },
+        HTTP_STATUS.BAD_REQUEST,
+      );
     }
 
     const totpResult = verifyTotpCode(secret, code, {
@@ -172,7 +184,7 @@ export function createRegenerateBackupCodesHandler(
     if (!totpResult.valid) {
       return jsonResponse(
         { error: "totp_invalid_code", message: "Invalid TOTP verification code." },
-        401,
+        HTTP_STATUS.UNAUTHORIZED,
       );
     }
 
