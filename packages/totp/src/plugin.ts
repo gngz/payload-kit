@@ -18,7 +18,6 @@ import { createLoginHandler, createVerifyLoginHandler } from "./endpoints/login"
 import { createDisableHandler, createRegenerateBackupCodesHandler } from "./endpoints/manage";
 import { createSetupHandler, createVerifySetupHandler } from "./endpoints/setup";
 import { createStatusHandler } from "./endpoints/status";
-import { resolveOptionalKeyMaterial } from "./lib/crypto";
 import type { ResolvedTotpPluginOptions, TotpPluginOptions } from "./types";
 
 function normalizeEndpointPrefix(prefix: string | undefined): string {
@@ -39,14 +38,12 @@ Resolves and validates user-provided {@link TotpPluginOptions} into internal def
 export function resolveTotpPluginOptions(
   options: TotpPluginOptions = {},
 ): ResolvedTotpPluginOptions {
-  const resolvedCipherMaterial = resolveOptionalKeyMaterial(
-    options.encryptionSecret,
-    "encryptionSecret",
-  );
-  const resolvedSigningMaterial = resolveOptionalKeyMaterial(
-    options.tokenSigningSecret,
-    "tokenSigningSecret",
-  );
+  if (typeof options.encryptionSecret === "string" && !options.encryptionSecret.trim()) {
+    throw new Error("TOTP encryptionSecret must be a non-empty string when provided.");
+  }
+  if (typeof options.tokenSigningSecret === "string" && !options.tokenSigningSecret.trim()) {
+    throw new Error("TOTP tokenSigningSecret must be a non-empty string when provided.");
+  }
 
   const period = options.period ?? DEFAULT_TOTP_PERIOD;
   if (!Number.isSafeInteger(period) || period <= 0) {
@@ -89,8 +86,8 @@ export function resolveTotpPluginOptions(
     window,
     backupCodeCount,
     enforce: options.enforce ?? false,
-    encryptionSecret: resolvedCipherMaterial,
-    tokenSigningSecret: resolvedSigningMaterial,
+    encryptionSecret: options.encryptionSecret?.trim(),
+    tokenSigningSecret: options.tokenSigningSecret?.trim(),
     pendingTokenTtlSeconds,
     setupTokenTtlSeconds,
     maxPendingAttempts,
