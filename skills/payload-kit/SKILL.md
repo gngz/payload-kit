@@ -14,6 +14,7 @@ Read the matching reference file before writing `payload.config.ts` or collectio
 | Package                        | Use for                                                                                               | Reference                                                      |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `@payload-kit/oidc`            | OpenID Connect SSO, PKCE S256, JWKS token verification, IdP group-to-role mapping, Admin login button | [references/oidc.md](references/oidc.md)                       |
+| `@payload-kit/totp`            | RFC 6238 TOTP 2FA/MFA, AES-256-GCM encrypted secrets, anti-replay, single-use backup codes            | [references/totp.md](references/totp.md)                       |
 | `@payload-kit/rbac`            | Roles, wildcard capabilities, inheritance, collection and field access guards, `Where` combinators    | [references/rbac.md](references/rbac.md)                       |
 | `@payload-kit/audit-logs`      | Immutable audit trail, before/after field diffs, secret redaction, scheduled pruning                  | [references/audit-logs.md](references/audit-logs.md)           |
 | `@payload-kit/password-policy` | Offline password validation rules on auth collections, localized errors, personal-info checks         | [references/password-policy.md](references/password-policy.md) |
@@ -30,6 +31,13 @@ For full docs online, see `https://payload-kit.pages.dev/llms.txt` and `https://
 - Set `serverURL` in `payload.config.ts` or pass `redirectUri` explicitly, since the default callback URL is `${serverURL}/api/sso/callback`.
 - Account linking requires `email_verified: true` from the IdP, and `autoCreateUser` defaults to `false`. Without `roleMapping.defaultRole`, unmapped new users are rejected.
 - Post-quantum `ML-DSA-44`/`ML-DSA-65`/`ML-DSA-87` (RFC 9964) `id_token` verification requires Node.js `>= 24.7.0` (OpenSSL 3.5+). Classical algorithms (`RS*`, `ES*`, `PS*`, `EdDSA`) continue to work on Node.js `>= 20.0.0`. `allowedAlgorithms` always rejects `"none"` and symmetric `HS*` algorithms.
+
+### `@payload-kit/totp`
+
+- Run `payload generate:importmap` and `payload generate:types` after enabling `totpPlugin` (unless `adminUi: false`).
+- Keep the Next.js subpath split intact: import `totpPlugin` and helpers from `@payload-kit/totp`; Server Components (`TotpGuardServer`, `TotpVerifyView`, `TotpSetupView`) from `@payload-kit/totp/rsc`; Client Components (`TotpChallengeForm`, `TotpAccountField`) from `@payload-kit/totp/client`.
+- Uses Payload's native `/admin/login` without a custom login endpoint; enforces a signed `__totp_verified` cookie (`__Host-` on HTTPS) across Admin views and collection access (`skipForOidc: true` by default).
+- `@payload-kit/audit-logs` redacts `totpSecret`, `totpBackupCodes`, `totpLastUsedCounter`, `totpChallengeNonce`, and `totpFailedAttempts` by default.
 
 ### `@payload-kit/rbac`
 

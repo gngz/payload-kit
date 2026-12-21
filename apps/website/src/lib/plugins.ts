@@ -24,7 +24,8 @@ export const CATEGORIES: readonly CategoryDefinition[] = [
   },
 ];
 
-export type PluginId = "oidc" | "rbac" | "audit-logs" | "password-policy" | "language-pt-pt";
+export type PluginId =
+  "oidc" | "totp" | "rbac" | "audit-logs" | "password-policy" | "language-pt-pt";
 
 export interface PluginSpec {
   id: PluginId;
@@ -62,6 +63,25 @@ export const PLUGIN_SPECS: readonly PluginSpec[] = [
       enableAdminSettingsGlobal: true,
       ui: { injection: "beforeLogin" },
       roleMapping: { claim: "groups", userField: "role", map: { admins: "admin" } },
+    }),`,
+  },
+  {
+    id: "totp",
+    categoryId: "security",
+    labelEn: "TOTP 2FA",
+    labelPt: "TOTP 2FA",
+    pkg: "@payload-kit/totp",
+    exportsList: ". /rsc /client",
+    summaryEn:
+      "Zero-dependency RFC 6238 TOTP two-factor authentication working natively with Payload's Admin login UI, AES-256-GCM encrypted secrets, anti-replay protection, and single-use backup codes.",
+    summaryPt:
+      "Autenticação de dois fatores TOTP (RFC 6238) sem dependências externas, compatível nativamente com o login do painel Admin do Payload, segredos cifrados em AES-256-GCM, proteção anti-replay e códigos de recuperação de uso único.",
+    slug: "plugins/totp",
+    importRaw: 'import { totpPlugin } from "@payload-kit/totp";',
+    configRaw: `    totpPlugin({
+      issuer: "Acme CMS",
+      userCollectionSlug: "users",
+      enforce: false,
     }),`,
   },
   {

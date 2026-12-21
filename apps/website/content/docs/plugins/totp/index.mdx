@@ -1,0 +1,66 @@
+---
+title: Overview & Flow
+description: Zero-dependency RFC 6238 TOTP two-factor authentication (2FA/MFA) integrated natively with Payload Admin UI.
+---
+
+`@payload-kit/totp` adds RFC 6238 Time-based One-Time Password (TOTP) two-factor authentication to Payload CMS using only `node:crypto`. It keeps Payload's built-in `/admin/login` intact, automatically redirects pending users to `/admin/totp-verify` or `/admin/totp-setup`, manages TOTP inside `/admin/account`, and protects collection API access until verified.
+
+## Installation
+
+<PackageInstall packages="@payload-kit/totp" />
+
+After enabling the plugin, regenerate the Payload import map and types:
+
+```bash
+pnpm payload generate:importmap
+pnpm payload generate:types
+```
+
+## Basic configuration
+
+```ts title="payload.config.ts"
+import { buildConfig } from "payload";
+import { totpPlugin } from "@payload-kit/totp";
+
+export default buildConfig({
+  plugins: [
+    totpPlugin({
+      issuer: "Acme CMS",
+      userCollectionSlug: "users",
+      enforce: false,
+      skipForOidc: true,
+      backupCodeCount: 8,
+    }),
+  ],
+});
+```
+
+## Authentication flow
+
+1. **Native Admin login**: users sign in normally at `/admin/login` (or via `@payload-kit/oidc`).
+2. **Post-login verification**: `TotpGuardServer` (injected in `admin.components.beforeNavLinks`) checks the signed `HttpOnly` `__totp_verified` cookie (prefixed with `__Host-` on HTTPS). Users with TOTP enabled are redirected to `/admin/totp-verify`; users subject to `enforce` without TOTP configured are redirected to `/admin/totp-setup`.
+3. **API protection**: collection access is wrapped so unverified TOTP sessions are denied API mutations and reads until `POST /api/totp/verify` (or `/api/totp/verify-setup`) succeeds.
+4. **Account management**: `TotpAccountField` renders directly inside the auth collection in Payload Admin to enable TOTP, regenerate backup codes, or disable TOTP.
+
+## Endpoints
+
+| Method | Path                 | Description                                                                 |
+| ------ | -------------------- | --------------------------------------------------------------------------- |
+| `GET`  | `/totp/status`       | Returns `{ enabled, verified, verifiedAt, remainingBackupCodes, required }` |
+| `POST` | `/totp/setup`        | Generates Base32 secret and `otpauth://` URI in a signed setup cookie       |
+| `POST` | `/totp/verify-setup` | Verifies initial code, persists encrypted secret, sets verified cookie      |
+| `POST` | `/totp/verify`       | Verifies TOTP or backup code and sets the signed `__totp_verified` cookie   |
+| `POST` | `/totp/disable`      | Disables TOTP after verifying a valid code (blocked when enforced)          |
+| `POST` | `/totp/backup-codes` | Regenerates backup codes after verifying a valid TOTP code                  |
+
+## Options
+
+| Option               | Type                                   | Default         | Purpose                                                             |
+| -------------------- | -------------------------------------- | --------------- | ------------------------------------------------------------------- |
+| `enabled`            | `boolean`                              | `true`          | Enable or disable the plugin                                        |
+| `userCollectionSlug` | `string`                               | `"users"`       | Target Payload auth collection slug                                 |
+| `issuer`             | `string`                               | `"Payload CMS"` | Issuer label displayed in authenticator apps                        |
+| `backupCodeCount`    | `number`                               | `8`             | Number of single-use backup codes generated (`0` disables them)     |
+| `enforce`            | `boolean \| ((user, req?) => boolean)` | `false`         | Require TOTP enrollment globally or per user                        |
+| `skipForOidc`        | `boolean`                              | `true`          | Skip TOTP for users with `authProvider === "oidc"`                  |
+| `adminUi`            | `boolean`                              | `true`          | Auto-register Admin guard, verify/setup views, and account UI field |
