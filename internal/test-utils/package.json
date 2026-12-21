@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@payloadcms/db-postgres": "^3.96.0",
-    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/postgresql": "^12.2.3",
     "pg": "^8.23.1"
   },
   "devDependencies": {
