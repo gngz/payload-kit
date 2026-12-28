@@ -39,9 +39,6 @@ export function calculateDiff(
 ): AuditDiff {
   const diff: AuditDiff = {};
 
-  const previous = previousDocument || {};
-  const current = currentDocument || {};
-
   const allExcludedList = [
     ...DEFAULT_INTERNAL_FIELDS,
     ...DEFAULT_SENSITIVE_FIELDS,
@@ -51,7 +48,10 @@ export function calculateDiff(
 
   const includeSet = options.includeFields ? new Set(options.includeFields) : undefined;
 
-  const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
+  const allKeys = new Set([
+    ...(previousDocument ? Object.keys(previousDocument) : []),
+    ...(currentDocument ? Object.keys(currentDocument) : []),
+  ]);
 
   for (const key of allKeys) {
     if (FORBIDDEN_SANITIZE_KEYS.has(key) || allExcludedLower.has(key.toLowerCase())) {
@@ -64,8 +64,8 @@ export function calculateDiff(
 
     // Sanitize nested sensitive keys BEFORE comparing so changes limited to
     // redacted nested fields do not leak via empty before/after diffs.
-    const sanitizedPrevious = sanitizeDataWithSet(previous[key], allExcludedLower);
-    const sanitizedCurrent = sanitizeDataWithSet(current[key], allExcludedLower);
+    const sanitizedPrevious = sanitizeDataWithSet(previousDocument?.[key], allExcludedLower);
+    const sanitizedCurrent = sanitizeDataWithSet(currentDocument?.[key], allExcludedLower);
 
     if (isDeepStrictEqual(sanitizedPrevious, sanitizedCurrent)) {
       continue;
@@ -95,8 +95,6 @@ export function getChangedSensitiveFields(
   currentDocument: Record<string, unknown> | undefined,
   options: DiffOptions = {},
 ): string[] {
-  const previous = previousDocument || {};
-  const current = currentDocument || {};
   const changed: string[] = [];
 
   const sensitiveLower = new Set(
@@ -106,7 +104,10 @@ export function getChangedSensitiveFields(
   );
   const includeSet = options.includeFields ? new Set(options.includeFields) : undefined;
 
-  const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
+  const allKeys = new Set([
+    ...(previousDocument ? Object.keys(previousDocument) : []),
+    ...(currentDocument ? Object.keys(currentDocument) : []),
+  ]);
   for (const key of allKeys) {
     const lowerKey = key.toLowerCase();
     if (
@@ -121,7 +122,7 @@ export function getChangedSensitiveFields(
       continue;
     }
 
-    if (!isDeepStrictEqual(previous[key], current[key])) {
+    if (!isDeepStrictEqual(previousDocument?.[key], currentDocument?.[key])) {
       changed.push(key);
     }
   }
