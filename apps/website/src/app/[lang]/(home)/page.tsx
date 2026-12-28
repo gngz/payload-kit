@@ -1,4 +1,4 @@
-import { getHighlighter } from "fumadocs-core/highlight";
+import { highlightHast } from "fumadocs-core/highlight";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -86,58 +86,85 @@ type CachedHighlightData = {
   >;
 };
 
-function toHighlightLines(
-  code: string,
-  highlighter: Awaited<ReturnType<typeof getHighlighter>>,
-): HighlightLines {
-  const { tokens } = highlighter.codeToTokens(code, {
+async function toHighlightLines(code: string): Promise<HighlightLines> {
+  type HastNode = Awaited<ReturnType<typeof highlightHast>>["children"][number];
+  type HastElement = Extract<HastNode, { type: "element" }>;
+
+  const hast = await highlightHast(code, {
     lang: "ts",
     themes: SHIKI_THEMES,
   });
 
-  return tokens.map((line) =>
-    line.map((token) => [
-      token.content,
-      token.htmlStyle?.color ?? "",
-      token.htmlStyle?.["--shiki-dark"] ?? "",
-    ]),
+  const pre = hast.children.find(
+    (node): node is HastElement => node.type === "element" && node.tagName === "pre",
   );
+  const codeEl = pre?.children.find(
+    (node): node is HastElement => node.type === "element" && node.tagName === "code",
+  );
+  if (!codeEl) return [];
+
+  const lines: [string, string, string][][] = [];
+  for (const lineNode of codeEl.children) {
+    if (lineNode.type !== "element" || lineNode.tagName !== "span") continue;
+    const tokens: [string, string, string][] = [];
+    for (const tokenNode of lineNode.children) {
+      if (tokenNode.type === "text") {
+        tokens.push([tokenNode.value, "", ""]);
+        continue;
+      }
+      if (tokenNode.type !== "element") continue;
+      const text = tokenNode.children
+        .filter((child) => child.type === "text")
+        .map((child) => child.value)
+        .join("");
+      const style =
+        typeof tokenNode.properties?.style === "string" ? tokenNode.properties.style : "";
+      const lightMatch = /(?:^|;)\s*color\s*:\s*([^;]+)/.exec(style);
+      const darkMatch = /--shiki-dark\s*:\s*([^;]+)/.exec(style);
+      tokens.push([text, lightMatch?.[1]?.trim() ?? "", darkMatch?.[1]?.trim() ?? ""]);
+    }
+    lines.push(tokens);
+  }
+  return lines;
 }
 
 async function createHighlightsCache(): Promise<CachedHighlightData> {
-  const highlighter = await getHighlighter("js", {
-    langs: ["ts"],
-    themes: ["vitesse-light", "vitesse-dark"],
-  });
+  const entries = await Promise.all(
+    PLUGIN_SPECS.map(
+      async (spec) =>
+        [
+          spec.id,
+          {
+            importHighlighted: await toHighlightLines(spec.importRaw),
+            configHighlighted: await toHighlightLines(spec.configRaw),
+          },
+        ] as const,
+    ),
+  );
 
-  const byPluginId = new Map<
-    string,
-    { importHighlighted: HighlightLines; configHighlighted: HighlightLines }
-  >();
-
-  for (const spec of PLUGIN_SPECS) {
-    byPluginId.set(spec.id, {
-      importHighlighted: toHighlightLines(spec.importRaw, highlighter),
-      configHighlighted: toHighlightLines(spec.configRaw, highlighter),
-    });
-  }
+  const [
+    baseImportHighlighted,
+    i18nBlockHighlighted,
+    configOpenHighlighted,
+    configOpenI18nHighlighted,
+    configCloseHighlighted,
+  ] = await Promise.all([
+    toHighlightLines('import { buildConfig } from "payload";'),
+    toHighlightLines('import { en } from "@payloadcms/translations/languages/en";'),
+    toHighlightLines("export default buildConfig({\n  plugins: ["),
+    toHighlightLines(
+      "export default buildConfig({\n  i18n: { supportedLanguages: { en } },\n  plugins: [",
+    ),
+    toHighlightLines("  ],\n});"),
+  ]);
 
   return {
-    baseImportHighlighted: toHighlightLines('import { buildConfig } from "payload";', highlighter),
-    i18nBlockHighlighted: toHighlightLines(
-      'import { en } from "@payloadcms/translations/languages/en";',
-      highlighter,
-    ),
-    configOpenHighlighted: toHighlightLines(
-      "export default buildConfig({\n  plugins: [",
-      highlighter,
-    ),
-    configOpenI18nHighlighted: toHighlightLines(
-      "export default buildConfig({\n  i18n: { supportedLanguages: { en } },\n  plugins: [",
-      highlighter,
-    ),
-    configCloseHighlighted: toHighlightLines("  ],\n});", highlighter),
-    byPluginId,
+    baseImportHighlighted,
+    i18nBlockHighlighted,
+    configOpenHighlighted,
+    configOpenI18nHighlighted,
+    configCloseHighlighted,
+    byPluginId: new Map(entries),
   };
 }
 

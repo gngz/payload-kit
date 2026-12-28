@@ -4,9 +4,4 @@ import { source } from "@/lib/source";
 
 export const revalidate = false;
 
-export const { staticGET: GET } = createFromSource(source, {
-  localeMap: {
-    en: "english",
-    pt: "portuguese",
-  },
-});
+export const { staticGET: GET } = createFromSource(source);

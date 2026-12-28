@@ -1,4 +1,4 @@
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/page";
+import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/notebook/page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -16,7 +16,7 @@ export default async function Page(properties: {
   const page = source.getPage(slug, lang);
   if (!page) notFound();
 
-  const MDX = page.data.body;
+  const { body: MDX, toc } = await page.data.load();
   const markdownPath = slug?.length ? `${slug.join("/")}.md` : "index.md";
   const markdownUrl = `${BASE_PATH}/docs-md/${lang}/${markdownPath}`;
   const pluginSlug = slug?.[0] === "plugins" ? slug[1] : undefined;
@@ -25,7 +25,7 @@ export default async function Page(properties: {
 
   return (
     <DocsPage
-      toc={page.data.toc}
+      toc={toc}
       full={page.data.full}
       breadcrumb={{ includeSeparator: true }}
       tableOfContent={{ style: "clerk" }}
