@@ -6,7 +6,6 @@ export function baseOptions(locale: string): BaseLayoutProps {
   const isPt = locale === "pt";
 
   return {
-    i18n: true,
     nav: {
       url: `/${locale}`,
       title: (
