@@ -1,0 +1,39 @@
+{
+  "name": "@payload-kit/example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "generate:importmap": "payload generate:importmap",
+    "generate:types": "payload generate:types",
+    "seed": "payload run src/seed.ts"
+  },
+  "dependencies": {
+    "@payload-kit/audit-logs": "workspace:*",
+    "@payload-kit/language-pt-pt": "workspace:*",
+    "@payload-kit/oidc": "workspace:*",
+    "@payload-kit/password-policy": "workspace:*",
+    "@payload-kit/rbac": "workspace:*",
+    "@payloadcms/db-postgres": "^3.94.2",
+    "@payloadcms/next": "^3.94.2",
+    "@payloadcms/richtext-lexical": "^3.94.2",
+    "graphql": "^16.10.0",
+    "next": "catalog:",
+    "payload": "^3.94.2",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  }
+}

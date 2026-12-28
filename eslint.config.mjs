@@ -15,6 +15,8 @@ export default defineConfig(
       "**/out/**",
       "**/.source/**",
       "**/next-env.d.ts",
+      "apps/example/src/app/(payload)/admin/importMap.js",
+      "apps/example/src/payload-types.ts",
     ],
   },
   js.configs.recommended,
