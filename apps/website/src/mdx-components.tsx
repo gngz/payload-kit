@@ -11,6 +11,7 @@ import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { Callout } from "@/components/callout";
 import { DocsCodeBlock, type DocsCodeBlockProps, DocsPre } from "@/components/docs-code-block";
 import { PackageInstall } from "@/components/package-install";
+import { BASE_PATH } from "@/lib/site";
 
 function DocsCards({ className = "", children, ...properties }: HTMLAttributes<HTMLDivElement>) {
   return (
@@ -96,9 +97,20 @@ function DocsTable({ className = "", ...properties }: ComponentProps<"table">) {
   );
 }
 
+const DefaultMdxLink = defaultMdxComponents.a;
+
+function DocsLink({ href, ...properties }: ComponentProps<"a">) {
+  return href?.startsWith("/") && (href.endsWith(".txt") || href.endsWith(".md")) ? (
+    <a href={`${BASE_PATH}${href}`} {...properties} />
+  ) : (
+    <DefaultMdxLink href={href} {...properties} />
+  );
+}
+
 export function getMDXComponents(components?: Record<string, unknown>) {
   return {
     ...defaultMdxComponents,
+    a: DocsLink,
     pre: ({ children, ...properties }: DocsCodeBlockProps) => (
       <DocsCodeBlock {...properties}>
         <DocsPre>{children}</DocsPre>
