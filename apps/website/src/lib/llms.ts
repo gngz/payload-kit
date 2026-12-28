@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
-import { SITE_URL } from "@/lib/site";
+import { BASE_PATH, SITE_URL } from "@/lib/site";
 import { source } from "@/lib/source";
 
 const CONTENT_DOCS_ROOT = path.resolve(process.cwd(), "content", "docs");
@@ -40,7 +40,7 @@ const PLUGIN_ORDER = ["oidc", "rbac", "audit-logs", "password-policy", "language
 
 function getMarkdownUrl(slugs: string[]): string {
   const relativePath = slugs.length > 0 ? `${slugs.join("/")}.md` : "index.md";
-  return `${SITE_URL}/docs-md/en/${relativePath}`;
+  return `${SITE_URL}${BASE_PATH}/docs-md/en/${relativePath}`;
 }
 
 function comparePages(
@@ -105,24 +105,27 @@ function stripFrontmatter(raw: string): string {
 export function cleanMdxForLlms(raw: string): string {
   let content = stripFrontmatter(raw);
 
-  // Convert <PackageInstall packages="..." /> to a bash install block
-  content = content.replaceAll(
-    /<PackageInstall\s+packages="([^"]+)"\s*\/>/g,
-    (_match, packages: string) => `\`\`\`bash\npnpm add ${packages}\n\`\`\``,
-  );
+  // Convert <PackageInstall ... /> to a bash install/exec block regardless of attribute order or quotes
+  content = content.replaceAll(/<PackageInstall\s+([\s\S]*?)\/>/g, (match, attributes: string) => {
+    const packagesMatch = /\bpackages=(["'])([^"']+)\1/.exec(attributes);
+    if (packagesMatch?.[2]) {
+      return `\`\`\`bash\npnpm add ${packagesMatch[2]}\n\`\`\``;
+    }
 
-  // Convert <PackageInstall mode="exec" commands={[...]} /> to a bash block
-  content = content.replaceAll(
-    /<PackageInstall\s+mode="exec"\s+commands=\{\[([^\]]+)\]\}\s*\/>/g,
-    (_match, commandList: string) => {
-      const commands = commandList
-        .matchAll(/"([^"]+)"/g)
-        .map((entry) => `pnpm ${entry[1]}`)
+    const commandsMatch = /\bcommands=\{\s*\[([\s\S]*?)\]\s*\}/.exec(attributes);
+    if (commandsMatch?.[1]) {
+      const commands = commandsMatch[1]
+        .matchAll(/(["'])([^"']+)\1/g)
+        .map((entry) => `pnpm ${entry[2]}`)
         .toArray()
         .join("\n");
-      return `\`\`\`bash\n${commands}\n\`\`\``;
-    },
-  );
+      if (commands) {
+        return `\`\`\`bash\n${commands}\n\`\`\``;
+      }
+    }
+
+    return match;
+  });
 
   // Convert <Card ... /> to a markdown list item
   content = content.replaceAll(/^[ \t]*<Card\s+([\s\S]*?)\/>/gm, (_match, attributes: string) => {

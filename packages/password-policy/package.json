@@ -1,6 +1,6 @@
 {
   "name": "@payload-kit/password-policy",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Configurable password strength and policy enforcement plugin for Payload CMS",
   "type": "module",
   "sideEffects": false,

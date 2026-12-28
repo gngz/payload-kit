@@ -20,26 +20,35 @@ if (hasCapability(user, 'orders:delete')) {
 }
 ```
 */
+function isSuperAdminUser<TRole extends string, TCapability extends string>(
+  user: UserLike | null | undefined,
+  options?: CapabilityCheckOptions<TRole, TCapability>,
+): boolean {
+  const { superAdminRole } = resolveEffectiveCapabilityOptions(options);
+  return Boolean(user && superAdminRole && hasRole(user, superAdminRole, options));
+}
+
+function hasMatchingCapability(
+  grantedCapabilities: ReadonlySet<string>,
+  requestedCapability: string,
+): boolean {
+  for (const grantedPattern of grantedCapabilities) {
+    if (doesMatchCapability(grantedPattern, requestedCapability)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function hasCapability<TRole extends string = string, TCapability extends string = string>(
   user: UserLike | null | undefined,
   capability: TCapability,
   options?: CapabilityCheckOptions<TRole, TCapability>,
 ): boolean {
-  const { superAdminRole } = resolveEffectiveCapabilityOptions(options);
-
-  // Super-admin bypass grants all capabilities unconditionally to authenticated admins
-  if (user && superAdminRole && hasRole(user, superAdminRole, options)) {
-    return true;
-  }
-
-  const userCapabilities = resolveUserCapabilities(user, options);
-  for (const grantedPattern of userCapabilities) {
-    if (doesMatchCapability(grantedPattern, capability)) {
-      return true;
-    }
-  }
-
-  return false;
+  return (
+    isSuperAdminUser(user, options) ||
+    hasMatchingCapability(resolveUserCapabilities(user, options), capability)
+  );
 }
 
 /**
@@ -65,7 +74,15 @@ export function hasAnyCapability<
   capabilities: readonly TCapability[],
   options?: CapabilityCheckOptions<TRole, TCapability>,
 ): boolean {
-  return capabilities.some((cap) => hasCapability(user, cap, options));
+  if (capabilities.length === 0) {
+    return false;
+  }
+  if (isSuperAdminUser(user, options)) {
+    return true;
+  }
+
+  const userCapabilities = resolveUserCapabilities(user, options);
+  return capabilities.some((cap) => hasMatchingCapability(userCapabilities, cap));
 }
 
 /**
@@ -91,5 +108,13 @@ export function hasAllCapabilities<
   capabilities: readonly TCapability[],
   options?: CapabilityCheckOptions<TRole, TCapability>,
 ): boolean {
-  return capabilities.length > 0 && capabilities.every((cap) => hasCapability(user, cap, options));
+  if (capabilities.length === 0) {
+    return false;
+  }
+  if (isSuperAdminUser(user, options)) {
+    return true;
+  }
+
+  const userCapabilities = resolveUserCapabilities(user, options);
+  return capabilities.every((cap) => hasMatchingCapability(userCapabilities, cap));
 }

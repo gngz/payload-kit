@@ -79,6 +79,6 @@ import { ptPT } from "@payload-kit/language-pt-pt/translations";
 
 ## Exports
 
-- `languagePtPtPlugin` (preferred; `payloadPluginPtPt` and `ptPtPlugin` are deprecated aliases)
+- `languagePtPtPlugin`
 - `ptPT` (also exported from `@payload-kit/language-pt-pt/translations`)
-- Types: `LanguagePtPtPluginOptions`, `DeepPartial` (`PtPtPluginOptions` is a deprecated alias)
+- Types: `LanguagePtPtPluginOptions`, `DeepPartial`

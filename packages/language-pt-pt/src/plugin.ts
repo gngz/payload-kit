@@ -137,19 +137,3 @@ export const languagePtPtPlugin =
       },
     };
   };
-
-/**
-Backward compatibility alias for {@link languagePtPtPlugin}.
-
-@deprecated Prefer using {@link languagePtPtPlugin}.
-@public
-*/
-export const payloadPluginPtPt = languagePtPtPlugin;
-
-/**
-Short alias for {@link languagePtPtPlugin}.
-
-@deprecated Prefer using {@link languagePtPtPlugin}.
-@public
-*/
-export const ptPtPlugin = languagePtPtPlugin;

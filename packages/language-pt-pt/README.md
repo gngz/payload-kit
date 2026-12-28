@@ -89,7 +89,7 @@ languagePtPtPlugin({
 
 ## Exports
 
-- `@payload-kit/language-pt-pt`: `languagePtPtPlugin`, `payloadPluginPtPt`, `ptPtPlugin`, `ptPT`, and types `LanguagePtPtPluginOptions`, `PtPtPluginOptions`, `DeepPartial`.
+- `@payload-kit/language-pt-pt`: `languagePtPtPlugin`, `ptPT`, and types `LanguagePtPtPluginOptions`, `DeepPartial`.
 - `@payload-kit/language-pt-pt/translations`: `ptPT` (`Language` object with `dateFNSKey: "pt"`).
 
 ## License

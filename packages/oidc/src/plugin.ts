@@ -15,36 +15,27 @@ import { getOidcDiscovery } from "./lib/discovery";
 import { resolveAllowedAlgorithms } from "./lib/id-token-verifier";
 import type { OidcPluginOptions, SanitizedOidcPluginOptions } from "./types";
 
+const UI_CLIENT_PROP_KEYS = [
+  "buttonLabel",
+  "showDivider",
+  "dividerText",
+  "providerIcon",
+  "buttonStyle",
+  "buttonSize",
+  "authorizeUrl",
+  "className",
+  "style",
+] as const;
+
 function buildLoginComponentEntry(options: OidcPluginOptions<unknown>): CustomComponent {
   const buttonPath = options.ui?.CustomButton || OIDC_LOGIN_BUTTON;
   const clientProperties: Record<string, unknown> = {};
 
-  if (options.ui?.buttonLabel !== undefined) {
-    clientProperties.buttonLabel = options.ui.buttonLabel;
-  }
-  if (options.ui?.showDivider !== undefined) {
-    clientProperties.showDivider = options.ui.showDivider;
-  }
-  if (options.ui?.dividerText !== undefined) {
-    clientProperties.dividerText = options.ui.dividerText;
-  }
-  if (options.ui?.providerIcon !== undefined) {
-    clientProperties.providerIcon = options.ui.providerIcon;
-  }
-  if (options.ui?.buttonStyle !== undefined) {
-    clientProperties.buttonStyle = options.ui.buttonStyle;
-  }
-  if (options.ui?.buttonSize !== undefined) {
-    clientProperties.buttonSize = options.ui.buttonSize;
-  }
-  if (options.ui?.authorizeUrl !== undefined) {
-    clientProperties.authorizeUrl = options.ui.authorizeUrl;
-  }
-  if (options.ui?.className !== undefined) {
-    clientProperties.className = options.ui.className;
-  }
-  if (options.ui?.style !== undefined) {
-    clientProperties.style = options.ui.style;
+  for (const key of UI_CLIENT_PROP_KEYS) {
+    const value = options.ui?.[key];
+    if (value !== undefined) {
+      clientProperties[key] = value;
+    }
   }
 
   return Object.keys(clientProperties).length > 0

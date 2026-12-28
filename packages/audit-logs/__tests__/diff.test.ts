@@ -108,6 +108,13 @@ describe("calculateDiff", () => {
     });
   });
 
+  it("should ignore object key insertion order differences", () => {
+    const previous = { meta: { a: 1, b: 2 } };
+    const current = { meta: { b: 2, a: 1 } };
+
+    expect(calculateDiff(previous, current)).toEqual({});
+  });
+
   it("strips forbidden prototype keys (__proto__, constructor, prototype) safely (SEC-13)", () => {
     const previous = JSON.parse(
       '{"__proto__":{"a":1},"constructor":{"b":1},"prototype":{"c":1}}',

@@ -15,7 +15,11 @@ type PartialConfig = DeepPartial<Config>;
 @public
 */
 export type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
+  [P in keyof T]?: T[P] extends (...arguments_: never[]) => unknown
+    ? T[P]
+    : T[P] extends object
+      ? DeepPartial<T[P]>
+      : T[P];
 };
 
 /**
@@ -55,7 +59,7 @@ export interface LanguagePtPtPluginOptions {
   languagePtPtPlugin({ languageKey: 'pt-PT' })
   ```
   */
-  languageKey?: "pt" | "pt-PT" | string;
+  languageKey?: "pt" | "pt-PT" | (string & {});
 
   /**
   Custom translation overrides to deeply extend or replace specific dictionary keys.
@@ -81,11 +85,3 @@ export interface LanguagePtPtPluginOptions {
   */
   overrides?: DeepPartial<Language["translations"]>;
 }
-
-/**
-Backward compatibility alias for {@link LanguagePtPtPluginOptions}.
-
-@deprecated Prefer using {@link LanguagePtPtPluginOptions}.
-@public
-*/
-export type PtPtPluginOptions = LanguagePtPtPluginOptions;
