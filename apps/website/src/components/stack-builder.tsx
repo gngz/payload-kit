@@ -9,6 +9,7 @@ import {
   ScrollText,
   Search,
   ShieldCheck,
+  Smartphone,
   Terminal,
   X,
 } from "lucide-react";
@@ -39,6 +40,7 @@ const MANAGER_ICONS: Record<PackageManagerId, typeof PnpmIcon> = {
 
 const ICONS: Record<PluginId, typeof KeyRound> = {
   oidc: KeyRound,
+  totp: Smartphone,
   rbac: ShieldCheck,
   "audit-logs": ScrollText,
   "password-policy": Lock,
