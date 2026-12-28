@@ -15,7 +15,7 @@
     "node": ">=22.24.0"
   },
   "dependencies": {
-    "@payloadcms/db-postgres": "^3.96.0",
+    "@payloadcms/db-postgres": "^3.97.0",
     "@testcontainers/postgresql": "^12.2.3",
     "pg": "^8.23.1"
   },
